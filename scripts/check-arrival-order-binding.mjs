@@ -69,3 +69,22 @@ test('publication requires current, dated flight, hotel and transport checks, al
     {...evidence,sources:[{...source('flight'),url:'https://user@example.com/'},...evidence.sources.slice(1)]},
   ]) assert.equal(verifyFreshEvidence(bad,now,paidAt),null);
 });
+
+test('Creem prod is the only production provider mode; metadata stays live',()=>{
+  const live={...cfg,mode:'live',origin:'https://www.goeast.ai'};
+  const liveMetadata=checkoutMetadata(row,live);
+  assert.equal(liveMetadata.arrival_environment,'live');
+  const details={...base,mode:'prod',metadata:liveMetadata,success_url:live.origin+'/shanghai-arrival-check/order?id='+id};
+  const pending={...details,status:'pending',checkout_url:'https://checkout.creem.io/ch_first'};
+  const paid={...details,status:'completed',order};
+  const liveTx={...transaction,mode:'prod'};
+  assert.deepEqual(verifyCheckout(row,pending,live),{id:'ch_first',url:pending.checkout_url});
+  assert.equal(verifyPaid(row,paid,liveTx,live)?.transaction,'tran_first');
+  for(const foreign of ['test','sandbox','live',undefined]){
+    assert.equal(verifyCheckout(row,{...pending,mode:foreign},live),null);
+    assert.equal(verifyPaid(row,{...paid,mode:foreign},liveTx,live),null);
+    assert.equal(verifyPaid(row,paid,{...liveTx,mode:foreign},live),null);
+  }
+  assert.equal(verifyPaid(row,paid,{...liveTx,order:'ord_other'},live),null);
+  assert.equal(verifyCheckout(row,{...pending,metadata:{...liveMetadata,arrival_environment:'prod'}},live),null);
+});

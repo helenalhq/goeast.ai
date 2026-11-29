@@ -1,0 +1,71 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createHmac } from "node:crypto";
+import { ARRIVAL_LIVE_PRODUCT } from "../arrival-live-release";
+import { arrivalOperator, arrivalWebhook } from "../arrival-orders-runtime";
+const mock=vi.hoisted(()=>({calls:[] as string[]}));
+vi.mock("pg",()=>({Pool:class {on(){} async connect(){return {
+  query:async (q:string)=>{mock.calls.push(q);return {rows:[]};},release:()=>undefined
+};}}}));
+vi.mock("../supabase/server",()=>({createClient:vi.fn()}));
+const origin="https://www.goeast.ai";
+const token="temporary-operator-test-token-only";
+const secret="synthetic-creem-secret-for-test-only";
+const project="vdmpcrgpvjeuozbalbpt";
+const readiness=(header="Bearer "+token,host=origin)=>new Request(host+"/api/arrival-orders/operator?view=readiness",{headers:{authorization:header}});
+
+beforeEach(()=>{
+  mock.calls.length=0;
+  for(const [key,value] of Object.entries({
+    VERCEL_ENV:"production",ARRIVAL_ORDERS_MODE:"live",ARRIVAL_ORDERS_ORIGIN:origin,
+    ARRIVAL_ORDERS_PRODUCT:ARRIVAL_LIVE_PRODUCT,ARRIVAL_ORDERS_CREEM_KEY:"creem_local_live_fixture",
+    ARRIVAL_ORDERS_CREEM_SIGNING_SECRET:secret,ARRIVAL_ORDERS_OPERATOR_ID:"a3797201-764b-4fae-902e-0267d22cd96c",
+    ARRIVAL_ORDERS_OPERATOR_TOKEN:token,ARRIVAL_ORDERS_DB_PROJECT:project,ARRIVAL_ORDERS_LIVE_APPROVED:"yes",
+    ARRIVAL_ORDERS_LIVE_INTAKE:"no",ARRIVAL_ORDERS_LIVE_NOTICES:"disabled",
+    ARRIVAL_ORDERS_DB_URL:"postgresql://goeast_arrival_orders_runtime."+project+":fake@aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres"
+  }))vi.stubEnv(key,value);
+});
+afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();});
+
+it("reports only a fixed validation code to the authenticated canonical production operator",async()=>{
+  vi.stubEnv("ARRIVAL_ORDERS_DB_URL","bad-dsn-value");
+  expect((await arrivalOperator(readiness("wrong"))).status).toBe(404);
+  expect((await arrivalOperator(readiness(undefined,"https://foreign.example"))).status).toBe(404);
+  const result=await arrivalOperator(readiness());
+  expect(result.status).toBe(503);
+  expect(await result.json()).toEqual({ready:false,reason:"database_config"});
+  expect(mock.calls).toHaveLength(0);
+});
+it("checks the configured production connection and exact Creem product without creating a checkout",async()=>{
+  const f=vi.fn(async()=>Response.json({id:ARRIVAL_LIVE_PRODUCT,mode:"prod",status:"active",billing_type:"onetime",price:1290,currency:"USD"}));
+  vi.stubGlobal("fetch",f);
+  const result=await arrivalOperator(readiness());
+  expect(result.status).toBe(200);
+  expect(await result.json()).toEqual({ready:true,database:true,creemProduct:true,notificationsConfigured:false,intakeOpen:false});
+  expect(f).toHaveBeenCalledTimes(1);
+  expect(f).toHaveBeenCalledWith("https://api.creem.io/v1/products?product_id="+ARRIVAL_LIVE_PRODUCT,expect.objectContaining({method:"GET"}));
+});
+it.each(["refund.created","dispute.created"])("accepts signed Creem prod %s, never test events",async(eventType)=>{
+  const send=async(mode:string)=>{
+    const raw=JSON.stringify({id:"evt_fictional",eventType,object:{mode,transaction:{mode,id:"tran_fictional"}}});
+    return arrivalWebhook(new Request(origin+"/api/arrival-orders/webhook",{method:"POST",body:raw,
+      headers:{"creem-signature":createHmac("sha256",secret).update(raw).digest("hex")}}));
+  };
+  expect(await (await send("test")).json()).toEqual({ignored:true});
+  expect(mock.calls).toHaveLength(0);
+  expect(await (await send("prod")).json()).toEqual({received:true});
+  expect(mock.calls.some(q=>q.includes("INSERT INTO arrival_orders.blocks"))).toBe(true);
+});
+
+it("routes a signed Creem prod checkout to the exact order lookup; foreign mode cannot touch the database",async()=>{
+  const send=async(mode:string)=>{
+    const raw=JSON.stringify({id:"evt_fictional",eventType:"checkout.completed",object:{mode,
+      id:"ch_fictional",product:ARRIVAL_LIVE_PRODUCT,metadata:{offer_id:"shanghai_arrival_check",order_id:"a3797201-764b-4fae-902e-0267d22cd96d"}
+    }});
+    return arrivalWebhook(new Request(origin+"/api/arrival-orders/webhook",{method:"POST",body:raw,
+      headers:{"creem-signature":createHmac("sha256",secret).update(raw).digest("hex")}}));
+  };
+  expect(await (await send("sandbox")).json()).toEqual({ignored:true});
+  expect(mock.calls).toHaveLength(0);
+  expect(await (await send("prod")).json()).toEqual({ignored:true});
+  expect(mock.calls.some(q=>q.includes("SELECT * FROM arrival_orders.orders WHERE id="))).toBe(true);
+});
