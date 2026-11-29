@@ -2,10 +2,12 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
 
 export default function Header() {
+  const isHome = usePathname() === "/";
   const [user, setUser] = useState<User | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -45,7 +47,7 @@ export default function Header() {
   return (
     <header className="border-b border-sand bg-cream/90 backdrop-blur-sm sticky top-0 z-50">
       <nav className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
-        <Link href="/" className="font-serif text-xl font-bold text-ink">
+        <Link href="/" className="shrink-0 font-serif text-xl font-bold text-ink">
           GoEast<span className="text-china-red">.ai</span>
         </Link>
         <div className="flex items-center gap-2 sm:gap-5 text-sm">
@@ -57,13 +59,13 @@ export default function Header() {
           </Link>
           <Link
             href="/iching"
-            className="text-warm hover:text-china-red transition-colors"
+            className={`text-warm hover:text-china-red transition-colors ${isHome ? "hidden sm:inline-block" : ""}`}
           >
             I Ching
           </Link>
           <Link
             href="/ziwei"
-            className="text-warm hover:text-china-red transition-colors"
+            className={`text-warm hover:text-china-red transition-colors ${isHome ? "hidden sm:inline-block" : ""}`}
           >
             Zi Wei
           </Link>
