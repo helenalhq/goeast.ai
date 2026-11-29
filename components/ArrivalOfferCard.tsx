@@ -4,8 +4,20 @@ import { ARRIVAL_HUB, SHANGHAI_SAMPLE } from "@/lib/arrival-guides";
 export default function ArrivalOfferCard({ placement }: { placement: "home" | "pricing" }) {
   const home = placement === "home";
   const title = `arrival-offer-${placement}`;
+  if (home) return (
+    <aside aria-labelledby={title} className="border-b border-sand bg-[#edf7f3] px-4 text-[#17483e]">
+      <div className="mx-auto flex min-h-11 max-w-6xl flex-wrap items-center justify-center gap-x-2 text-center text-sm sm:justify-between">
+        <p id={title} className="hidden text-sm font-medium sm:block">Planning a trip to China?</p>
+        <Link href={SHANGHAI_SAMPLE} className="inline-flex min-h-11 flex-wrap items-center justify-center gap-x-2 px-1 font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17483e]">
+          <span>Shanghai Arrival Check</span>
+          <span className="font-normal">· US$12.90</span>
+          <span aria-hidden="true">→</span>
+        </Link>
+      </div>
+    </aside>
+  );
   return (
-    <section aria-labelledby={title} className={home ? "mx-auto max-w-6xl px-4 pt-5 sm:px-6 sm:pt-7" : "mb-12"}>
+    <section aria-labelledby={title} className="mb-12">
       <div className="grid items-center gap-6 rounded-2xl bg-[#143b35] p-5 text-white sm:p-7 md:grid-cols-[minmax(0,1fr)_auto] md:gap-10">
         <div>
           <p className="text-xs font-bold uppercase tracking-[.14em] text-[#b8ebd8]">Travel to China · Shanghai Pudong (PVG)</p>

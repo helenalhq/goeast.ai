@@ -5,8 +5,16 @@ import {afterEach,expect,it} from "vitest";
 import ArrivalOfferCard from "./ArrivalOfferCard";
 
 afterEach(cleanup);
-it.each(["home","pricing"] as const)("offers an honest, separate travel entry on %s",placement=>{
-  render(<ArrivalOfferCard placement={placement} />);
+it("uses a compact homepage link without duplicating the pricing card",()=>{
+  render(<ArrivalOfferCard placement="home" />);
+  const bar=screen.getByRole("complementary",{name:"Planning a trip to China?"});
+  const link=within(bar).getByRole("link",{name:/Shanghai Arrival Check.*US\$12.90/});
+  expect(link.getAttribute("href")).toBe("/shanghai-arrival-check");
+  expect(within(bar).queryByRole("heading")).toBeNull();
+});
+
+it("shows a separate travel offer with all destinations on Pricing",()=>{
+  render(<ArrivalOfferCard placement="pricing" />);
   const card=screen.getByRole("region",{name:"Shanghai Arrival Check"});
   expect(within(card).getByText("US$12.90")).toBeTruthy();
   expect(within(card).getByText(/one-time price · no subscription/)).toBeTruthy();
