@@ -1,3 +1,5 @@
+import { ARRIVAL_HUB } from "@/lib/arrival-guides";
+import ArrivalGuideFeature from "@/components/ArrivalGuideFeature";
 import Link from "next/link";
 import Hero from "@/components/Hero";
 import SkillCard from "@/components/SkillCard";
@@ -209,7 +211,11 @@ export default function HomePage() {
           sameAs: ["https://github.com/helenalhq/goeast.ai"],
         }}
       />
+      <Link href={ARRIVAL_HUB} className="flex min-h-11 flex-wrap items-center justify-center gap-x-2 bg-[#edf7f3] px-4 py-2 text-center text-sm font-semibold text-[#12564b] hover:bg-[#e0f1eb] focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#12564b]">
+        <span>Traveling to China?</span><span className="underline underline-offset-4">Free airport arrival guides</span><span aria-hidden="true">→</span>
+      </Link>
       <Hero />
+      <ArrivalGuideFeature />
 
       {/* CitationSnippet */}
       <section className="max-w-3xl mx-auto px-4 pt-8">

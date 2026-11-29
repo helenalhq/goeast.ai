@@ -1,15 +1,14 @@
-import type { Metadata } from "next";
+import { ARRIVAL_HUB, SHANGHAI_SAMPLE, arrivalMetadata, cityArrivalPath } from "@/lib/arrival-guides";
 import Link from "next/link";
 import { arrivalLiveIntakeVisible, arrivalOrdersVisible } from "@/lib/arrival-orders-runtime";
 import SampleExperience, { SampleTrigger } from "./sample-dialog";
 import styles from "./arrival.module.css";
 
-export const metadata: Metadata = {
-  title: "Shanghai Arrival Check | GoEast",
-  description: "A personalized, offline airport-to-hotel plan for Shanghai Pudong. See the one-time price and sample report.",
-  alternates: { canonical: "/shanghai-arrival-check" },
-  ...(process.env.VERCEL_ENV === "preview" ? { robots: { index: false, follow: false } } : {}),
-};
+export const metadata = arrivalMetadata(
+  SHANGHAI_SAMPLE,
+  "Shanghai Pudong Airport to Hotel: Personalized Arrival Plan",
+  "See free samples of the Shanghai Arrival Check: a personalized Pudong airport-to-hotel plan with an offline PDF, backup route and Chinese address card.",
+);
 
 const contents = [
   ["01 · Airport to hotel", "A primary route and a fallback matched to your planned arrival, terminal and hotel, with clear instructions for when to switch."],
@@ -75,6 +74,8 @@ export default function ArrivalPage() {
           <nav aria-label="Product policies" className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-[#006557]">
             <Link className="underline" href="/terms">Terms of Service</Link>
             <Link className="underline" href="/privacy">Privacy Policy</Link>
+            <Link className="underline" href={cityArrivalPath("shanghai")}>Free guide to Pudong and Hongqiao</Link>
+            <Link className="underline" href={ARRIVAL_HUB}>All China airport guides</Link>
             <Link className="underline" href="/china-travel-guide">Free China travel guide</Link>
           </nav>
         </section>
