@@ -1,3 +1,4 @@
+import { arrivalLiveIntakeVisible } from "@/lib/arrival-orders-runtime";
 import { ARRIVAL_HUB, SHANGHAI_SAMPLE, arrivalMetadata, cityArrivalPath } from "@/lib/arrival-guides";
 import Link from "next/link";
 import SampleExperience, { SampleTrigger } from "./sample-dialog";
@@ -6,7 +7,7 @@ import styles from "./arrival.module.css";
 export const metadata = arrivalMetadata(
   SHANGHAI_SAMPLE,
   "Shanghai Pudong Airport to Hotel: Personalized Arrival Plan",
-  "See free samples of the Shanghai Arrival Check: a personalized Pudong airport-to-hotel plan with an offline PDF, backup route and Chinese address card. Orders are not yet open.",
+  "See free samples of the Shanghai Arrival Check: a personalized Pudong airport-to-hotel plan with an offline PDF, backup route and Chinese address card.",
 );
 
 const contents = [
@@ -15,7 +16,10 @@ const contents = [
   ["03 · Chinese address card", "Your hotel’s Chinese name, address and phone number in an image you can save and show a driver offline."],
 ];
 
+export const dynamic = "force-dynamic";
+
 export default function ArrivalPage() {
+  const liveIntake = arrivalLiveIntakeVisible();
   return (
     <div className={styles.shell}>
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:space-y-8 sm:px-6 sm:py-10">
@@ -26,10 +30,11 @@ export default function ArrivalPage() {
               <h1 className="mt-3 max-w-[21ch] text-balance text-4xl font-bold leading-tight tracking-tight sm:text-5xl">From Pudong Airport to your hotel, even without signal.</h1>
               <p className="mt-4 max-w-lg text-base leading-relaxed text-[#e0eeec] sm:text-lg">Know which route fits your arrival and what to do if your flight is late, your phone won’t connect or your payment fails.</p>
               <p className="mt-5 text-2xl font-bold text-white">US$12.90 <span className="text-sm font-normal text-[#d1e4e0]">per trip · one-time price, no subscription</span></p>
-              <p className="mt-1.5 text-sm text-[#e0eeec]">Orders are not open yet. No payment or trip details are collected on this page.</p>
+              <p className="mt-1.5 text-sm text-[#e0eeec]">{liveIntake ? "Submit your itinerary for review before paying. We’ll show the delivery deadline for your trip." : "Orders are not open yet. No payment or trip details are collected on this page."}</p>
               <div className="mt-5 flex flex-wrap gap-3">
                 <SampleTrigger className={styles.heroPrimary}>See the free sample</SampleTrigger>
                 <a href="#how-it-works" className={styles.secondary}>How it works</a>
+                {liveIntake && <Link className={styles.secondary} href="/shanghai-arrival-check/order">Start your arrival check</Link>}
               </div>
             </div>
             <aside className="self-center rounded-2xl border border-[#c8e7de] bg-[#f4faf8] p-5 text-[#102e35] sm:p-6" aria-labelledby="examples">
@@ -63,7 +68,7 @@ export default function ArrivalPage() {
         </section>
         <section aria-labelledby="support" className="rounded-2xl border border-[#dce6e4] bg-white p-5 sm:p-7">
           <h2 id="support" className="text-xl font-bold">Support and refunds</h2>
-          <p className="mt-2 text-sm leading-relaxed text-[#425d63]">For questions about the report or a future order, contact <a className="font-semibold text-[#006557] underline" href="mailto:help@goeast.ai">help@goeast.ai</a>. Orders are not open, so there is no charge to refund. Before checkout opens, we’ll show the refund terms that apply to this report. Your statutory rights are unaffected.</p>
+          <p className="mt-2 text-sm leading-relaxed text-[#425d63]">For questions about the report or a future order, contact <a className="font-semibold text-[#006557] underline" href="mailto:help@goeast.ai">help@goeast.ai</a>. {liveIntake ? "For cancellation or refund questions, please contact us with your order reference." : "Orders are not open, so there is no charge to refund. Before checkout opens, we’ll show the refund terms that apply to this report."} Your statutory rights are unaffected.</p>
           <nav aria-label="Product policies" className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-[#006557]">
             <Link className="underline" href="/terms">Terms of Service</Link>
             <Link className="underline" href="/privacy">Privacy Policy</Link>
