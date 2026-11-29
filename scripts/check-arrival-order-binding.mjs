@@ -53,7 +53,13 @@ test('publication requires current, dated flight, hotel and transport checks, al
   const now=new Date('2026-11-29T12:00:00.000Z');
   const source=(kind,checkedAt='2026-11-29T10:00:00.000Z')=>({kind,checkedAt,url:'https://example.com/'+kind,finding:'Verified '+kind});
   const evidence={reviewedAt:'2026-11-29T11:00:00.000Z',sources:['flight','hotel','transport'].map(k=>source(k))};
-  assert.deepEqual(verifyFreshEvidence(evidence,now),evidence);
+  // Today's quote-time checks are still stale for this paid order.
+  assert.equal(verifyFreshEvidence(evidence,now,new Date('2026-11-29T10:30:00.000Z')),null);
+  assert.equal(verifyFreshEvidence(evidence,now,null),null);
+  const paidAt=new Date('2026-11-29T09:00:00.000Z');
+  assert.deepEqual(verifyFreshEvidence(evidence,now,paidAt),evidence);
+  const sameInstant={...evidence,sources:evidence.sources.map(s=>({...s,checkedAt:paidAt.toISOString()}))};
+  assert.equal(verifyFreshEvidence(sameInstant,now,paidAt),null);
   for(const bad of [
     {...evidence,sources:evidence.sources.slice(1)},
     {...evidence,sources:[source('flight','2026-11-28T11:59:59.000Z'),...evidence.sources.slice(1)]},
@@ -61,5 +67,5 @@ test('publication requires current, dated flight, hotel and transport checks, al
     {...evidence,sources:[source('flight','2026-11-29'),...evidence.sources.slice(1)]},
     {...evidence,reviewedAt:'2026-11-29T12:00:01.000Z'},
     {...evidence,sources:[{...source('flight'),url:'https://user@example.com/'},...evidence.sources.slice(1)]},
-  ]) assert.equal(verifyFreshEvidence(bad,now),null);
+  ]) assert.equal(verifyFreshEvidence(bad,now,paidAt),null);
 });

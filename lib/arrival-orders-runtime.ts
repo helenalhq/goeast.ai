@@ -13,7 +13,7 @@ type Verified = {hotel:string;terminal:string;localTime:string};
 type Row = QueryResultRow & {
   id:string;version:number;state:string;trip:Trip;verified:Verified|null;product:string;subtotal:number;currency:string;
   checkout_started_at:Date|null; checkout_id:string|null;checkout_url:string|null;quote_expires:Date|null;due_at:Date|null;
-  provider_order:string|null;transaction_id:string|null;
+  provider_order:string|null;transaction_id:string|null;paid_at:Date|null;
 };
 const bodyMax = 3_800_000;
 const TERMS = "arrival-terms-v1";
@@ -227,7 +227,7 @@ export async function arrivalOperator(req:Request){
     if(req.method==="GET"){
       const row=await transaction(cfg,c=>one<Row>(c,sql.byId,[id]));
       return row?json({id,row:{version:row.version,state:row.state,trip:row.trip,verified:row.verified,
-        dueAt:row.due_at,quoteExpires:row.quote_expires,packetTrip:row.verified?reportTrip(row):null}}):error(404);
+        dueAt:row.due_at,quoteExpires:row.quote_expires,paidAt:row.paid_at,packetTrip:row.verified?reportTrip(row):null}}):error(404);
     }
     const input=await body(req,bodyMax);if(!input) return error(400);
     return await transaction(cfg,async c=>{
@@ -248,7 +248,7 @@ export async function arrivalOperator(req:Request){
         const existing=await one<{manifest:{sha256:{pdf:string;png:string}}}>(c,sql.getManifest,[id,row.version]);
         return existing?.manifest.sha256.pdf===hash.pdf&&existing.manifest.sha256.png===hash.png?json({state:"ready",id,version:row.version}):error(409);
       }
-      const evidence=cfg.mode==="live" ? verifyFreshEvidence(input.manifest.evidence,new Date()) : null;
+      const evidence=cfg.mode==="live" ? verifyFreshEvidence(input.manifest.evidence,new Date(),row.paid_at) : null;
       if(cfg.mode==="live"&&!evidence) return json({error:"Recheck flight, hotel and transport before approving this report."},409);
       const manifest={orderId:id,version:row.version,trip:reportTrip(row),template:"arrival-v1",sha256:hash,...(evidence?{evidence}:{})};
       if(!await one(c,sql.addReport,[id,row.version,manifest,pdf,png,cfg.operatorId]) || !await one(c,sql.publishReport,[id]))
