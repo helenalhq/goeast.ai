@@ -482,7 +482,7 @@ export default function HomePage() {
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(8, 1fr)",
+              gridTemplateColumns: "repeat(8, minmax(0, 1fr))",
               gap: 6,
               opacity: 0.18,
             }}
