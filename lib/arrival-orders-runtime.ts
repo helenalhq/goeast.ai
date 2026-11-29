@@ -97,24 +97,28 @@ type NoticeStage="quote"|"paid";
 function noticeConfig(cfg:Config){
   return arrivalNoticeSettings(cfg.mode,cfg.origin);
 }
+type NoticeDelivery=NonNullable<ReturnType<typeof noticeConfig>>;
+async function sendNotice(delivery:NoticeDelivery, subject:string, text:string, key:string){
+  try {
+    const response=await fetch("https://api.resend.com/emails",{method:"POST",redirect:"error",signal:AbortSignal.timeout(2500),
+      headers:{authorization:"Bearer "+delivery.key,"content-type":"application/json","Idempotency-Key":key},
+      body:JSON.stringify({from:"goeast@chinamed.cc",to:[delivery.to],subject,text})});
+    if(response.ok){
+      const value=(await response.json()).id;
+      if(isId(value)) return value;
+    }
+  }catch{/* Use the same idempotency key if the provider outcome is unknown. */}
+  return null;
+}
 async function tryNotice(cfg:Config,id:string,stage:NoticeStage){
   const delivery=noticeConfig(cfg);
   if(!delivery) return false;
   try {
     const claim=await transaction(cfg,c=>one<{attempts:number}>(c,sql.claimNotice,[id,stage]));
     if(!claim) return false;
-    let receipt:string|null=null;
-    try {
-      const response=await fetch("https://api.resend.com/emails",{method:"POST",redirect:"error",signal:AbortSignal.timeout(2500),
-        headers:{authorization:"Bearer "+delivery.key,"content-type":"application/json","Idempotency-Key":"arrival-orders-"+delivery.mode+"-"+stage+"-"+id},
-        body:JSON.stringify({from:"goeast@chinamed.cc",to:[delivery.to],
-          subject:delivery.prefix+" "+(stage==="quote"?"Quote":"Paid")+" "+id,
-          text:"Internal GoEast "+delivery.mode+" notice. Verify the order ID and stage against the protected order queue."})});
-      if(response.ok){
-        const value=(await response.json()).id;
-        if(isId(value)) receipt=value;
-      }
-    }catch{/* A retry must use the same provider key; leave the work in the queue. */}
+    const receipt=await sendNotice(delivery,delivery.prefix+" "+(stage==="quote"?"Quote":"Paid")+" "+id,
+      "Internal GoEast "+delivery.mode+" notice. Verify the order ID and stage against the protected order queue.",
+      "arrival-orders-"+delivery.mode+"-"+stage+"-"+id);
     await transaction(cfg,c=>c.query(sql.noticeReceipt,[id,stage,claim.attempts,receipt]));
     return receipt!==null;
   } catch {
@@ -282,6 +286,16 @@ export async function arrivalOperator(req:Request){
     if(req.method==="GET"&&id===null) return json({orders:await transaction(cfg,async c=>(await c.query(sql.queue)).rows)});
     if(req.method==="POST"&&id===null){
       const input=await body(req);
+      if(input?.action==="probeNotice"){
+        const delivery=noticeConfig(cfg);
+        const probeMs=Date.parse(process.env.ARRIVAL_ORDERS_LIVE_NOTICE_PROBE_UNTIL??"")-Date.now();
+        if(Object.keys(input).length!==1||cfg.mode!=="live"||!delivery||
+          !(probeMs>0&&probeMs<=30*60_000)||arrivalIntakeOpen(cfg.mode,cfg.origin)) return error(404);
+        const receipt=await sendNotice(delivery,delivery.prefix+" Internal notification check",
+          "GoEast production email verification only. No order, payment, or customer data.",
+          "arrival-orders-live-smoke-"+shanghaiDay());
+        return receipt?json({accepted:true}):error(503);
+      }
       if(input?.action!=="retryNotices" || !noticeConfig(cfg)) return error(404);
       const pending=await transaction(cfg,async c=>(await c.query<{order_id:string;stage:NoticeStage}>(sql.listNotices)).rows);
       let accepted=0;

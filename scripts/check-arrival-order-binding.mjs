@@ -88,3 +88,16 @@ test('Creem prod is the only production provider mode; metadata stays live',()=>
   assert.equal(verifyPaid(row,paid,{...liveTx,order:'ord_other'},live),null);
   assert.equal(verifyCheckout(row,{...pending,metadata:{...liveMetadata,arrival_environment:'prod'}},live),null);
 });
+
+test('official www Creem checkout session must be exact and match the validated live product and ID',()=>{
+  const live={...cfg,mode:'live',origin:'https://www.goeast.ai'};
+  const liveMetadata=checkoutMetadata(row,live);
+  const session={...base,mode:'prod',metadata:liveMetadata,status:'pending',
+    success_url:live.origin+'/shanghai-arrival-check/order?id='+id};
+  const url='https://www.creem.io/checkout/'+live.product+'/'+session.id;
+  assert.deepEqual(verifyCheckout(row,{...session,checkout_url:url},live),{id:session.id,url});
+  for(const bad of [url+'?promo=1',url+'#section',url.replace('www.creem.io','www.creem.io.evil.test'),
+    url.replace(live.product,'prod_Other'),url.replace(session.id,'ch_Other'),
+    'https://www.creem.io/payment/'+live.product,'https://www.creem.io/test/checkout/'+live.product+'/'+session.id])
+    assert.equal(verifyCheckout(row,{...session,checkout_url:bad},live),null);
+});

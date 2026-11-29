@@ -84,3 +84,29 @@ it("routes a signed Creem prod checkout to the exact order lookup; foreign mode 
   expect(await (await send("prod")).json()).toEqual({ignored:true});
   expect(mock.calls.some(q=>q.includes("SELECT * FROM arrival_orders.orders WHERE id="))).toBe(true);
 });
+
+it("allows a fixed internal mail probe only for the authenticated operator while live intake is closed",async()=>{
+  vi.stubEnv("ARRIVAL_ORDERS_LIVE_NOTICE_PROBE_UNTIL",new Date(Date.now()+60_000).toISOString());
+  vi.stubEnv("ARRIVAL_ORDERS_LIVE_NOTICES","enabled");
+  vi.stubEnv("ARRIVAL_ORDERS_LIVE_RESEND_KEY","re_synthetic");
+  vi.stubEnv("ARRIVAL_ORDERS_LIVE_NOTICE_TO","owner@example.test");
+  const fetcher=vi.fn<(url:string,request:RequestInit)=>Promise<Response>>(async()=>Response.json({id:"a3797201-764b-4fae-902e-0267d22cd96f"}));
+  vi.stubGlobal("fetch",fetcher);
+  const send=(authHeader:string,extra:object={})=>arrivalOperator(new Request(origin+"/api/arrival-orders/operator",{
+    method:"POST",headers:{authorization:authHeader,"content-type":"application/json"},
+    body:JSON.stringify({action:"probeNotice",...extra}),
+  }));
+  expect((await send("wrong")).status).toBe(404);
+  expect((await send("Bearer "+token,{to:"customer@example.test"})).status).toBe(404);
+  expect(await (await send("Bearer "+token)).json()).toEqual({accepted:true});
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  const [url,request]=fetcher.mock.calls[0];
+  expect(url).toBe("https://api.resend.com/emails");
+  expect(JSON.parse(String(request.body))).toEqual(expect.objectContaining({from:"goeast@chinamed.cc",
+    to:["owner@example.test"],subject:"[GoEast Arrival Orders] Internal notification check"}));
+  expect(new Headers(request.headers).get("Idempotency-Key")).toMatch(/^arrival-orders-live-smoke-\d{4}-\d{2}-\d{2}$/);
+  expect(mock.calls).toHaveLength(0);
+  vi.stubEnv("ARRIVAL_ORDERS_LIVE_INTAKE","yes");
+  expect((await send("Bearer "+token)).status).toBe(404);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
