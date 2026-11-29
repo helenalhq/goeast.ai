@@ -16,9 +16,9 @@ describe("Shanghai arrival rehearsal", () => {
     expect(advance(delivered, "delivered")).toBe(delivered);
   });
   it("uses distinct terminal evidence and does not copy the night note into a day plan", () => {
-    expect(getPlan(sample("t2"))?.route).toContain("Gate 25");
-    expect(getPlan(sample("t1"))?.route).toContain("Gate 12");
-    expect(getPlan(sample("t1"))?.route).not.toContain("Gate 25");
+    expect(getPlan(sample("t2"))?.route).toContain("Door 26");
+    expect(getPlan(sample("t1"))?.route).toContain("T1 rank outside level 1");
+    expect(getPlan(sample("t1"))?.route).not.toContain("Door 26");
     expect(getPlan(sample("day"))?.rail).toBeNull();
   });
   it("holds when no terminal or hotel is confirmed", () => {

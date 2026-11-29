@@ -1,5 +1,5 @@
 {
-  "checked": "28 Nov 2026",
+  "checked": "29 Nov 2026",
   "hotel": {
     "name": "Grand Hyatt Shanghai",
     "chinese": "上海金茂君悦大酒店",
@@ -12,9 +12,9 @@
   },
   "sources": {
     "airport": {
-      "name": "Shanghai Airport Authority / Shanghai.gov",
-      "url": "https://english.shanghai.gov.cn/en-Individuals-Transportation-PublicTransport/20260813/7366238930024ac8b22e5adf82217bd8.html",
-      "scope": "Official taxi pickup at T1 Gate 12 and T2 Gate 25; Line 2 at Pudong."
+      "name": "Shanghai.gov / Pudong taxi access guide",
+      "url": "https://japanese.shanghai.gov.cn/ja-Transportation/20261120/dde6915a9fae442092c99119c57710f0.html",
+      "scope": "T2 international arrivals: level 2 to level 1 by elevator, then Door 26. T1: follow posted signs to the level 1 taxi rank."
     },
     "desk": {
       "name": "Shanghai.gov / International Services Shanghai",
@@ -59,7 +59,7 @@
       "time": "23:35",
       "file": "shanghai-arrival-check",
       "context": "First visit · No mobile data on arrival · Hotel already booked",
-      "verdict": "Take an official taxi from Arrival Gate 25.",
+      "verdict": "Take an official taxi outside Door 26 on level 1.",
       "finding": "Do not plan around the Airport Link. Its published regular last departure is 22:15, earlier than your scheduled landing.",
       "switch": "If the taxi queue or payment falls through, ask the 24-hour airport service desk about the Late Night Bus. Use it only if you can confirm the ticket and the onward leg from Century Avenue Metro Station.",
       "route": [
@@ -69,7 +69,7 @@
         },
         {
           "title": "After baggage claim",
-          "body": "Follow official taxi signs to the stand outside T2 Arrival Gate 25. Show the Chinese card and ask about payment before boarding."
+          "body": "From T2 international arrivals on level 2, take the elevator down to level 1 and exit Door 26 for the taxi rank. Follow airport signs if they differ. Show the Chinese card and confirm payment before boarding."
         },
         {
           "title": "At the hotel",
@@ -121,7 +121,7 @@
       "context": "First visit · Light luggage · No mobile payments set up",
       "verdict": "Take Metro Line 2 to Lujiazui if it is running normally.",
       "finding": "A daytime arrival with light luggage makes Line 2 practical. You do not have to rely on a phone-based metro QR code.",
-      "switch": "If Line 2 is disrupted, ticket payment fails or carrying bags becomes impractical, use the official T1 taxi stand outside Arrival Gate 12.",
+      "switch": "If Line 2 is disrupted, ticket payment fails or carrying bags becomes impractical, follow Taxi signs to the official T1 rank outside level 1.",
       "route": [
         {
           "title": "Before boarding",
@@ -143,7 +143,7 @@
         },
         {
           "title": "Metro disrupted or bags too heavy",
-          "body": "Go back to the official T1 taxi pickup outside Arrival Gate 12. Confirm an accepted way to pay before boarding and show the hotel card."
+          "body": "Follow Taxi signs to the official T1 pickup outside level 1. Confirm an accepted way to pay before boarding and show the hotel card."
         },
         {
           "title": "Which Hyatt is yours?",

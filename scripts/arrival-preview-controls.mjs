@@ -34,14 +34,14 @@ try {
     await daytime.click();
     assert.equal(await daytime.getAttribute('aria-pressed'),'true');
     await dialog.getByText('Take Metro Line 2 to Lujiazui if it is running normally.',{exact:true}).waitFor();
-    await dialog.getByText(/official T1 taxi stand outside Arrival Gate 12/).waitFor();
+    await dialog.getByText(/official T1 rank outside level 1/).waitFor();
     await dialog.getByText('What we checked',{exact:true}).click();
     await dialog.getByRole('link',{name:/Shanghai Metro \/ Metro ticketing/}).waitFor();
     const [dayPDF] = await Promise.all([page.waitForEvent('download'),dialog.getByRole('link',{name:'Download sample PDF',exact:true}).click()]);
     assert.equal(dayPDF.suggestedFilename(),'shanghai-arrival-daytime.pdf');
     assert.equal(await dayPDF.failure(),null);
     await dialog.getByRole('button',{name:/Late night/}).click();
-    await dialog.getByText('Take an official taxi from Arrival Gate 25.',{exact:true}).waitFor();
+    await dialog.getByText('Take an official taxi outside Door 26 on level 1.',{exact:true}).waitFor();
     await dialog.getByText(/later|published regular last departure/, {exact:false}).first().waitFor();
     assert.match(await dialog.getByRole('link',{name:'Download sample PDF'}).getAttribute('href'),/shanghai-arrival-check\.pdf/);
     await dialog.getByRole('button',{name:'Close sample'}).click();

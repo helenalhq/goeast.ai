@@ -24,7 +24,7 @@
     "decision": "Use the official T2 taxi rank. Do not count on the Airport Link.",
     "steps": [
       "Before boarding, tell Grand Hyatt you may reach the hotel after midnight. Ask the property to confirm it will hold the room; the hotel listing cannot prove this.",
-      "After baggage claim, follow the airport's taxi signs to the official T2 taxi area outside Arrivals Gate 25. Use the address panel below instead of needing a data connection.",
+      "From T2 international arrivals on level 2, follow Taxi signs and take the elevator to level 1. The official rank is outside Door 26; follow on-site signs if they differ. Use the address card offline.",
       "Before accepting a ride, confirm how you can pay. Keep enough RMB cash for the ride if you already have it; do not assume foreign cards or QR payment will work."
     ],
     "backup": "If you cannot arrange a taxi, ask airport staff before leaving arrivals. The published late-night bus lists Century Avenue Metro Station. It is not a hotel drop-off: verify boarding, payment and how you will reach the hotel from the stop before using it.",
@@ -42,10 +42,10 @@
       },
       {
         "kind": "transport",
-        "name": "Shanghai Airport taxi",
-        "checked": "28 Nov 2026",
-        "finding": "T2 official Arrivals Gate 25 taxi pickup.",
-        "url": "https://www.shairport.com/enpd/czc/index.html"
+        "name": "Shanghai.gov / Pudong taxi access guide",
+        "checked": "29 Nov 2026",
+        "finding": "T2 international arrivals on level 2, elevator down to level 1, taxi rank outside Door 26.",
+        "url": "https://japanese.shanghai.gov.cn/ja-Transportation/20261120/dde6915a9fae442092c99119c57710f0.html"
       },
       {
         "kind": "transport",
@@ -85,7 +85,7 @@
       "Use the Park Hyatt / Shanghai World Financial Center address, not Grand Hyatt / Jin Mao Tower. The properties have different entrances and street numbers.",
       "If you cannot buy a ticket or service is disrupted, take the staffed official taxi route rather than relying on an app you cannot pay with."
     ],
-    "backup": "The official T1 taxi rank is outside Arrivals Gate 12; the airport also lists access from Arrivals Gates 4 or 8. Confirm the driver's payment method before departure and show the bilingual address below.",
+    "backup": "Follow posted Taxi signs to the official T1 rank outside level 1. Confirm the driver’s payment method before boarding and show the bilingual address below.",
     "boundary": "Recheck transport on the day. This rehearsal uses a fictional flight and does not verify a booking, fare or card acceptance.",
     "showChinese": "您好，请送我去上海柏悦酒店。",
     "cnAddress": "上海市浦东新区世纪大道100号，上海环球金融中心",
@@ -107,10 +107,10 @@
       },
       {
         "kind": "transport",
-        "name": "Shanghai Airport taxi",
-        "checked": "28 Nov 2026",
-        "finding": "T1 official Arrivals Gate 12 taxi pickup.",
-        "url": "https://www.shairport.com/enpd/czc/index.html"
+        "name": "Shanghai.gov / Pudong taxi access guide",
+        "checked": "29 Nov 2026",
+        "finding": "T1 official taxi rank outside level 1; follow posted signs.",
+        "url": "https://japanese.shanghai.gov.cn/ja-Transportation/20261120/dde6915a9fae442092c99119c57710f0.html"
       }
     ],
     "addressEnglish": "Shanghai World Financial Center · 100 Century Avenue · Pudong"

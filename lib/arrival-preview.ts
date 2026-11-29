@@ -7,7 +7,7 @@ export type Event = "apply" | "paid" | "wrongPayment" | "prepare" | "approve" | 
 export const sample = (scenario: Scenario): Order => ({ scenario, phase: "sample", revision: 1 });
 
 export const sources = {
-  taxis: "https://english.shanghai.gov.cn/en-Individuals-Transportation-PublicTransport/20260813/7366238930024ac8b22e5adf82217bd8.html",
+  taxis: "https://japanese.shanghai.gov.cn/ja-Transportation/20261120/dde6915a9fae442092c99119c57710f0.html",
   desk: "https://english.shanghai.gov.cn/en-FAQsAll/20261117/dfbbf9f600e444af887e6996ba434daf.html",
   rail: "https://english.shanghai.gov.cn/en-Transportation/20241231/f66f14bbd4b549ab88e6f3aec375790c.html",
   hotel: "https://www.hyatt.com/grand-hyatt/zh-CN/shagh-grand-hyatt-shanghai/hotel-info",
@@ -20,7 +20,7 @@ export function getPlan(order: Order) {
   const flight = (day ? "13:10" : "23:35") + (t1 ? " · PVG T1" : " · PVG T2");
   return {
     flight,
-    route: "Use the official taxi stand outside Arrival Gate " + (t1 ? "12." : "25."),
+    route: t1 ? "Follow Taxi signs to the official T1 rank outside level 1." : "From T2 international arrivals on level 2, follow Taxi signs and take the elevator down to level 1. The official taxi rank is outside Door 26; follow on-site signs if they differ.",
     before: day ? "Save the hotel card offline and prepare a backup way to pay." : "Ask the hotel to confirm it will hold your room after midnight. Save the card offline and carry a backup way to pay.",
     fallback: "Ask the 24-hour International Services Shanghai desk near the international arrivals exit for help. Confirm how to pay before getting in the taxi.",
     rail: day ? null : "The Airport Link's regular last departure from Pudong is 22:15. Do not rely on it for this arrival.",

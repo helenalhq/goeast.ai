@@ -19,7 +19,7 @@ try {
     const proof = page.getByRole('complementary',{name:'Same hotel. Two different routes.'});
     const dialogue = page.getByRole('dialog',{name:'Your first hour in Shanghai'});
     for (const row of [
-      ['Open late-night arrival sample','shanghai-arrival-check.pdf',/Arrival Gate 25/],
+      ['Open late-night arrival sample','shanghai-arrival-check.pdf',/Door 26 on level 1/],
       ['Open daytime arrival sample','shanghai-arrival-daytime.pdf',/Metro Line 2 to Lujiazui/],
     ]) {
       const btn = proof.getByRole('button',{name:row[0]});
