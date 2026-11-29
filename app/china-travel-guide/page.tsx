@@ -40,6 +40,7 @@ const clusters = [
     titleZh: "交通与网络",
     description: "Move between cities and stay online.",
     links: [
+      { href: "/china-arrival-guide/shanghai", label: "Shanghai Pudong Airport to hotel, including late arrivals" },
       { href: "/insights/china-high-speed-rail-12306-guide", label: "High-speed rail booking (12306)" },
       { href: "/insights/didi-english-guide-china", label: "How to use DiDi without Chinese" },
       { href: "/insights/china-esim-foreigner-guide", label: "China eSIM setup and backup" },

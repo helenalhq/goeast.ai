@@ -2,11 +2,12 @@ import { arrivalLiveIntakeVisible } from "@/lib/arrival-orders-runtime";
 import { ARRIVAL_HUB, SHANGHAI_SAMPLE, arrivalMetadata, cityArrivalPath } from "@/lib/arrival-guides";
 import Link from "next/link";
 import SampleExperience, { SampleTrigger } from "./sample-dialog";
+import StartArrivalLink from "./start-arrival-link";
 import styles from "./arrival.module.css";
 
 export const metadata = arrivalMetadata(
   SHANGHAI_SAMPLE,
-  "Shanghai Pudong Airport to Hotel: Personalized Arrival Plan",
+  "Shanghai Pudong Airport to Hotel Plan | Shanghai Arrival Check",
   "See free samples of the Shanghai Arrival Check: a personalized Pudong airport-to-hotel plan with an offline PDF, backup route and Chinese address card.",
 );
 
@@ -34,7 +35,7 @@ export default function ArrivalPage() {
               <div className="mt-5 flex flex-wrap gap-3">
                 <SampleTrigger className={styles.heroPrimary}>See the free sample</SampleTrigger>
                 <a href="#how-it-works" className={styles.secondary}>How it works</a>
-                {liveIntake && <Link className={styles.secondary} href="/shanghai-arrival-check/order">Start your arrival check</Link>}
+                {liveIntake && <StartArrivalLink className={styles.secondary} />}
               </div>
             </div>
             <aside className="self-center rounded-2xl border border-[#c8e7de] bg-[#f4faf8] p-5 text-[#102e35] sm:p-6" aria-labelledby="examples">

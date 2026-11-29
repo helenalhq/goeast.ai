@@ -62,3 +62,19 @@ it("keeps the same opaque intake key through a failed response and page remount"
   expect(Object.values(sessionStorage)).not.toContain("Park Hyatt Shanghai");
   sessionStorage.clear();
 });
+
+it("gives a signed-in return link and refreshes a pending quote when the visitor returns",async()=>{
+  const fetcher=vi.fn().mockResolvedValueOnce(result("submitted")).mockResolvedValueOnce(result("quoted"));
+  vi.stubGlobal("fetch",fetcher);
+  vi.spyOn(document,"visibilityState","get").mockReturnValue("visible");
+  try {
+    render(<OrderForm id={id}/>);
+    await screen.findByText(/Trip received/);
+    expect(screen.getByRole("link",{name:"Order link"}).getAttribute("href")).toBe("/shanghai-arrival-check/order?id="+id);
+    expect(screen.getByRole("link",{name:/contact support/i}).getAttribute("href")).toBe("mailto:help@goeast.ai");
+    fireEvent(document,new Event("visibilitychange"));
+    const checkout=await screen.findByRole("button",{name:"Continue to checkout"});
+    expect((checkout as HTMLButtonElement).disabled).toBe(true);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  } finally {vi.restoreAllMocks();}
+});

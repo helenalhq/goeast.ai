@@ -18,8 +18,9 @@ export async function generateMetadata({ params }: Props) {
   const city = await resolveCity(params);
   return arrivalMetadata(
     cityArrivalPath(city.slug),
-    `${city.name} Airport to Hotel Guide (${city.airports.map(a => a.code).join(" & ")})`,
-    city.summary,
+    city.slug==="shanghai" ? "Shanghai Airport to Hotel: Pudong (PVG), Hongqiao & Late Arrivals" :
+      `${city.name} Airport to Hotel Guide (${city.airports.map(a => a.code).join(" & ")})`,
+    city.slug==="shanghai" ? "Compare Shanghai Pudong and Hongqiao airport transfers. Plan your hotel route by train or official taxi, with a late-night and no-data backup." : city.summary,
   );
 }
 
@@ -54,12 +55,21 @@ export default async function CityArrivalGuide({ params }: Props) {
         <p className="mt-2 leading-relaxed">{city.late}</p>
         <p className="mt-3 text-sm">Save the hotel details offline. Ask airport staff about available payment options before committing to a ride; don’t assume a foreign card or payment app will always work.</p>
       </section>
+      {city.slug === "shanghai" && <section className="rounded-xl border border-[#c8ddd5] bg-[#edf7f3] p-5" aria-labelledby="pudong-after-dark">
+        <h2 id="pudong-after-dark" className="text-xl font-bold">Pudong Airport to your hotel after dark</h2>
+        <ol className="mt-3 list-decimal space-y-2 pl-5">
+          <li>Start from when you expect to clear baggage claim and immigration, not the scheduled landing time. Check the last usable connection all the way to your hotel.</li>
+          <li>If the train connection is uncertain, follow the official taxi signs at your actual terminal. Confirm how you can pay before the ride.</li>
+          <li>Before you fly, save the hotel’s Chinese name, street address and phone number offline. Ask the hotel how to handle late check-in.</li>
+        </ol>
+        <p className="mt-3 text-sm"><a href="https://www.shairport.com/enpd/czc/index.html" className="font-semibold text-[#12564b] underline underline-offset-4">Pudong Airport’s official taxi information</a></p>
+        <p className="mt-4 text-sm">Already booked your flight and hotel at PVG? <Link href={SHANGHAI_SAMPLE} className="font-bold text-[#12564b] underline underline-offset-4">See a personalized Shanghai airport-to-hotel plan</Link> for US$12.90 one time. Submitting your itinerary for review is free. <Link href={SHANGHAI_SAMPLE+"#examples"} className="font-semibold text-[#12564b] underline underline-offset-4">View the free samples.</Link></p>
+      </section>}
       <section className="rounded-xl border border-sand bg-white p-5" aria-labelledby="local-question">
         <h2 id="local-question" className="text-xl font-bold">{city.question}</h2>
         <p className="mt-2 leading-relaxed">{city.answer}</p>
         <p className="mt-3"><a href={city.source} className="font-semibold text-[#12564b] underline underline-offset-4">{city.sourceLabel}</a></p>
       </section>
-      {city.slug === "shanghai" && <p><Link href={SHANGHAI_SAMPLE} className="font-semibold text-[#12564b] underline underline-offset-4">See the free Shanghai report sample</Link></p>}
       <nav aria-label="Other arrival cities" className="flex flex-wrap gap-x-5 gap-y-3 border-t border-sand pt-5 text-sm font-semibold text-[#12564b]">
         {arrivalCities.filter(other => other.slug !== city.slug).map(other => <Link key={other.slug} className="underline underline-offset-4" href={cityArrivalPath(other.slug)}>{other.name} airport guide</Link>)}
       </nav>

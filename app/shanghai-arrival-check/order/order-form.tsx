@@ -1,9 +1,12 @@
 "use client";
+import { logEvent } from "@/lib/analytics";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 const api="/api/arrival-orders/orders";
 const base="/shanghai-arrival-check/order";
 const attemptSlot="goeast-arrival-intake-attempt-v1";
+const pendingRefreshMs=30_000;
+const maxPendingPolls=20;
 const states:Record<string,string>={
   submitted:"Trip received. We’ll verify your flight terminal and hotel before you can pay. Return here to check your quote.",
   quoted:"Your trip is verified. Confirm the details and delivery time below before paying.",
@@ -39,6 +42,29 @@ export default function OrderForm({id,intakeOpen=true}:{id:string;intakeOpen?:bo
     }).catch(e=>{if(!ctl.signal.aborted)setFailure(e.message);});
     return ()=>ctl.abort();
   },[id,revision]);
+  const pending=order?.state==="submitted" || order?.state==="paid";
+  useEffect(()=>{
+    if(!id||!pending||busy) return;
+    let polls=0;
+    let lastRefresh=Number.NEGATIVE_INFINITY;
+    function refresh(){
+      if(document.visibilityState!=="visible"||Date.now()-lastRefresh<1000) return;
+      lastRefresh=Date.now();
+      setRevision(v=>v+1);
+    }
+    const timer=window.setInterval(()=>{
+      if(document.visibilityState!=="visible") return;
+      if(++polls>=maxPendingPolls)window.clearInterval(timer);
+      refresh();
+    },pendingRefreshMs);
+    document.addEventListener("visibilitychange",refresh);
+    window.addEventListener("focus",refresh);
+    return ()=>{
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange",refresh);
+      window.removeEventListener("focus",refresh);
+    };
+  },[id,pending,busy]);
   function clearAttempt(){
     attempt.current="";
     try {sessionStorage.removeItem(attemptSlot);}catch{/* Storage is optional within this page. */}
@@ -63,7 +89,12 @@ export default function OrderForm({id,intakeOpen=true}:{id:string;intakeOpen?:bo
         }
         throw new Error(data.error);
       }
-      if(intake) clearAttempt();
+      if(intake){
+        const trip=value as {hotel?:string;flight?:string};
+        const internalQa=trip.hotel?.trim()==="GOEAST INTERNAL QA - NOT A CUSTOMER" && trip.flight?.trim().toUpperCase()==="ZZ0001";
+        if(r.status===201&&!internalQa) logEvent("arrival_trip_submitted");
+        clearAttempt();
+      }
       window.location.assign(data.url??(base+"?id="+encodeURIComponent(data.id)));
     } catch(e){
       setFailure(e instanceof Error?e.message:"Something went wrong.");
@@ -81,6 +112,11 @@ export default function OrderForm({id,intakeOpen=true}:{id:string;intakeOpen?:bo
     {id ? <section className={box}>
       <a href={base} className="underline">Back to my orders</a>
       <p className="mt-3 font-semibold" aria-live="polite">{order?states[order.state]:"Loading order…"}</p>
+      {pending&&<p className="mt-2 text-sm text-[#38594e]">
+        Bookmark this <a className="underline" href={base+"?id="+encodeURIComponent(id)}>Order link</a> and sign in with
+        the same account to {order?.state==="submitted"?"check your quote":"download your report"}.
+        {" "}<a className="underline" href="mailto:help@goeast.ai">Contact support</a> if you need help.
+      </p>}
       {order&&<dl className="my-4 grid gap-2">
         <div><dt className="font-bold">Flight</dt><dd>{order.trip.flight} · {order.trip.date} · PVG {order.verified?.terminal} {order.verified?.localTime}</dd></div>
         <div><dt className="font-bold">Hotel</dt><dd>{order.verified?.hotel??order.trip.hotel}</dd></div>

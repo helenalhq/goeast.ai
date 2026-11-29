@@ -41,7 +41,9 @@ export type AnalyticsEvent =
   | "auth_started"
   | "auth_failed"
   | "offer_viewed"
-  | "checkout_started";
+  | "checkout_started"
+  | "arrival_order_start_clicked"
+  | "arrival_trip_submitted";
 
 type AnalyticsData = Record<string, string | number | boolean>;
 
