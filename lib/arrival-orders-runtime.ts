@@ -23,7 +23,9 @@ const headers={"cache-control":"private, no-store","x-robots-tag":"noindex, nofo
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers});
 const error=(status:number)=>json({ error: ({400:"Invalid request",401:"Sign in required",403:"Not available",404:"Not found",409:"Order is not ready for this action",413:"Request is too large",429:"Too many submissions. Your existing orders are still available.",503:"Temporarily unavailable; try again later"} as Record<number,string>)[status]??"Unavailable"},status);
 
-type ConfigIssue="environment"|"creem_key"|"signing_secret"|"operator_config"|"origin_or_product"|"database_config";
+type ConfigIssue="environment"|"creem_key"|"signing_secret"|"operator_config"|"origin_or_product"|"database_config"|
+  "database_url_missing"|"database_url_unparseable"|"database_project"|"database_protocol"|"database_role"|
+  "database_pooler_host"|"database_port"|"database_name"|"database_options"|"database_password_missing";
 function parseConfig():Config|ConfigIssue {
   const v=process.env, mode=v.VERCEL_ENV==="preview"&&v.ARRIVAL_ORDERS_MODE==="test"?"test":
     v.VERCEL_ENV==="production"&&v.ARRIVAL_ORDERS_MODE==="live"&&v.ARRIVAL_ORDERS_LIVE_APPROVED==="yes"?"live":null;
@@ -34,18 +36,23 @@ function parseConfig():Config|ConfigIssue {
   if(!key.startsWith(mode==="test"?"creem_test_":"creem_") || (mode==="live"&&key.startsWith("creem_test_"))) return "creem_key";
   if(secret.length<24) return "signing_secret";
   if(!isId(operatorId) || operatorToken.length<32 || (mode==="test"&&!isId(testBuyer))) return "operator_config";
+  if(!v.ARRIVAL_ORDERS_DB_URL) return "database_url_missing";
   try {
-    const dsn=new URL(v.ARRIVAL_ORDERS_DB_URL??"");
+    const dsn=new URL(v.ARRIVAL_ORDERS_DB_URL);
     const project=v.ARRIVAL_ORDERS_DB_PROJECT??"";
-    if(!/^[a-z0-9]{20}$/.test(project)||dsn.protocol!=="postgresql:"||dsn.username!=="goeast_arrival_orders_runtime."+project||
-      !/^aws-[0-9]+-[a-z0-9-]+\.pooler\.supabase\.com$/.test(dsn.hostname)||dsn.port!=="6543"||dsn.pathname!=="/postgres"||
-      dsn.search||dsn.hash||!dsn.password) return "database_config";
+    if(!/^[a-z0-9]{20}$/.test(project)||(mode==="live"&&project!=="vdmpcrgpvjeuozbalbpt")) return "database_project";
+    if(dsn.protocol!=="postgresql:") return "database_protocol";
+    if(dsn.username!=="goeast_arrival_orders_runtime."+project) return "database_role";
+    if(!/^aws-[0-9]+-[a-z0-9-]+\.pooler\.supabase\.com$/.test(dsn.hostname)) return "database_pooler_host";
+    if(dsn.port!=="6543") return "database_port";
+    if(dsn.pathname!=="/postgres") return "database_name";
+    if(dsn.search||dsn.hash) return "database_options";
+    if(!dsn.password) return "database_password_missing";
     // No route for a sandbox adapter to point at the known production project.
     if(mode==="test"&&!arrivalPreviewAuthOptions()) return "database_config";
-    if(mode==="live"&&project!=="vdmpcrgpvjeuozbalbpt") return "database_config";
     if(mode==="live"&&product!==ARRIVAL_LIVE_PRODUCT) return "origin_or_product";
     return {mode,origin,product,key,secret,dsn,operatorId,operatorToken,testBuyer};
-  } catch{return "database_config";}
+  } catch{return "database_url_unparseable";}
 }
 function config():Config|null {
   const result=parseConfig();

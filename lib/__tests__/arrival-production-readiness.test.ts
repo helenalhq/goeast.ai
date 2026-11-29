@@ -32,8 +32,23 @@ it("reports only a fixed validation code to the authenticated canonical producti
   expect((await arrivalOperator(readiness(undefined,"https://foreign.example"))).status).toBe(404);
   const result=await arrivalOperator(readiness());
   expect(result.status).toBe(503);
-  expect(await result.json()).toEqual({ready:false,reason:"database_config"});
+  expect(await result.json()).toEqual({ready:false,reason:"database_url_unparseable"});
   expect(mock.calls).toHaveLength(0);
+});
+it("distinguishes safe connection fields without returning their values",async()=>{
+  const key="ARRIVAL_ORDERS_DB_URL";
+  const dsn=process.env[key]!;
+  for(const [value,reason] of [
+    [dsn.replace(":6543",":5432"),"database_port"],
+    [dsn.replace("goeast_arrival_orders_runtime","postgres"),"database_role"],
+    [dsn+"?sslmode=require","database_options"],
+    [dsn.replace(":fake@", "@"),"database_password_missing"],
+  ]){
+    vi.stubEnv(key,value);
+    const result=await arrivalOperator(readiness());
+    expect(result.status).toBe(503);
+    expect(await result.json()).toEqual({ready:false,reason});
+  }
 });
 it("checks the configured production connection and exact Creem product without creating a checkout",async()=>{
   const f=vi.fn(async()=>Response.json({id:ARRIVAL_LIVE_PRODUCT,mode:"prod",status:"active",billing_type:"onetime",price:1290,currency:"USD"}));
