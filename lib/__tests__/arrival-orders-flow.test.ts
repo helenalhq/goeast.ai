@@ -115,6 +115,10 @@ it("links real route code, local Postgres, signed payment models, rendered packe
   expect(different).not.toBe(id);
   await expect(state.db.query("UPDATE arrival_orders.orders SET trip='{}' WHERE id=$1",[id])).rejects.toThrow(/permission denied/);
   expect((await arrivalOperator(make("operator"))).status).toBe(404);
+  expect((await arrivalOperator(make("operator?view=health"))).status).toBe(404);
+  const health=await (await arrivalOperator(make("operator?view=health",undefined,auth))).json();
+  expect(health).toEqual({mode:"test",intakeOpen:true,checked_at:expect.any(String),submitted:2,held:0,paid_open:0,paid_overdue:0,paid_due_within_hour:0,paid_notice_unconfirmed:0,earliest_paid_due_at:null});
+  expect(JSON.stringify(health)).not.toContain(id);
   const queue=await (await arrivalOperator(make("operator",undefined,auth))).json();
   expect(queue.orders).toHaveLength(2);
   expect(queue.orders).toContainEqual(expect.objectContaining({id,notice_status:"pending"}));
@@ -141,6 +145,9 @@ it("links real route code, local Postgres, signed payment models, rendered packe
   expect((await webhook(event)).status).toBe(200);
   const info=await (await arrivalOperator(make("operator?id="+id,undefined,auth))).json();
   expect(info.row.state).toBe("paid");
+  expect(await (await arrivalOperator(make("operator?view=health",undefined,auth))).json()).toEqual(expect.objectContaining({
+    paid_open:1,paid_notice_unconfirmed:0,earliest_paid_due_at:info.row.dueAt,paid_overdue:0,
+  }));
   expect(mail.filter(m=>m.subject==="[GoEast Arrival Orders Test] Paid "+id)).toHaveLength(1);
   expect((await arrivalBuyer(make("orders?id="+id+"&file=pdf"))).status).toBe(404);
 

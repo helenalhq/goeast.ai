@@ -21,7 +21,7 @@ const button="min-h-11 rounded-lg bg-[#086457] px-4 py-2 font-bold text-white di
 function formatTime(value:string){
   return new Intl.DateTimeFormat("en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Shanghai"}).format(new Date(value))+" Shanghai time";
 }
-export default function OrderForm({id}:{id:string}){
+export default function OrderForm({id,intakeOpen=true}:{id:string;intakeOpen?:boolean}){
   const [order,setOrder]=useState<Order>();
   const [history,setHistory]=useState<History[]>([]);
   const [failure,setFailure]=useState("");
@@ -90,14 +90,14 @@ export default function OrderForm({id}:{id:string}){
         <p className="mb-2">US$ {(order.subtotal/100).toFixed(2)} once. Any applicable tax is shown at checkout. Quote expires {formatTime(order.quote_expires)}.</p>
         <label className="mb-4 flex items-center gap-2"><input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/> I confirm this itinerary and delivery time.</label>
         <button className={button} disabled={!confirm||busy} onClick={()=>void post(api+"?action=checkout",{id,acceptedQuote:true})}>Continue to checkout</button>
-      </>:<p>This quote expired. Contact support for a new quote. Do not reuse a checkout link.</p>)}
+      </>:<p>{intakeOpen?"This quote expired. Contact support for a new quote. Do not reuse a checkout link.":"Checkout is paused. Please do not use a previously opened checkout link."}</p>)}
       {order?.state==="ready"&&<div className="flex flex-wrap gap-4">
         <a className="underline" href={api+"?id="+id+"&file=pdf"}>Download your PDF</a>
         <a className="underline" href={api+"?id="+id+"&file=png"}>Save offline address card</a>
       </div>}
       {order?.state!=="ready"&&<button type="button" className="mt-3 block min-h-11 underline" onClick={()=>{setFailure("");setRevision(v=>v+1);}}>Refresh status</button>}
     </section>:<>
-      <form className={box} onSubmit={submit}>
+      {intakeOpen ? <form className={box} onSubmit={submit}>
         <h2 className="text-xl font-bold">Submit your Pudong (PVG) itinerary</h2>
         <p className="mt-2">No payment now. We check the flight and hotel before offering a quote.</p>
         <label className="mt-4 block">Arrival date in Shanghai <input className={input} name="date" type="date" required/></label>
@@ -114,7 +114,7 @@ export default function OrderForm({id}:{id:string}){
         {intakeConflict&&<button type="button" className="mt-3 block min-h-11 underline" onClick={()=>{
           clearAttempt();setIntakeConflict(false);setFailure("Ready for a separate order. Review the new itinerary before submitting.");
         }}>Start a separate submission</button>}
-      </form>
+      </form> : <p role="status">New orders and checkout are paused. You can still open and download existing reports below.</p>}
       {history.length>0&&<section className={box}>
         <h2 className="text-xl font-bold">My orders</h2>
         <ul>{history.map(o=><li key={o.id} className="mt-3 border-t border-[#cadcd5] pt-2"><a className="underline" href={base+"?id="+o.id}>{o.flight} · {o.date} · {o.hotel}</a><p className="text-sm">{states[o.state]}</p></li>)}</ul>

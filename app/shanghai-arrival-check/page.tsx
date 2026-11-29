@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { arrivalOrdersVisible } from "@/lib/arrival-orders-runtime";
+import { arrivalLiveIntakeVisible, arrivalOrdersVisible } from "@/lib/arrival-orders-runtime";
 import SampleExperience, { SampleTrigger } from "./sample-dialog";
 import styles from "./arrival.module.css";
 
 export const metadata: Metadata = {
   title: "Shanghai Arrival Check | GoEast",
-  description: "A personalized, offline airport-to-hotel plan for Shanghai Pudong. See the price and sample report. Orders are not yet open.",
+  description: "A personalized, offline airport-to-hotel plan for Shanghai Pudong. See the one-time price and sample report.",
   alternates: { canonical: "/shanghai-arrival-check" },
   ...(process.env.VERCEL_ENV === "preview" ? { robots: { index: false, follow: false } } : {}),
 };
@@ -21,6 +21,7 @@ export const dynamic = "force-dynamic";
 
 export default function ArrivalPage() {
   const previewTesting = process.env.VERCEL_ENV === "preview" && arrivalOrdersVisible();
+  const liveIntake=arrivalLiveIntakeVisible();
   return (
     <div className={styles.shell}>
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:space-y-8 sm:px-6 sm:py-10">
@@ -31,10 +32,11 @@ export default function ArrivalPage() {
               <h1 className="mt-3 max-w-[21ch] text-balance text-4xl font-bold leading-tight tracking-tight sm:text-5xl">From Pudong Airport to your hotel, even without signal.</h1>
               <p className="mt-4 max-w-lg text-base leading-relaxed text-[#e0eeec] sm:text-lg">Know which route fits your arrival and what to do if your flight is late, your phone won’t connect or your payment fails.</p>
               <p className="mt-5 text-2xl font-bold text-white">US$12.90 <span className="text-sm font-normal text-[#d1e4e0]">per trip · one-time price, no subscription</span></p>
-              <p className="mt-1.5 text-sm text-[#e0eeec]">{previewTesting ? "Preview test only. Use fictional trip details and test payment." : "Orders are not open yet. No payment or trip details are collected on this page."}</p>
+              <p className="mt-1.5 text-sm text-[#e0eeec]">{previewTesting ? "Preview test only. Use fictional trip details and test payment." : liveIntake ? "Send your itinerary for review first. You see the delivery deadline and confirm before paying." : "Orders are not open yet. No payment or trip details are collected on this page."}</p>
               <div className="mt-5 flex flex-wrap gap-3">
                 <SampleTrigger className={styles.heroPrimary}>See the free sample</SampleTrigger>
                 <a href="#how-it-works" className={styles.secondary}>How it works</a>
+                {liveIntake && <Link className={styles.secondary} href="/shanghai-arrival-check/order">Start your arrival check</Link>}
                 {previewTesting && <Link className={styles.secondary} href="/shanghai-arrival-check/order">Start a test order</Link>}
               </div>
             </div>
@@ -59,7 +61,7 @@ export default function ArrivalPage() {
           </div>
         </section>
         <section id="how-it-works" aria-labelledby="steps" className="rounded-2xl border border-[#dce6e4] bg-white p-5 sm:p-7">
-          <h2 id="steps" className="text-2xl font-bold tracking-tight">How ordering will work</h2>
+          <h2 id="steps" className="text-2xl font-bold tracking-tight">{liveIntake?"How ordering works":"How ordering will work"}</h2>
           <ol className="mt-4 list-decimal space-y-2 pl-5 text-[#425d63]">
             <li>Provide your arrival date, flight number and hotel. If the flight or hotel branch is ambiguous, we’ll ask before offering checkout.</li>
             <li>Review the trip details, one-time price and specific delivery deadline before deciding whether to pay.</li>
@@ -69,7 +71,7 @@ export default function ArrivalPage() {
         </section>
         <section aria-labelledby="support" className="rounded-2xl border border-[#dce6e4] bg-white p-5 sm:p-7">
           <h2 id="support" className="text-xl font-bold">Support and refunds</h2>
-          <p className="mt-2 text-sm leading-relaxed text-[#425d63]">For questions about the report or a future order, contact <a className="font-semibold text-[#006557] underline" href="mailto:help@goeast.ai">help@goeast.ai</a>. Orders are not open, so there is no charge to refund. Before checkout opens, we’ll show the refund terms that apply to this report. Your statutory rights are unaffected.</p>
+          <p className="mt-2 text-sm leading-relaxed text-[#425d63]">For questions about the report or a future order, contact <a className="font-semibold text-[#006557] underline" href="mailto:help@goeast.ai">help@goeast.ai</a>. {liveIntake?"If you have an issue, contact us with your Creem order reference. Review the applicable terms before paying.":"Orders are not open, so there is no charge to refund. Before checkout opens, we’ll show the refund terms that apply to this report."} Your statutory rights are unaffected.</p>
           <nav aria-label="Product policies" className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-[#006557]">
             <Link className="underline" href="/terms">Terms of Service</Link>
             <Link className="underline" href="/privacy">Privacy Policy</Link>

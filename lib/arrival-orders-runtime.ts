@@ -6,6 +6,7 @@ import { createClient } from "./supabase/server";
 import { ARRIVAL_PREVIEW_EMAIL, arrivalPreviewAuthOptions, arrivalPreviewRequest, createArrivalPreviewClient } from "./arrival-preview-auth";
 import { checkoutMetadata, isId, normalizeTrip, OFFER, PRICE_CENTS, providerId, reportTrip, returnUrl, shanghaiDay, signedEvent, validateQuote, verifyCheckout, verifyFreshEvidence, verifyPacket, verifyPaid } from "./arrival-order-binding.mjs";
 import { sql } from "./arrival-order-sql.mjs";
+import { ARRIVAL_LIVE_PRODUCT, arrivalIntakeOpen, arrivalNoticeSettings } from "./arrival-live-release";
 
 type Phase = "test" | "live";
 type Config = {mode:Phase;origin:string;product:string;key:string;secret:string;dsn:URL; operatorId:string; operatorToken:string; testBuyer:string};
@@ -39,10 +40,15 @@ function config():Config|null {
       dsn.search||dsn.hash||!dsn.password) return null;
     // No route for a sandbox adapter to point at the known production project.
     if(mode==="test"&&!arrivalPreviewAuthOptions()) return null;
+    if(mode==="live"&&(project!=="vdmpcrgpvjeuozbalbpt"||product!==ARRIVAL_LIVE_PRODUCT)) return null;
     return {mode,origin,product,key,secret,dsn,operatorId,operatorToken,testBuyer};
   } catch{return null;}
 }
 export const arrivalOrdersVisible=()=>config()!==null;
+export function arrivalLiveIntakeVisible(){
+  const cfg=config();
+  return cfg?.mode==="live"&&arrivalIntakeOpen(cfg.mode,cfg.origin);
+}
 
 let pool:{key:string;value:Pool}|undefined;
 function db(cfg:Config){
@@ -75,10 +81,7 @@ async function one<T extends QueryResultRow>(client:PoolClient,statement:string,
 
 type NoticeStage="quote"|"paid";
 function noticeConfig(cfg:Config){
-  if(cfg.mode!=="test"||process.env.ARRIVAL_ORDERS_TEST_NOTICES!=="enabled") return null;
-  const key=process.env.ARRIVAL_ORDERS_TEST_RESEND_KEY??(cfg.origin==="https://preview.goeast.ai"?process.env.RESEND_API_KEY:undefined)??"";
-  const to=process.env.ARRIVAL_ORDERS_TEST_NOTICE_TO??"";
-  return key.startsWith("re_")&&/^[a-zA-Z0-9._+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(to)?{key,to}:null;
+  return arrivalNoticeSettings(cfg.mode,cfg.origin);
 }
 async function tryNotice(cfg:Config,id:string,stage:NoticeStage){
   const delivery=noticeConfig(cfg);
@@ -89,10 +92,10 @@ async function tryNotice(cfg:Config,id:string,stage:NoticeStage){
     let receipt:string|null=null;
     try {
       const response=await fetch("https://api.resend.com/emails",{method:"POST",redirect:"error",signal:AbortSignal.timeout(2500),
-        headers:{authorization:"Bearer "+delivery.key,"content-type":"application/json","Idempotency-Key":"arrival-orders-test-"+stage+"-"+id},
+        headers:{authorization:"Bearer "+delivery.key,"content-type":"application/json","Idempotency-Key":"arrival-orders-"+delivery.mode+"-"+stage+"-"+id},
         body:JSON.stringify({from:"goeast@chinamed.cc",to:[delivery.to],
-          subject:"[GoEast Arrival Orders Test] "+(stage==="quote"?"Quote":"Paid")+" "+id,
-          text:"Internal GoEast Test notice. Verify the order ID and stage against the protected Test queue."})});
+          subject:delivery.prefix+" "+(stage==="quote"?"Quote":"Paid")+" "+id,
+          text:"Internal GoEast "+delivery.mode+" notice. Verify the order ID and stage against the protected order queue."})});
       if(response.ok){
         const value=(await response.json()).id;
         if(isId(value)) receipt=value;
@@ -101,7 +104,7 @@ async function tryNotice(cfg:Config,id:string,stage:NoticeStage){
     await transaction(cfg,c=>c.query(sql.noticeReceipt,[id,stage,claim.attempts,receipt]));
     return receipt!==null;
   } catch {
-    console.warn("[arrival-orders] test notice pending");
+    console.warn("[arrival-orders] internal notice pending");
     return false;
   }
 }
@@ -131,8 +134,8 @@ async function buyer(cfg:Config,writable=false){
 }
 export async function arrivalPageAccess(host:string|null){
   const cfg=config();
-  if(!cfg||(cfg.mode==="test"&&host!==new URL(cfg.origin).host)) return null;
-  return {test:cfg.mode==="test",buyer:await buyer(cfg)};
+  if(!cfg||host!==new URL(cfg.origin).host) return null;
+  return {test:cfg.mode==="test",intakeOpen:arrivalIntakeOpen(cfg.mode,cfg.origin),buyer:await buyer(cfg)};
 }
 async function signInTestBuyer(cfg:Config,req:Request){
   const input=await body(req,2048);
@@ -167,7 +170,7 @@ export async function arrivalBuyer(req:Request){
   try {
     if(req.method==="POST"&&req.headers.get("origin")!==cfg.origin) return error(403);
     const url=new URL(req.url);
-    if(cfg.mode==="test"&&!arrivalPreviewRequest(req,cfg.origin)) return error(404);
+    if(new URL(req.url).origin!==cfg.origin||(cfg.mode==="test"&&!arrivalPreviewRequest(req,cfg.origin))) return error(404);
     if(req.method==="POST"&&url.searchParams.get("action")==="testSignIn")
       return cfg.mode==="test"?await signInTestBuyer(cfg,req):error(404);
     const owner=await buyer(cfg,true); if(!owner) return error(401);
@@ -184,8 +187,9 @@ export async function arrivalBuyer(req:Request){
           "content-disposition":'attachment; filename="'+(artifact==="pdf"?"GoEast-Arrival-Plan.pdf":"GoEast-Offline-Address.png")+'"'}});
       }
       const order=await transaction(cfg,c=>one(c,sql.owner,[id,owner]));
-      return order?json({order}):error(404);
+      return order?json({order:{...order,can_checkout:order.can_checkout&&arrivalIntakeOpen(cfg.mode,cfg.origin)}}):error(404);
     }
+    if(!arrivalIntakeOpen(cfg.mode,cfg.origin)) return error(503);
     const input=await body(req); if(!input) return error(400);
     if(url.searchParams.get("action")==="checkout"){
       if(!isId(input.id)|| input.acceptedQuote!==true) return error(400);
@@ -233,9 +237,13 @@ export async function arrivalBuyer(req:Request){
 
 export async function arrivalOperator(req:Request){
   const cfg=config();if(!cfg) return error(404);
-  if((cfg.mode==="test"&&new URL(req.url).origin!==cfg.origin)||!operator(req,cfg)) return error(404);
+  if(new URL(req.url).origin!==cfg.origin||!operator(req,cfg)) return error(404);
   try {
-    const id=new URL(req.url).searchParams.get("id");
+    const params=new URL(req.url).searchParams, id=params.get("id");
+    if(req.method==="GET"&&id===null&&params.get("view")==="health"){
+      const health=await transaction(cfg,c=>one(c,sql.queueHealth,[]));
+      return json({mode:cfg.mode,intakeOpen:arrivalIntakeOpen(cfg.mode,cfg.origin),...health});
+    }
     if(req.method==="GET"&&id===null) return json({orders:await transaction(cfg,async c=>(await c.query(sql.queue)).rows)});
     if(req.method==="POST"&&id===null){
       const input=await body(req);
