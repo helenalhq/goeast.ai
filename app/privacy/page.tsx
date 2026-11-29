@@ -50,10 +50,20 @@ export default function PrivacyPage() {
           <li>Comply with legal obligations</li>
         </ul>
 
+        <h3>Shanghai Arrival Check itinerary</h3>
+        <p>
+          If you request a Shanghai Arrival Check, we use your flight number,
+          arrival date, hotel and optional travel preferences to review your
+          itinerary, prepare your quote and provide the report. Your order and
+          report are available through the GoEast account that submitted them.
+          Please do not enter passport numbers, booking codes or payment card
+          details in the itinerary form.
+        </p>
+
         <h2>3. Payment Information</h2>
         <p>
           We do not store your payment card details. Payments are processed by
-          Creem, our third-party payment processor. When you subscribe, Creem
+          Creem, our third-party payment processor. When you make a purchase, Creem
           collects and processes your payment information according to their
           privacy policy.
         </p>
