@@ -110,3 +110,35 @@ it("allows a fixed internal mail probe only for the authenticated operator while
   expect((await send("Bearer "+token)).status).toBe(404);
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
+
+it("creates only an operator-triggered preflight checkout, redacts URL, needs a closed launch window",async()=>{
+  const probeId="a3797201-764b-4fae-902e-0267d22cd96f";
+  const url=origin+"/api/arrival-orders/operator";
+  const send=(credential:string,additional:object={})=>arrivalOperator(new Request(url,{method:"POST",headers:{
+    authorization:credential,"content-type":"application/json"
+  },body:JSON.stringify({action:"probeCheckout",...additional})}));
+  const f=vi.fn<(url:string,options:RequestInit)=>Promise<Response>>(async(u,options)=>{
+    expect(u).toBe("https://api.creem.io/v1/checkouts");
+    const request=JSON.parse(String(options.body));
+    expect(request).toEqual({product_id:ARRIVAL_LIVE_PRODUCT,request_id:probeId,units:1,
+      success_url:origin+"/shanghai-arrival-check/order?id="+probeId,
+      metadata:{arrival_environment:"live",offer_id:"shanghai_arrival_check",order_id:probeId,trip_version:"1"}});
+    return Response.json({...request,id:"ch_unused",mode:"prod",status:"pending",product:ARRIVAL_LIVE_PRODUCT,
+      checkout_url:"https://www.creem.io/checkout/"+ARRIVAL_LIVE_PRODUCT+"/ch_unused"});
+  });
+  vi.stubGlobal("fetch",f);
+  vi.stubEnv("ARRIVAL_ORDERS_LIVE_CHECKOUT_PROBE_ID",probeId);
+  expect((await send("Bearer "+token)).status).toBe(404);
+  vi.stubEnv("ARRIVAL_ORDERS_LIVE_CHECKOUT_PROBE_UNTIL",new Date(Date.now()+120_000).toISOString());
+  expect((await send("wrong")).status).toBe(404);
+  expect((await send("Bearer "+token,{product_id:"prod_unexpected"})).status).toBe(404);
+  expect(await (await send("Bearer "+token)).json()).toEqual({verified:true});
+  expect(f).toHaveBeenCalledTimes(1);
+  expect(mock.calls).toHaveLength(0);
+  vi.stubEnv("ARRIVAL_ORDERS_LIVE_NOTICES","enabled");
+  vi.stubEnv("ARRIVAL_ORDERS_LIVE_RESEND_KEY","re_synthetic");
+  vi.stubEnv("ARRIVAL_ORDERS_LIVE_NOTICE_TO","owner@example.test");
+  vi.stubEnv("ARRIVAL_ORDERS_LIVE_INTAKE","yes");
+  expect((await send("Bearer "+token)).status).toBe(404);
+  expect(f).toHaveBeenCalledTimes(1);
+});

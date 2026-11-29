@@ -286,6 +286,17 @@ export async function arrivalOperator(req:Request){
     if(req.method==="GET"&&id===null) return json({orders:await transaction(cfg,async c=>(await c.query(sql.queue)).rows)});
     if(req.method==="POST"&&id===null){
       const input=await body(req);
+      if(input?.action==="probeCheckout"){
+        const milliseconds=Date.parse(process.env.ARRIVAL_ORDERS_LIVE_CHECKOUT_PROBE_UNTIL??"")-Date.now();
+        const id=process.env.ARRIVAL_ORDERS_LIVE_CHECKOUT_PROBE_ID??"";
+        if(Object.keys(input).length!==1||cfg.mode!=="live"||!(milliseconds>0&&milliseconds<=25*60_000)||
+          !isId(id)||arrivalIntakeOpen(cfg.mode,cfg.origin)) return error(404);
+        // Do not create a local order or expose a usable payment URL to anyone.
+        const fixture={id,version:1,product:cfg.product};
+        const pending=await provider(cfg,"checkouts",{product_id:cfg.product,request_id:id,units:1,
+          success_url:returnUrl(fixture,cfg),metadata:checkoutMetadata(fixture,cfg)});
+        return verifyCheckout(fixture,pending,cfg)?json({verified:true}):json({verified:false},503);
+      }
       if(input?.action==="probeNotice"){
         const delivery=noticeConfig(cfg);
         const probeMs=Date.parse(process.env.ARRIVAL_ORDERS_LIVE_NOTICE_PROBE_UNTIL??"")-Date.now();
