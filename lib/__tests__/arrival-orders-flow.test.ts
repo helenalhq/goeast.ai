@@ -52,7 +52,7 @@ beforeAll(async()=>{
   await state.db.exec("SET ROLE goeast_arrival_orders_runtime");
   const project="prmwojrejszfdmoqebxb";
   for(const [k,v] of Object.entries({VERCEL_ENV:"preview",ARRIVAL_ORDERS_MODE:"test",ARRIVAL_ORDERS_ORIGIN:origin,
-    ARRIVAL_ORDERS_PRODUCT:product,ARRIVAL_ORDERS_CREEM_KEY:"creem_test_local_fixture",ARRIVAL_ORDERS_CREEM_SIGNING_SECRET:secret,
+    ARRIVAL_ORDERS_PRODUCT:product,ARRIVAL_ORDERS_CREEM_KEY:"creem_test_local_fixture",ARRIVAL_CREEM_TEST_WEBHOOK_SECRET:secret,
     ARRIVAL_ORDERS_OPERATOR_ID:another,ARRIVAL_ORDERS_OPERATOR_TOKEN:token,ARRIVAL_ORDERS_TEST_BUYER:owner,
     ARRIVAL_ORDERS_TEST_SUPABASE_KEY:"sb_publishable_fixture",ARRIVAL_ORDERS_DB_PROJECT:project,ARRIVAL_ORDERS_DB_URL:"postgresql://goeast_arrival_orders_runtime."+project+":fake@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres"}))vi.stubEnv(k,v);
 },20_000);

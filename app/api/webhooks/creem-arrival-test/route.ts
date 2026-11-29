@@ -1,4 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { arrivalWebhook } from "@/lib/arrival-orders-runtime";
+import { OFFER } from "@/lib/arrival-order-binding.mjs";
 
 export const runtime="nodejs";
 export const maxDuration=45;
@@ -30,7 +32,7 @@ export async function POST(request:Request){
   if(!/^[0-9a-f]{64}$/i.test(signature)) return response(401,{error:"invalid signature"});
   const secret=process.env.ARRIVAL_CREEM_TEST_WEBHOOK_SECRET??"";
   const target=process.env.ARRIVAL_TEST_RELAY_TARGET??"";
-  if(!secret||!fixedTarget.test(target)) return response(503,{error:"test relay unconfigured"});
+  if(!secret) return response(503,{error:"test relay unconfigured"});
   try{
     const original=await readLimited(request);
     if(!original) return response(413,{error:"invalid size"});
@@ -39,8 +41,14 @@ export async function POST(request:Request){
     const body=new TextDecoder("utf-8",{fatal:true}).decode(original);
     const event=JSON.parse(body) as {eventType?:string;object?:{mode?:string;product?:string|{id?:string};metadata?:{offer_id?:string}}}|null;
     const o=event?.object;
-    if(event?.eventType!=="checkout.completed"||o?.mode!=="test"||o?.metadata?.offer_id!=="shanghai_arrival_qa"||
+    if(event?.eventType!=="checkout.completed"||o?.mode!=="test"||
       (typeof o.product==="string"?o.product:o.product?.id)!==sku) return response(200,{ignored:true});
+    if(o?.metadata?.offer_id===OFFER){
+      if(process.env.ARRIVAL_ORDERS_MODE!=="test") return response(503,{error:"arrival orders Test disabled"});
+      return arrivalWebhook(new Request(request.url,{method:"POST",headers:{"content-type":"application/json","creem-signature":signature},body:new Uint8Array(original)}));
+    }
+    if(o?.metadata?.offer_id!=="shanghai_arrival_qa") return response(200,{ignored:true});
+    if(!fixedTarget.test(target)) return response(503,{error:"test relay unconfigured"});
     const oidc=request.headers.get("x-vercel-oidc-token");
     if(!oidc) return response(503,{error:"test relay identity unavailable"});
     const upstream=await fetch(target+"/api/arrival-test/webhook",{

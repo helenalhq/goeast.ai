@@ -26,7 +26,7 @@ function config():Config|null {
   const v=process.env, mode=v.VERCEL_ENV==="preview"&&v.ARRIVAL_ORDERS_MODE==="test"?"test":
     v.VERCEL_ENV==="production"&&v.ARRIVAL_ORDERS_MODE==="live"&&v.ARRIVAL_ORDERS_LIVE_APPROVED==="yes"?"live":null;
   if(!mode) return null;
-  const origin=v.ARRIVAL_ORDERS_ORIGIN??"", product=v.ARRIVAL_ORDERS_PRODUCT??"", key=v.ARRIVAL_ORDERS_CREEM_KEY??"", secret=v.ARRIVAL_ORDERS_CREEM_SIGNING_SECRET??"";
+  const origin=v.ARRIVAL_ORDERS_ORIGIN??"", product=v.ARRIVAL_ORDERS_PRODUCT??"", key=v.ARRIVAL_ORDERS_CREEM_KEY??"", secret=(mode==="test"&&origin==="https://preview.goeast.ai"?v.ARRIVAL_CREEM_TEST_WEBHOOK_SECRET:v.ARRIVAL_ORDERS_CREEM_SIGNING_SECRET)??"";
   const operatorId=v.ARRIVAL_ORDERS_OPERATOR_ID??"",operatorToken=v.ARRIVAL_ORDERS_OPERATOR_TOKEN??"",testBuyer=v.ARRIVAL_ORDERS_TEST_BUYER??"";
   if(!providerId(product,"prod_") || !key.startsWith(mode==="test"?"creem_test_":"creem_") || (mode==="live"&&key.startsWith("creem_test_"))
      || secret.length<24 || !isId(operatorId) || operatorToken.length<32 || (mode==="test"&&!isId(testBuyer))
@@ -76,7 +76,7 @@ async function one<T extends QueryResultRow>(client:PoolClient,statement:string,
 type NoticeStage="quote"|"paid";
 function noticeConfig(cfg:Config){
   if(cfg.mode!=="test"||process.env.ARRIVAL_ORDERS_TEST_NOTICES!=="enabled") return null;
-  const key=process.env.ARRIVAL_ORDERS_TEST_RESEND_KEY??"";
+  const key=process.env.ARRIVAL_ORDERS_TEST_RESEND_KEY??(cfg.origin==="https://preview.goeast.ai"?process.env.RESEND_API_KEY:undefined)??"";
   const to=process.env.ARRIVAL_ORDERS_TEST_NOTICE_TO??"";
   return key.startsWith("re_")&&/^[a-zA-Z0-9._+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(to)?{key,to}:null;
 }

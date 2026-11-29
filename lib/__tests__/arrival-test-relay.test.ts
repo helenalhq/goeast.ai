@@ -2,6 +2,8 @@ import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST } from "../../app/api/webhooks/creem-arrival-test/route";
 
+const formal=vi.hoisted(()=>vi.fn());
+vi.mock("@/lib/arrival-orders-runtime",()=>({arrivalWebhook:formal}));
 const secret="arrival-qa-unit-only";
 const payload={eventType:"checkout.completed",object:{mode:"test",product:{id:"prod_6mUIh9LkfcmjyuSLmfByO"},metadata:{offer_id:"shanghai_arrival_qa"}}};
 const origin="https://preview.goeast.ai/api/webhooks/creem-arrival-test";
@@ -31,6 +33,21 @@ describe("isolated Creem Arrival Test relay",()=>{
     const res=await POST(req({body}));
     expect(res.status).toBe(200);
     expect(upstream).toHaveBeenCalledWith(target+"/api/arrival-test/webhook",expect.objectContaining({body,method:"POST",redirect:"error",headers:expect.objectContaining({"x-vercel-trusted-oidc-idp-token":"platform-identity"})}));
+  });
+  it("delivers only the signed formal Test checkout locally, without disturbing legacy routing",async()=>{
+    setup(); const upstream=vi.fn();vi.stubGlobal("fetch",upstream);
+    const body=JSON.stringify(payload).replace("shanghai_arrival_qa","shanghai_arrival_check");
+    vi.stubEnv("ARRIVAL_ORDERS_MODE","off");
+    expect((await POST(req({body}))).status).toBe(503);
+    expect(formal).not.toHaveBeenCalled();
+    vi.stubEnv("ARRIVAL_ORDERS_MODE","test");
+    formal.mockImplementation(async(request:Request)=>{
+      expect(await request.text()).toBe(body);
+      return Response.json({received:true});
+    });
+    expect((await POST(req({body}))).status).toBe(200);
+    expect(formal).toHaveBeenCalledTimes(1);
+    expect(upstream).not.toHaveBeenCalled();
   });
   it("is retryable when its fixed upstream is unavailable",async()=>{
     setup();vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response("restricted",{status:403})));
