@@ -11,6 +11,18 @@ vi.mock("pg",()=>({Pool:class {on(){} async connect(){return {query:(q:string,p?
   release:()=>undefined};}}}));
 vi.mock("../supabase/server",()=>({createClient:async()=>({auth:{getUser:async()=>({data:{user:state.userId?{id:state.userId}:null}})}})}));
 
+vi.mock("../arrival-preview-auth",async importOriginal=>({
+  ...await importOriginal<typeof import("../arrival-preview-auth")>(),
+  createArrivalPreviewClient:async()=>({auth:{
+    getUser:async()=>({data:{user:state.userId?{id:state.userId}:null}}),
+    signInWithPassword:async({email,password}:{email:string;password:string})=>{
+      expect(email).toBe("arrival-qa@example.test");
+      return password==="synthetic-test-password"?{data:{user:{id:state.userId},session:{}},error:null}:{data:{user:null,session:null},error:{}};
+    },
+    signOut:async()=>undefined,
+  }}),
+}));
+
 const owner="5bcab979-8b67-414a-a26a-9e78b52bcc0a", another="5bcab979-8b67-414a-a26a-9e78b52bcc0b";
 const origin="https://preview.goeast.ai", secret="qa-signature-only-repeated-for-local-test";
 const token="isolated-operator-token-for-tester-only", product="prod_ExampleArrival";
@@ -38,11 +50,11 @@ beforeAll(async()=>{
     await state.db.exec("RESET ROLE");
   }
   await state.db.exec("SET ROLE goeast_arrival_orders_runtime");
-  const project="abcdefghijklmnopqrst";
+  const project="prmwojrejszfdmoqebxb";
   for(const [k,v] of Object.entries({VERCEL_ENV:"preview",ARRIVAL_ORDERS_MODE:"test",ARRIVAL_ORDERS_ORIGIN:origin,
     ARRIVAL_ORDERS_PRODUCT:product,ARRIVAL_ORDERS_CREEM_KEY:"creem_test_local_fixture",ARRIVAL_ORDERS_CREEM_SIGNING_SECRET:secret,
     ARRIVAL_ORDERS_OPERATOR_ID:another,ARRIVAL_ORDERS_OPERATOR_TOKEN:token,ARRIVAL_ORDERS_TEST_BUYER:owner,
-    ARRIVAL_ORDERS_DB_PROJECT:project,ARRIVAL_ORDERS_DB_URL:"postgresql://goeast_arrival_orders_runtime."+project+":fake@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres"}))vi.stubEnv(k,v);
+    ARRIVAL_ORDERS_TEST_SUPABASE_KEY:"sb_publishable_fixture",ARRIVAL_ORDERS_DB_PROJECT:project,ARRIVAL_ORDERS_DB_URL:"postgresql://goeast_arrival_orders_runtime."+project+":fake@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres"}))vi.stubEnv(k,v);
 },20_000);
 afterAll(async()=>{vi.unstubAllEnvs();vi.unstubAllGlobals(); await state.db?.close();});
 
@@ -51,7 +63,12 @@ it("links real route code, local Postgres, signed payment models, rendered packe
   expect((await arrivalBuyer(make("orders"))).status).toBe(404);
   expect((await arrivalOperator(make("operator",undefined,auth))).status).toBe(404);
   vi.stubEnv("ARRIVAL_ORDERS_MODE","test");
+  state.userId=another;
+  const signIn={password:"synthetic-test-password"};
+  expect((await arrivalBuyer(make("orders?action=testSignIn",signIn))).status).toBe(401);
   state.userId=owner;
+  expect((await arrivalBuyer(make("orders?action=testSignIn",signIn,{origin:"https://wrong.example"}))).status).toBe(403);
+  expect((await arrivalBuyer(make("orders?action=testSignIn",signIn))).status).toBe(200);
   vi.stubEnv("ARRIVAL_ORDERS_TEST_NOTICES","enabled");
   vi.stubEnv("ARRIVAL_ORDERS_TEST_NOTICE_TO","internal@example.test");
   vi.stubEnv("ARRIVAL_ORDERS_TEST_RESEND_KEY","re_fake_for_integration_test");

@@ -3,6 +3,7 @@ import { checkServerIdentity } from "node:tls";
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
 import { SUPABASE_PROD_ROOT_2021_CA } from "./decision-supabase-ca";
 import { createClient } from "./supabase/server";
+import { ARRIVAL_PREVIEW_EMAIL, arrivalPreviewAuthOptions, arrivalPreviewRequest, createArrivalPreviewClient } from "./arrival-preview-auth";
 import { checkoutMetadata, isId, normalizeTrip, OFFER, PRICE_CENTS, providerId, reportTrip, returnUrl, shanghaiDay, signedEvent, validateQuote, verifyCheckout, verifyFreshEvidence, verifyPacket, verifyPaid } from "./arrival-order-binding.mjs";
 import { sql } from "./arrival-order-sql.mjs";
 
@@ -37,7 +38,7 @@ function config():Config|null {
       !/^aws-[0-9]+-[a-z0-9-]+\.pooler\.supabase\.com$/.test(dsn.hostname)||dsn.port!=="6543"||dsn.pathname!=="/postgres"||
       dsn.search||dsn.hash||!dsn.password) return null;
     // No route for a sandbox adapter to point at the known production project.
-    if(mode==="test"&&project==="vdmpcrgpvjeuozbalbpt") return null;
+    if(mode==="test"&&!arrivalPreviewAuthOptions()) return null;
     return {mode,origin,product,key,secret,dsn,operatorId,operatorToken,testBuyer};
   } catch{return null;}
 }
@@ -123,9 +124,27 @@ async function body(req:Request,max=8192){
   if(!bytes) return null;
   try {const v=JSON.parse(bytes.toString("utf8"));return v&&typeof v==="object"&&!Array.isArray(v)?v:null;} catch{return null;}
 }
-async function buyer(cfg:Config){
-  const {data:{user}}=await (await createClient()).auth.getUser();
+async function buyer(cfg:Config,writable=false){
+  const client=cfg.mode==="test"?await createArrivalPreviewClient(writable):await createClient();
+  const user=(await client?.auth.getUser())?.data.user;
   return user&&isId(user.id)&&(cfg.mode!=="test"||user.id===cfg.testBuyer)?user.id:null;
+}
+export async function arrivalPageAccess(host:string|null){
+  const cfg=config();
+  if(!cfg||(cfg.mode==="test"&&host!==new URL(cfg.origin).host)) return null;
+  return {test:cfg.mode==="test",buyer:await buyer(cfg)};
+}
+async function signInTestBuyer(cfg:Config,req:Request){
+  const input=await body(req,2048);
+  if(typeof input?.password!=="string"||input.password.length<12||input.password.length>128) return error(401);
+  const client=await createArrivalPreviewClient(true);
+  if(!client) return error(404);
+  const {data,error:authError}=await client.auth.signInWithPassword({email:ARRIVAL_PREVIEW_EMAIL,password:input.password});
+  if(authError||data.user?.id!==cfg.testBuyer){
+    if(data.session) await client.auth.signOut({scope:"local"});
+    return error(401);
+  }
+  return json({signedIn:true});
 }
 function operator(req:Request,cfg:Config){
   const token=Buffer.from(req.headers.get("authorization")??"");
@@ -147,8 +166,11 @@ export async function arrivalBuyer(req:Request){
   const cfg=config(); if(!cfg) return error(404);
   try {
     if(req.method==="POST"&&req.headers.get("origin")!==cfg.origin) return error(403);
-    const owner=await buyer(cfg); if(!owner) return error(401);
     const url=new URL(req.url);
+    if(cfg.mode==="test"&&!arrivalPreviewRequest(req,cfg.origin)) return error(404);
+    if(req.method==="POST"&&url.searchParams.get("action")==="testSignIn")
+      return cfg.mode==="test"?await signInTestBuyer(cfg,req):error(404);
+    const owner=await buyer(cfg,true); if(!owner) return error(401);
     if(req.method==="GET"){
       const id=url.searchParams.get("id");
       if(id===null&&!url.searchParams.has("file")) return json({orders:await transaction(cfg,async c=>(await c.query(sql.ownerList,[owner])).rows)});
@@ -211,7 +233,7 @@ export async function arrivalBuyer(req:Request){
 
 export async function arrivalOperator(req:Request){
   const cfg=config();if(!cfg) return error(404);
-  if(!operator(req,cfg)) return error(404);
+  if((cfg.mode==="test"&&new URL(req.url).origin!==cfg.origin)||!operator(req,cfg)) return error(404);
   try {
     const id=new URL(req.url).searchParams.get("id");
     if(req.method==="GET"&&id===null) return json({orders:await transaction(cfg,async c=>(await c.query(sql.queue)).rows)});

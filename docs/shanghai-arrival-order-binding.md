@@ -33,3 +33,7 @@ This is the formal workflow, not the earlier fictional intake demo. The candidat
 - Before approval, compare each material customer-facing claim to the cited source and preview the rendered PDF and Chinese address card. The program enforces completeness, timestamp shape and freshness; only a source check and reviewer can confirm that the claim is true and applies to this itinerary. Do not refresh the timestamp merely to pass the gate.
 
 - If fresh verification changes the quoted terminal, arrival time, operating flight identity, or hotel, do not render against the old quote or silently alter the immutable trip. Hold publication for manual reconciliation; this candidate does not implement a paid-order revision or replacement workflow. The December 17, 2026 (departure date) Korean Air/Asiana flight-number transition is a useful synthetic acceptance scenario: require booking-specific verification of the new operating flight and exact terminal rather than inferring one from the published transition notice. Carrier source: https://www.koreanair.com/contents/footer/customer-support/notice/2026/2609-rservation-information .
+
+## Fixed Preview authentication
+
+- The order-specific sign-in on preview.goeast.ai uses the designated isolated Supabase project and ARRIVAL_ORDERS_TEST_SUPABASE_KEY (publishable key only). It restricts sessions to the dedicated QA buyer, uses a distinct first-party session cookie, and never falls back to the shared Preview login. Do not change site-wide Supabase environment values to activate it. Production sign-in is unchanged.
