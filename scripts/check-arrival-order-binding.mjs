@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { normalizeTrip, checkoutMetadata, verifyPaid, verifyCheckout, verifyPacket, validateQuote } from '../lib/arrival-order-binding.mjs';
+import { normalizeTrip, checkoutMetadata, verifyPaid, verifyCheckout, verifyPacket, validateQuote, verifyFreshEvidence } from '../lib/arrival-order-binding.mjs';
 
 const id='a3797201-764b-4fae-902e-0267d22cd96c', other='a3797201-764b-4fae-902e-0267d22cd96d';
 const cfg={mode:'test',product:'prod_Arrival', origin:'https://preview.goeast.ai'};
@@ -47,4 +47,19 @@ test('quote requires verified property, terminal, future expiry and enough prefl
   assert.ok(validateQuote(row,q,'2026-11-28T15:00:00Z'));
   for(const bad of [{terminal:'T3'},{hotel:''},{localTime:'24:59'},{dueAt:'2026-12-09T20:00:00Z'},{quoteExpires:'2026-10-01T00:00:00Z'}])
     assert.equal(validateQuote(row,{...q,...bad},'2026-11-28T15:00:00Z'),null);
+});
+
+test('publication requires current, dated flight, hotel and transport checks, aligned with the review',()=>{
+  const now=new Date('2026-11-29T12:00:00.000Z');
+  const source=(kind,checkedAt='2026-11-29T10:00:00.000Z')=>({kind,checkedAt,url:'https://example.com/'+kind,finding:'Verified '+kind});
+  const evidence={reviewedAt:'2026-11-29T11:00:00.000Z',sources:['flight','hotel','transport'].map(k=>source(k))};
+  assert.deepEqual(verifyFreshEvidence(evidence,now),evidence);
+  for(const bad of [
+    {...evidence,sources:evidence.sources.slice(1)},
+    {...evidence,sources:[source('flight','2026-11-28T11:59:59.000Z'),...evidence.sources.slice(1)]},
+    {...evidence,sources:[source('flight','2026-11-29T11:10:00.000Z'),...evidence.sources.slice(1)]},
+    {...evidence,sources:[source('flight','2026-11-29'),...evidence.sources.slice(1)]},
+    {...evidence,reviewedAt:'2026-11-29T12:00:01.000Z'},
+    {...evidence,sources:[{...source('flight'),url:'https://user@example.com/'},...evidence.sources.slice(1)]},
+  ]) assert.equal(verifyFreshEvidence(bad,now),null);
 });

@@ -3,7 +3,7 @@ import { checkServerIdentity } from "node:tls";
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
 import { SUPABASE_PROD_ROOT_2021_CA } from "./decision-supabase-ca";
 import { createClient } from "./supabase/server";
-import { checkoutMetadata, isId, normalizeTrip, OFFER, PRICE_CENTS, providerId, reportTrip, returnUrl, shanghaiDay, signedEvent, validateQuote, verifyCheckout, verifyPacket, verifyPaid } from "./arrival-order-binding.mjs";
+import { checkoutMetadata, isId, normalizeTrip, OFFER, PRICE_CENTS, providerId, reportTrip, returnUrl, shanghaiDay, signedEvent, validateQuote, verifyCheckout, verifyFreshEvidence, verifyPacket, verifyPaid } from "./arrival-order-binding.mjs";
 import { sql } from "./arrival-order-sql.mjs";
 
 type Phase = "test" | "live";
@@ -248,7 +248,9 @@ export async function arrivalOperator(req:Request){
         const existing=await one<{manifest:{sha256:{pdf:string;png:string}}}>(c,sql.getManifest,[id,row.version]);
         return existing?.manifest.sha256.pdf===hash.pdf&&existing.manifest.sha256.png===hash.png?json({state:"ready",id,version:row.version}):error(409);
       }
-      const manifest={orderId:id,version:row.version,trip:reportTrip(row),template:"arrival-v1",sha256:hash};
+      const evidence=cfg.mode==="live" ? verifyFreshEvidence(input.manifest.evidence,new Date()) : null;
+      if(cfg.mode==="live"&&!evidence) return json({error:"Recheck flight, hotel and transport before approving this report."},409);
+      const manifest={orderId:id,version:row.version,trip:reportTrip(row),template:"arrival-v1",sha256:hash,...(evidence?{evidence}:{})};
       if(!await one(c,sql.addReport,[id,row.version,manifest,pdf,png,cfg.operatorId]) || !await one(c,sql.publishReport,[id]))
         throw new Error("Arrival approval transition failed");
       return json({state:"ready",id,version:row.version});

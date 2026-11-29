@@ -4,7 +4,7 @@ import json
 import os
 import re
 import sys
-from datetime import date
+from datetime import date, datetime
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -40,6 +40,11 @@ def checked_date(value):
         raise ValueError("Invalid date")
     return value
 
+def utc_instant(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z", value):
+        raise ValueError("Use exact UTC timestamps with milliseconds")
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
 def paragraph(value, size=11, color=INK, bold=False, markup=False):
     style = ParagraphStyle("p", fontName="ArrivalBold" if bold else "Arrival", fontSize=size,
                            leading=size * 1.36, textColor=colors.HexColor(color), spaceAfter=8)
@@ -71,17 +76,24 @@ def validate(data):
         raise ValueError("A Chinese offline address and prompt are required")
     if not re.fullmatch(r"[+() 0-9-]{7,30}", data["hotelPhone"]):
         raise ValueError("Provide the hotel phone in dialable format")
+    reviewed = data["purpose"] == "reviewed"
+    review_at = utc_instant(data["reviewedAt"]) if reviewed else None
     kinds = set()
     for s in data["sources"]:
         url = urlsplit(plain(s["url"], 500))
-        checked_date(s["checked"])
+        if reviewed:
+            if s["kind"] not in ("flight", "hotel", "transport") or utc_instant(s["checkedAt"]) > review_at:
+                raise ValueError("Source must be checked before the review")
+        else:
+            checked_date(s["checked"])
         if url.scheme != "https" or not url.hostname or url.username or url.password:
             raise ValueError("Invalid evidence URL")
         plain(s["name"], 80)
         plain(s["finding"], 160)
         kinds.add(s["kind"])
-    if not {"hotel", "transport"} <= kinds:
-        raise ValueError("Hotel and transport evidence are required")
+    required = {"flight", "hotel", "transport"} if reviewed else {"hotel", "transport"}
+    if not required <= kinds:
+        raise ValueError("Missing required evidence: " + ", ".join(sorted(required - kinds)))
     return trip
 
 def chinese_font(size):
@@ -140,9 +152,11 @@ def render(data, output):
         png_image=BytesIO();image.save(png_image,format="PNG");png_image.seek(0)
         story.extend([p(en,9,MUTED),PDFImage(png_image,width=470,height=24,hAlign="LEFT")])
     story.extend([Spacer(1,7),p("Sources and dates checked",12,TEAL,True)])
+    if data["purpose"] == "reviewed":
+        story.append(p("Reviewed at " + data["reviewedAt"],8.8,MUTED))
     for source in data["sources"]:
         anchor='<link color="#086457" href='+quoteattr(source["url"])+'>'+escape(source["name"])+'</link>'
-        story.append(p(anchor+" · "+escape(source["checked"])+" · "+escape(source["finding"]),8.8,MUTED,markup=True))
+        story.append(p(anchor+" · "+escape(source["checkedAt"] if data["purpose"] == "reviewed" else source["checked"])+" · "+escape(source["finding"]),8.8,MUTED,markup=True))
     def footer(canvas, d):
         canvas.setFont("Arrival",8)
         canvas.setFillColor(colors.HexColor(MUTED))
@@ -151,6 +165,10 @@ def render(data, output):
     doc.build(story,onFirstPage=footer,onLaterPages=footer)
     result={"orderId":data["orderId"],"version":data["version"],"trip":trip,"template":"arrival-v1","purpose":data["purpose"],
             "sha256":{"pdf":hashlib.sha256(pdf.read_bytes()).hexdigest(),"png":hashlib.sha256(png.read_bytes()).hexdigest()}}
+    if data["purpose"] == "reviewed":
+        result["evidence"] = {"reviewedAt": data["reviewedAt"], "sources": [
+            {key: source[key] for key in ("kind", "checkedAt", "url", "finding")} for source in data["sources"]
+        ]}
     (output/"manifest.json").write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf8")
 
 if __name__=="__main__":
