@@ -1,3 +1,4 @@
+import ArrivalGuideFeature from "@/components/ArrivalGuideFeature";
 import type { Metadata } from "next";
 import Link from "next/link";
 import JsonLd from "@/components/JsonLd";
@@ -86,6 +87,8 @@ export default function ChinaTravelGuidePage() {
           </p>
         </div>
       </section>
+
+      <ArrivalGuideFeature />
 
       {/* Before-you-go checklist */}
       <section className="max-w-4xl mx-auto px-4 py-12">

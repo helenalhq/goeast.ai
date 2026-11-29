@@ -1,0 +1,68 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import JsonLd from "@/components/JsonLd";
+import { ARRIVAL_HUB, ARRIVAL_REVIEWED, SHANGHAI_SAMPLE, arrivalCities, arrivalMetadata, cityArrivalPath } from "@/lib/arrival-guides";
+
+type Props = { params: Promise<{ city: string }> };
+export const dynamicParams = false;
+export function generateStaticParams() {
+  return arrivalCities.map(city => ({ city: city.slug }));
+}
+
+async function resolveCity(params: Props["params"]) {
+  const { city } = await params;
+  return arrivalCities.find(item => item.slug === city) ?? notFound();
+}
+
+export async function generateMetadata({ params }: Props) {
+  const city = await resolveCity(params);
+  return arrivalMetadata(
+    cityArrivalPath(city.slug),
+    `${city.name} Airport to Hotel Guide (${city.airports.map(a => a.code).join(" & ")})`,
+    city.summary,
+  );
+}
+
+export default async function CityArrivalGuide({ params }: Props) {
+  const city = await resolveCity(params);
+  return (
+    <div className="mx-auto max-w-4xl space-y-7 px-4 py-7 sm:px-6 sm:py-12">
+      <JsonLd data={{ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
+        { "@type": "ListItem", position: 1, name: "China Airport Arrival Guide", item: "https://www.goeast.ai" + ARRIVAL_HUB },
+        { "@type": "ListItem", position: 2, name: city.name + " Airport Arrival Guide", item: "https://www.goeast.ai" + cityArrivalPath(city.slug) },
+      ] }} />
+      <p className="text-sm"><Link href={ARRIVAL_HUB} className="font-semibold text-[#12564b] underline underline-offset-4">China Airport Arrival Guide</Link> / {city.name}</p>
+      <header className="rounded-3xl bg-[#103f37] p-6 text-white sm:p-9">
+        <p className="text-xs font-bold uppercase tracking-widest text-[#b4dfd1]">{city.airports.map(a => a.code).join(" · ")} <span aria-hidden="true">/</span> Airport arrival</p>
+        <h1 className="mt-2 text-balance text-4xl font-bold tracking-tight sm:text-5xl">{city.name}: from airport to hotel</h1>
+        <p className="mt-4 max-w-2xl text-lg leading-relaxed text-[#e2f4ee]">{city.summary}</p>
+        <p className="mt-4 text-sm text-[#c2e1d6]">Sources checked <time dateTime={ARRIVAL_REVIEWED}>November 29, 2026</time> · Recheck your schedule before travel.</p>
+      </header>
+      <section aria-labelledby="airports">
+        <h2 id="airports" className="text-2xl font-bold">Plan from your arrival airport</h2>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {city.airports.map(a => <article key={a.code} className="rounded-xl border border-[#c8ddd5] bg-white p-5">
+            <h3 className="font-bold">{a.code} · {a.name}</h3>
+            <p lang="zh-CN" className="mt-1 text-sm text-ink/75">{a.chinese}</p>
+            <p className="mt-3 leading-relaxed">{a.option}</p>
+            <a className="mt-3 inline-block font-semibold text-[#12564b] underline underline-offset-4" href={a.source}>{a.code} transport source</a>
+          </article>)}
+        </div>
+      </section>
+      <section className="rounded-xl border border-sand bg-white p-5" aria-labelledby="late">
+        <h2 id="late" className="text-xl font-bold">What if I land after the last train?</h2>
+        <p className="mt-2 leading-relaxed">{city.late}</p>
+        <p className="mt-3 text-sm">Save the hotel details offline. Ask airport staff about available payment options before committing to a ride; don’t assume a foreign card or payment app will always work.</p>
+      </section>
+      <section className="rounded-xl border border-sand bg-white p-5" aria-labelledby="local-question">
+        <h2 id="local-question" className="text-xl font-bold">{city.question}</h2>
+        <p className="mt-2 leading-relaxed">{city.answer}</p>
+        <p className="mt-3"><a href={city.source} className="font-semibold text-[#12564b] underline underline-offset-4">{city.sourceLabel}</a></p>
+      </section>
+      {city.slug === "shanghai" && <p><Link href={SHANGHAI_SAMPLE} className="font-semibold text-[#12564b] underline underline-offset-4">See the free Shanghai report sample</Link></p>}
+      <nav aria-label="Other arrival cities" className="flex flex-wrap gap-x-5 gap-y-3 border-t border-sand pt-5 text-sm font-semibold text-[#12564b]">
+        {arrivalCities.filter(other => other.slug !== city.slug).map(other => <Link key={other.slug} className="underline underline-offset-4" href={cityArrivalPath(other.slug)}>{other.name} airport guide</Link>)}
+      </nav>
+    </div>
+  );
+}

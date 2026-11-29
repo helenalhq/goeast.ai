@@ -1,3 +1,4 @@
+import { arrivalDiscoveryLinks } from "@/lib/arrival-guides";
 import { NextResponse } from "next/server";
 import { getAllSkills } from "@/lib/skills";
 import { getAllJourneys } from "@/lib/journeys";
@@ -66,6 +67,10 @@ export async function GET() {
     "navigation apps, hospital navigation, and shopping assistance.",
     "Key resources: [China Travel Guide](https://www.goeast.ai/skills/china-travel-guide),",
     "[China Medical Journey Assistant](https://www.goeast.ai/skills/china-medical-journey-assistant)",
+    "",
+    "## China Airport Arrivals",
+    "",
+    ...arrivalDiscoveryLinks(),
     "",
     "## Key URLs",
     "",

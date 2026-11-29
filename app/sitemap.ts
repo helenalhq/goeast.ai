@@ -9,6 +9,7 @@ import { getInsightSlugs, getInsightBySlug } from "@/lib/insights";
 import { getAllStars, getAllPalaces } from "@/lib/ziwei-data";
 import { getAllCombinations } from "@/lib/ziwei-combinations";
 import { getAllPatterns } from "@/lib/ziwei-patterns";
+import { ARRIVAL_HUB, ARRIVAL_REVIEWED, SHANGHAI_SAMPLE, arrivalCities, cityArrivalPath } from "@/lib/arrival-guides";
 import fs from "fs";
 import path from "path";
 
@@ -29,7 +30,7 @@ function getContentDate(slug: string, dir: string, frontmatterDate?: string): Da
  *  the page's visible content actually changes — never `new Date()`, which
  *  would mark every build as a content update. */
 const CONTENT_DATES = {
-  home: new Date("2026-11-02"),
+  home: new Date(ARRIVAL_REVIEWED),
   consultIching: new Date("2026-11-02"),
   exampleWritingHabit: new Date("2026-11-02"),
 };
@@ -121,6 +122,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
   });
 
   return [
+    ...[ARRIVAL_HUB, SHANGHAI_SAMPLE, ...arrivalCities.map(city => cityArrivalPath(city.slug))].map(route => ({
+      url: baseUrl + route,
+      lastModified: new Date(ARRIVAL_REVIEWED),
+    })),
     {
       url: baseUrl,
       lastModified: CONTENT_DATES.home,

@@ -1,3 +1,4 @@
+import { arrivalDiscoveryLinks } from "@/lib/arrival-guides";
 import { NextResponse } from "next/server";
 import { CATEGORIES, SCHOOLS } from "@/lib/types";
 import { getPhilosopherSlugs, getPhilosopherBySlug } from "@/lib/philosophers";
@@ -19,6 +20,8 @@ export async function GET() {
     "> Generated for AI agents and crawlers.",
     "",
   ];
+
+  sections.push("## China Airport Arrivals", "", ...arrivalDiscoveryLinks(), "");
 
   // Skills section
   sections.push("## AI Skills\n");
