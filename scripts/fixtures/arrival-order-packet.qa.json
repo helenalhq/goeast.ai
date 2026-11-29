@@ -22,11 +22,11 @@
   "fallbacks": [
     {
       "when": "Rail or payment at the gate fails",
-      "action": "Ask the staffed counter about a physical ticket and acceptable payment. If rail is unsuitable, use the official T1 taxi rank near Arrivals Gate 12."
+      "action": "Ask the staffed counter about a physical ticket and acceptable payment. If rail is unsuitable, follow posted Taxi signs to the official T1 rank outside level 1."
     },
     {
       "when": "Your flight arrives at T2 instead",
-      "action": "Follow the signs for your actual terminal. At T2 the official arrivals taxi rank is at Gate 25, not the T1 gate."
+      "action": "From T2 international arrivals on level 2, follow Taxi signs and take the elevator to level 1. The official taxi rank is outside Door 26. Follow on-site signs if they differ."
     },
     {
       "when": "No payment method works",
@@ -66,10 +66,10 @@
     },
     {
       "kind": "transport",
-      "name": "Shanghai Airport taxi",
-      "checked": "2026-11-28",
-      "finding": "T1 official Arrivals Gate 12 taxi pickup.",
-      "url": "https://www.shairport.com/enpd/czc/index.html"
+      "name": "Shanghai.gov / Pudong taxi access guide",
+      "checked": "2026-11-29",
+      "finding": "T1: official taxi rank outside level 1. T2: international arrivals level 2, elevator down to level 1, taxi rank outside Door 26.",
+      "url": "https://japanese.shanghai.gov.cn/ja-Transportation/20261120/dde6915a9fae442092c99119c57710f0.html"
     },
     {
       "kind": "transport",
