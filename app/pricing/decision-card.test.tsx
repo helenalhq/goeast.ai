@@ -34,6 +34,9 @@ afterEach(()=>{cleanup();vi.unstubAllEnvs();vi.unstubAllGlobals();});
 describe("pricing: distinct public P1 report",()=>{
   it("shows the one-time report price and exact CTA separately from unchanged Free and Pro",()=>{
     render(<PricingPage />);
+    const arrival=screen.getByRole("region",{name:"Shanghai Arrival Check"});
+    const philosophy=screen.getByRole("heading",{name:"Chinese philosophy plans"});
+    expect(arrival.compareDocumentPosition(philosophy)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const card=screen.getByRole("region",{name:"Career Decision Report"});
     expect(within(card).getByText("$1.99 USD")).toBeTruthy();
     expect(within(card).getByText(/one-time payment/i)).toBeTruthy();

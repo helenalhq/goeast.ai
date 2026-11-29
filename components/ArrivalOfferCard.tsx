@@ -1,0 +1,35 @@
+import Link from "next/link";
+import { ARRIVAL_HUB, SHANGHAI_SAMPLE } from "@/lib/arrival-guides";
+
+export default function ArrivalOfferCard({ placement }: { placement: "home" | "pricing" }) {
+  const home = placement === "home";
+  const title = `arrival-offer-${placement}`;
+  return (
+    <section aria-labelledby={title} className={home ? "mx-auto max-w-6xl px-4 pt-5 sm:px-6 sm:pt-7" : "mb-12"}>
+      <div className="grid items-center gap-6 rounded-2xl bg-[#143b35] p-5 text-white sm:p-7 md:grid-cols-[minmax(0,1fr)_auto] md:gap-10">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[.14em] text-[#b8ebd8]">Travel to China · Shanghai Pudong (PVG)</p>
+          <h2 id={title} className="mt-2 text-balance text-2xl font-bold tracking-tight sm:text-3xl">Shanghai Arrival Check</h2>
+          <p className="mt-2 max-w-xl text-pretty text-sm leading-relaxed text-[#e2efec] sm:text-base">
+            A personalized airport-to-hotel plan for your flight and hotel. Get a primary route, an offline backup, and a Chinese address card you can show your driver.
+          </p>
+          <p className="mt-4 flex flex-wrap items-baseline gap-x-2 text-sm text-[#e2efec]">
+            <strong className="text-lg text-white">US$12.90</strong>
+            <span>per trip · one-time price · no subscription</span>
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 md:max-w-60 md:flex-col md:items-stretch">
+          <Link href={SHANGHAI_SAMPLE} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#d3f4e7] px-4 py-2.5 text-center text-sm font-bold text-[#12372f] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+            See report details <span aria-hidden="true">→</span>
+          </Link>
+          <Link href={SHANGHAI_SAMPLE + "#examples"} className="inline-flex min-h-11 items-center justify-center px-1 text-center text-sm font-semibold text-white underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+            View free samples
+          </Link>
+          <Link href={ARRIVAL_HUB} className="inline-flex min-h-11 items-center justify-center px-1 text-center text-sm text-[#cfebe3] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+            Browse free airport guides
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}

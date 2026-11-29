@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getSiteConfig } from "@/lib/config";
 import { decisionReportPublicCheckoutConfigured } from "@/lib/decision-report-availability";
 import { WORK_DECISION_ENTRY } from "@/lib/decision-report-entry";
+import ArrivalOfferCard from "@/components/ArrivalOfferCard";
 import JsonLd from "@/components/JsonLd";
 import TryIChingLink from "@/components/TryIChingLink";
 import PricingClient from "./pricing-client";
@@ -19,7 +20,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Pricing — GoEast.ai",
   description:
-    "GoEast.ai Pro pricing: free access to Chinese philosophy tools, or upgrade for more AI oracle consultations and deeper features.",
+    "Compare GoEast.ai pricing: Shanghai Arrival Check is US$12.90 per trip with no subscription. Free guides and optional philosophy plans are separate.",
   alternates: { canonical: "/pricing" },
 };
 
@@ -49,7 +50,7 @@ export default function PricingPage() {
           name: "Pricing",
           url: "https://www.goeast.ai/pricing",
           description:
-            "GoEast.ai Pro pricing: free access to Chinese philosophy tools, or upgrade for more AI oracle consultations and deeper features.",
+            "Compare GoEast.ai pricing: Shanghai Arrival Check is US$12.90 per trip with no subscription. Free guides and optional philosophy plans are separate.",
         }}
       />
 
@@ -58,11 +59,13 @@ export default function PricingPage() {
           Simple, transparent pricing
         </h1>
         <p className="text-warm max-w-xl mx-auto">
-          Explore Chinese philosophy and China guides for free, or upgrade to
-          Pro for more daily consultations and deeper AI features.
+          Choose a one-time Shanghai arrival report or explore our separate philosophy plans. China airport guides are free.
         </p>
       </div>
 
+      <ArrivalOfferCard placement="pricing" />
+
+      <h2 className="mb-5 text-2xl font-bold text-ink">Chinese philosophy plans</h2>
       <div className="grid md:grid-cols-2 gap-6 mb-12">
         {/* Free tier */}
         <div className="rounded-xl border border-sand bg-white p-8">

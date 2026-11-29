@@ -1,4 +1,5 @@
-import { ARRIVAL_HUB } from "@/lib/arrival-guides";
+import { SHANGHAI_SAMPLE } from "@/lib/arrival-guides";
+import ArrivalOfferCard from "@/components/ArrivalOfferCard";
 import ArrivalGuideFeature from "@/components/ArrivalGuideFeature";
 import Link from "next/link";
 import Hero from "@/components/Hero";
@@ -20,7 +21,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "GoEast — I Ching Readings & Zi Wei Dou Shu",
   description:
-    "Cast the I Ching with classical text and AI interpretation, follow up on the same cast, and keep a private action record — plus Zi Wei Dou Shu natal charts and synastry. Free to start: 3 AI readings a day.",
+    "Cast the I Ching with classical text and AI interpretation, follow up on the same cast, and keep a private action record — plus Zi Wei Dou Shu natal charts and synastry. Also explore free China airport guides and a personalized Shanghai Pudong arrival report.",
   openGraph: {
     title: "GoEast — I Ching Readings & Zi Wei Dou Shu",
     description:
@@ -185,6 +186,7 @@ export default function HomePage() {
           description:
             "Chinese philosophy meets modern life: AI-powered Oracle consultations with ancient thinkers, I Ching divination, philosophy glossary, curated AI skills for life in China.",
           hasPart: [
+            { "@type": "WebPage", name: "Shanghai Arrival Check", url: "https://www.goeast.ai" + SHANGHAI_SAMPLE },
             { "@type": "WebPage", name: "Chinese Philosophers", url: "https://www.goeast.ai/philosophers" },
             { "@type": "WebPage", name: "I Ching — Book of Changes", url: "https://www.goeast.ai/iching" },
             { "@type": "WebPage", name: "Philosophy Glossary", url: "https://www.goeast.ai/glossary" },
@@ -211,9 +213,7 @@ export default function HomePage() {
           sameAs: ["https://github.com/helenalhq/goeast.ai"],
         }}
       />
-      <Link href={ARRIVAL_HUB} className="flex min-h-11 flex-wrap items-center justify-center gap-x-2 bg-[#edf7f3] px-4 py-2 text-center text-sm font-semibold text-[#12564b] hover:bg-[#e0f1eb] focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#12564b]">
-        <span>Traveling to China?</span><span className="underline underline-offset-4">Free airport arrival guides</span><span aria-hidden="true">→</span>
-      </Link>
+      <ArrivalOfferCard placement="home" />
       <Hero />
       <ArrivalGuideFeature />
 
