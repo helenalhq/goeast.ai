@@ -40,7 +40,7 @@ export const arrivalCities: City[] = [
     slug: "guangzhou", name: "Guangzhou",
     summary: "Start with your current Baiyun (CAN) terminal. Guangzhou announced the move of T1 flights to T3 in May 2026; older instructions sending arrivals to T1 can be misleading.",
     airports: [
-      { code: "CAN", name: "Guangzhou Baiyun International Airport", chinese: "广州白云国际机场", option: "For T3, check the intercity train at Baiyun Airport East or the airport shuttle connection via Gaozeng for the metro. They are separate options; a T3 rail station is not automatically a direct metro stop.", source: "https://www.eguangzhou.gov.cn/gzlatest/content/post_39621.html" },
+      { code: "CAN", name: "Guangzhou Baiyun International Airport", chinese: "广州白云国际机场", option: "From T3, take the airport shuttle to Gaozeng for Metro Line 3 or Line 9. Check both the shuttle and the onward metro for your arrival date; do not assume there is a direct metro stop at T3.", source: "https://www.eguangzhou.gov.cn/gzlatest/content/post_43024.html" },
     ],
     late: "After baggage claim, verify the shuttle and the onward metro separately. If the transfer chain no longer works, use the signed taxi pickup and show the hotel’s district as well as its Chinese street address.",
     question: "Should I follow older Baiyun directions for Terminal 1?",
@@ -63,7 +63,7 @@ export const arrivalCities: City[] = [
     summary: "Tianfu (TFU) and Shuangliu (CTU) are separate airports. Open your airline itinerary before you use a hotel shuttle or search for the airport on a map.",
     airports: [
       { code: "TFU", name: "Chengdu Tianfu International Airport", chinese: "成都天府国际机场", option: "Look up Line 18 toward the South Railway Station area and verify the final connection to your hotel. Check the timetable after baggage claim if you land late.", source: "https://www.icao.int/sites/default/files/APAC/Meetings/2024/2024%20ATMAS%20TF-5/4-Information%20Papers/IP01_ICAO-AI.1-Meeting-Bulletin.pdf" },
-      { code: "CTU", name: "Chengdu Shuangliu International Airport", chinese: "成都双流国际机场", option: "If your ticket actually says CTU, start with the Shuangliu route and check Line 10 from your terminal. Do not follow Tianfu directions or assume your ticket uses CTU just because it says Chengdu.", source: "https://wcrt.uic.org/wp-content/uploads/2025/03/WCRT2025_Airport-to-Hotel_EN-2.pdf" },
+      { code: "CTU", name: "Chengdu Shuangliu International Airport", chinese: "成都双流国际机场", option: "At Shuangliu, Metro Line 10 serves T1 and T2. If you arrive at T2, also check Lines 19 and 30 at the separately signed Terminal 2 East station if they suit your hotel. Do not follow Tianfu directions for a CTU ticket.", source: "https://www.cdairport.com/traffic3.aspx?t=36" },
     ],
     late: "Check the current airport bus for the airport on your ticket, not a citywide generic schedule. If no usable route remains, go to the signed taxi queue and show the hotel name and street address in Chinese.",
     question: "Can I use Tianfu directions if my ticket says CTU?",

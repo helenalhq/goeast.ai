@@ -39,6 +39,15 @@ for (const [slug, codes] of Object.entries(cities)) {
   link(html, hub);
   for (const code of codes) assert.ok(html.includes(code), "Missing airport " + code);
   assert.match(html, /<time dateTime="\d{4}-\d{2}-\d{2}"/);
+  if (slug === "guangzhou") {
+    assert.match(html, /post_43024\.html/);
+    assert.doesNotMatch(html, /post_39621\.html/);
+  }
+  if (slug === "chengdu") {
+    assert.match(html, /cdairport\.com\/traffic3\.aspx\?t=36/);
+    assert.match(html, /Terminal 2 East/);
+    assert.doesNotMatch(html, /wcrt\.uic\.org/);
+  }
   assert.ok([...html.matchAll(/<h1\b/g)].length === 1, "City guide must have one main heading");
   assert.ok(!html.includes('href="/shanghai-arrival-check/order"'), "Guides must not link to order intake");
 }
