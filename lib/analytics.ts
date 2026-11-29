@@ -42,6 +42,7 @@ export type AnalyticsEvent =
   | "auth_failed"
   | "offer_viewed"
   | "checkout_started"
+  | "arrival_home_offer_clicked"
   | "arrival_order_start_clicked"
   | "arrival_trip_submitted";
 

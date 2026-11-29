@@ -1,8 +1,6 @@
-import { SHANGHAI_SAMPLE } from "@/lib/arrival-guides";
-import ArrivalOfferCard from "@/components/ArrivalOfferCard";
-import ArrivalGuideFeature from "@/components/ArrivalGuideFeature";
+import { ARRIVAL_HUB, SHANGHAI_SAMPLE } from "@/lib/arrival-guides";
+import ArrivalHomeHero from "@/components/ArrivalHomeHero";
 import Link from "next/link";
-import Hero from "@/components/Hero";
 import SkillCard from "@/components/SkillCard";
 import JourneyTimeline from "@/components/JourneyTimeline";
 import PhilosopherCard from "@/components/PhilosopherCard";
@@ -19,13 +17,13 @@ import { getAllStars, getAllPalaces } from "@/lib/ziwei-data";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "GoEast — I Ching Readings & Zi Wei Dou Shu",
+  title: "GoEast — China Airport Arrival Guides, I Ching & Zi Wei",
   description:
-    "Cast the I Ching with classical text and AI interpretation, follow up on the same cast, and keep a private action record — plus Zi Wei Dou Shu natal charts and synastry. Also explore free China airport guides and a personalized Shanghai Pudong arrival report.",
+    "Plan your airport-to-hotel transfer with free guides for Shanghai, Beijing, Guangzhou, Chongqing and Chengdu. Get a personalized Shanghai Pudong arrival report, or explore I Ching and Zi Wei readings.",
   openGraph: {
-    title: "GoEast — I Ching Readings & Zi Wei Dou Shu",
+    title: "GoEast — China Airport Arrival Guides, I Ching & Zi Wei",
     description:
-      "I Ching readings with classical text and AI interpretation, Zi Wei Dou Shu charts, and Chinese philosophy — free to start.",
+      "Free airport arrival guides for five Chinese cities and a personalized Shanghai Pudong arrival report. I Ching and Zi Wei readings are also available.",
   },
   alternates: {
     canonical: "/",
@@ -184,8 +182,9 @@ export default function HomePage() {
           name: "GoEast.ai",
           url: "https://www.goeast.ai",
           description:
-            "Chinese philosophy meets modern life: AI-powered Oracle consultations with ancient thinkers, I Ching divination, philosophy glossary, curated AI skills for life in China.",
+            "Free China airport arrival guides, a personalized Shanghai Pudong arrival report, and Chinese philosophy, I Ching and Zi Wei tools.",
           hasPart: [
+            { "@type": "WebPage", name: "China Airport Arrival Guides", url: "https://www.goeast.ai" + ARRIVAL_HUB },
             { "@type": "WebPage", name: "Shanghai Arrival Check", url: "https://www.goeast.ai" + SHANGHAI_SAMPLE },
             { "@type": "WebPage", name: "Chinese Philosophers", url: "https://www.goeast.ai/philosophers" },
             { "@type": "WebPage", name: "I Ching — Book of Changes", url: "https://www.goeast.ai/iching" },
@@ -213,13 +212,22 @@ export default function HomePage() {
           sameAs: ["https://github.com/helenalhq/goeast.ai"],
         }}
       />
-      <ArrivalOfferCard placement="home" />
-      <Hero />
-      <ArrivalGuideFeature />
+      <ArrivalHomeHero />
+      <section aria-labelledby="home-readings-title" className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sand bg-white px-4 py-4 sm:px-5">
+          <div>
+            <h2 id="home-readings-title" className="font-serif text-lg font-bold text-ink">I Ching, Zi Wei &amp; Relationship Readings</h2>
+            <p className="mt-1 text-sm text-warm">Explore Chinese philosophy or start a free reading.</p>
+          </div>
+          <Link href="/consult" className="inline-flex min-h-11 items-center rounded-lg border border-sand px-3 text-sm font-semibold text-ink hover:bg-cream">
+            Explore readings <span aria-hidden="true" className="ml-2">→</span>
+          </Link>
+        </div>
+      </section>
 
       {/* CitationSnippet */}
       <section className="max-w-3xl mx-auto px-4 pt-8">
-        <CitationSnippet text="GoEast.ai combines Chinese philosophy education with AI-powered tools. Explore 3,000 years of thought through Sophie's Journey East, consult AI Oracles modeled after ancient thinkers, or browse curated AI skills for navigating life in China." />
+        <CitationSnippet text="GoEast.ai offers China airport arrival guides, a personalized Shanghai Pudong report, and Chinese philosophy tools including I Ching and Zi Wei readings." />
       </section>
 
       {/* Hub page shortcuts for broad search intent */}
