@@ -1,3 +1,5 @@
+import { ArrivalDelivery } from "./arrival-auto-delivery.mjs";
+import { allowAutomaticPreview, automaticPreviewRead } from "./arrival-auto-preview-http.mjs";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { checkServerIdentity } from "node:tls";
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
@@ -237,6 +239,23 @@ function previewFixture(cfg:Config,owner:string,row:Pick<Row,"trip">){
   return cfg.mode==="test" && cfg.origin==="https://preview.goeast.ai"
     && owner===cfg.testBuyer
     && row.trip.flight==="ZZ0001" && row.trip.hotel==="GOEAST INTERNAL QA - NOT A CUSTOMER";
+}
+
+export async function arrivalAutomaticPreview(req:Request){
+  if(!allowAutomaticPreview(process.env)) return error(404);
+  const cfg=config();
+  if(!cfg||cfg.mode!=="test"||!arrivalPreviewRequest(req,cfg.origin)) return error(404);
+  try{
+    const owner=await buyer(cfg);
+    const reader=<T>(userId:string,run:(store:ArrivalDelivery)=>Promise<T>)=>transaction(cfg,async c=>{
+      await c.query("select pg_catalog.set_config('arrival_auto_preview.owner', $1, true)",[userId]);
+      return run(new ArrivalDelivery(c,"preview"));
+    });
+    return await automaticPreviewRead(req,{origin:cfg.origin,owner,store:{
+      status:(id,uid)=>reader(uid,store=>store.status(id,uid)),
+      download:(id,uid,type)=>reader(uid,store=>store.download(id,uid,type)),
+    }});
+  }catch{return error(503);}
 }
 
 export async function arrivalBuyer(req:Request){
