@@ -1,0 +1,67 @@
+import { PGlite } from "@electric-sql/pglite";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { expect, it, vi } from "vitest";
+import { runSettledArrivalPreview } from "../arrival-auto-online-worker.mjs";
+import { ArrivalDelivery } from "../arrival-auto-delivery.mjs";
+import { armArrivalTestSettlement } from "../arrival-auto-payment-bridge.mjs";
+
+const id="f0000000-0000-4000-8000-000000000001";
+const owner="f0000000-0000-4000-8000-000000000002";
+const sku="prod_6mUIh9LkfcmjyuSLmfByO";
+const env={...process.env,VERCEL_ENV:"preview",ARRIVAL_ORDERS_MODE:"test",ARRIVAL_ORDERS_ORIGIN:"https://preview.goeast.ai",ARRIVAL_ORDERS_DB_PROJECT:"prmwojrejszfdmoqebxb",ARRIVAL_AUTO_PREVIEW_SETTLEMENT:"yes"};
+const sql=(dir:string,file:string)=>readFileSync("supabase/"+dir+"/"+file,"utf8");
+it.each(["authorized", "wrong-owner", "production", "wrong-project", "ordinary-trip", "revoked-at-payment", "rolled-back"])("only enqueues settled QA orders: %s",async kind=>{
+  const db=new PGlite();
+  try{
+    await db.exec("CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE ROLE goeast_arrival_orders_runtime");
+    await db.exec(sql("arrival-orders","install.sql"));
+    await db.exec(sql("arrival-autodelivery-preview","install.sql"));
+    await db.exec(sql("arrival-autodelivery-preview","reader.sql"));
+    await db.exec(sql("arrival-autodelivery-preview","payment-bridge.sql"));
+    await db.exec(sql("arrival-autodelivery-preview","worker.sql"));
+    const trip={airport:"PVG",date:"2026-12-04",preferences:["no_mobile_data"],flight:"ZZ0001",hotel:kind==="ordinary-trip"?"Real hotel":"GOEAST INTERNAL QA - NOT A CUSTOMER"};
+    await db.query("INSERT INTO arrival_orders.orders(id,owner_id,trip,product,subtotal,currency,terms_version,state,checkout_id,checkout_url,quote_expires,due_at,verified) VALUES ($1,$2,$3,$4,1290,'USD','test','quoted','ch_test','https://example.test',now()+interval '1 hour',now()+interval '2 hour',$5)",[id,owner,trip,sku,{terminal:"T1",localTime:"17:05"}]);
+    await db.exec("BEGIN; SET LOCAL ROLE goeast_arrival_orders_runtime;");
+    await armArrivalTestSettlement(db,{mode:"test",origin:env.ARRIVAL_ORDERS_ORIGIN,testBuyer:kind==="wrong-owner"?id:owner,product:sku},kind==="production"?{...env,VERCEL_ENV:"production"}:kind==="wrong-project"?{...env,ARRIVAL_ORDERS_DB_PROJECT:"vdmpcrgpvjeuozbalbpt"}:env);
+    await db.query("UPDATE arrival_orders.orders SET state=$2,paid_at=now(),provider_order='ord_test',transaction_id='tran_test',gross=1290 WHERE id=$1",[id,kind==="revoked-at-payment"?"revoked":"paid"]);
+    await db.exec(kind==="rolled-back"?"ROLLBACK":"COMMIT");
+    const jobs=async()=> (await db.query("select order_id,owner_id,event_id from arrival_auto_preview.jobs")).rows;
+    expect(await jobs()).toEqual(kind==="authorized"?[{order_id:id,owner_id:owner,event_id:"tran_test"}]:[]);
+    if(kind==="authorized"){
+      await db.exec("BEGIN; SET LOCAL ROLE goeast_arrival_orders_runtime;");
+      await db.query("UPDATE arrival_orders.orders SET state='paid' WHERE id=$1",[id]);
+      await db.exec("COMMIT");
+      expect(await jobs()).toHaveLength(1);
+      const fetchImpl=vi.fn().mockImplementation(async()=>Response.json({id:"00000000-0000-4000-8000-000000000012"}));
+      const settings={mode:"test",key:"re_test",to:"qa@example.test"};
+      await db.exec("SET ROLE goeast_arrival_preview_worker");
+      const fakeFile=(data:Buffer)=>({data,sha256:createHash("sha256").update(data).digest("hex")});
+      const renderRecipe=process.env.GOEAST_RUN_REAL_QA_RENDER==="1"?undefined:vi.fn(async(orderId:string,{lookup}:{lookup?:(id:string)=>any}={})=>{
+        expect(lookup?.(orderId)?.trip).toMatchObject({flight:"ZZ0001",terminal:"T1"});
+        return {pdf:fakeFile(Buffer.from("%PDF-qa")),png:fakeFile(Buffer.from([137,80,78,71,13,10,26,10,1]))};
+      });
+      await expect(runSettledArrivalPreview({db,settings,env,fetchImpl,renderRecipe})).resolves.toEqual({generation:"completed",notice:"accepted"});
+      await expect(runSettledArrivalPreview({db,settings,env,fetchImpl})).resolves.toEqual({generation:"idle",notice:"idle"});
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      await db.exec("RESET ROLE; BEGIN; SET LOCAL ROLE goeast_arrival_orders_runtime;");
+      const store=new ArrivalDelivery(db,"preview");
+      expect(await store.download(id,owner,"pdf")).toBeNull();
+      await db.query("select set_config('arrival_auto_preview.owner',$1,true)",[owner]);
+      expect((await store.download(id,owner,"pdf"))?.subarray(0,5).toString()).toBe("%PDF-");
+      expect((await store.download(id,owner,"png"))?.subarray(1,4).toString()).toBe("PNG");
+      await db.exec("COMMIT");
+
+      await db.exec("BEGIN; SET LOCAL ROLE goeast_arrival_orders_runtime;");
+      await db.query("UPDATE arrival_orders.orders SET state='revoked' WHERE id=$1",[id]);
+      await db.exec("COMMIT");
+      expect(await jobs()).toEqual([]);
+    }
+  }finally{await db.close();}
+},20000);
+
+it("arms only within verified preview settlement code, rejecting alternate modes and SKUs",async()=>{
+  const db={query:()=>{throw Error("must not write");}};
+  await expect(armArrivalTestSettlement(db,{mode:"live",origin:env.ARRIVAL_ORDERS_ORIGIN,testBuyer:owner,product:sku},env)).resolves.toBe(false);
+  await expect(armArrivalTestSettlement(db,{mode:"test",origin:env.ARRIVAL_ORDERS_ORIGIN,testBuyer:owner,product:"prod_other"},env)).resolves.toBe(false);
+});

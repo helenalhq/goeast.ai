@@ -1,3 +1,4 @@
+import { armArrivalTestSettlement } from "./arrival-auto-payment-bridge.mjs";
 import { ArrivalDelivery } from "./arrival-auto-delivery.mjs";
 import { allowAutomaticPreview, automaticPreviewRead } from "./arrival-auto-preview-http.mjs";
 import { randomUUID, timingSafeEqual } from "node:crypto";
@@ -500,6 +501,7 @@ export async function arrivalWebhook(req:Request){
         return;
       }
       const blocked=await one(c,sql.getBlock,[txn]);
+      if(!blocked&&previewFixture(cfg,latest.owner_id,latest)) await armArrivalTestSettlement(c,cfg);
       const changed=await one(c,sql.markPaid,[row.id,paid.order,paid.transaction,paid.paidAt,paid.gross,blocked?"revoked":"paid"]);
       if(!changed||blocked) return false;
       await c.query(sql.enqueueNotice,[row.id,"paid"]);

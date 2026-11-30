@@ -38,7 +38,7 @@ it("preserves the exact saved-order return after password sign-in", async () => 
   expect(screen.getByRole("heading", { name: "Continue to GoEast Arrival Check" })).toBeTruthy();
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "buyer@example.test" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "synthetic-password" } });
-  fireEvent.click(screen.getByRole("button", { name: "Sign In", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: /^Sign In$/ }));
   await waitFor(() => expect(mocks.push).toHaveBeenCalledWith(savedOrder));
 });
 
