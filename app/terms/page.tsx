@@ -63,9 +63,9 @@ export default function TermsPage() {
           by applicable law.
         </p>
 
-        <h3 id="shanghai-arrival-check">Shanghai Arrival Check</h3>
+        <h3 id="shanghai-arrival-check">GoEast Arrival Check</h3>
         <p>
-          The Shanghai Arrival Check is a one-time purchase, not a subscription.
+          The GoEast Arrival Check is a one-time purchase, not a subscription.
           There is no charge to submit an itinerary. If we can prepare your
           report, your order page shows the price and delivery deadline before
           you decide whether to pay through Creem. Sign in to the same GoEast

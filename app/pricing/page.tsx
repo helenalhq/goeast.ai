@@ -1,3 +1,4 @@
+import { arrivalFiveCityVisible } from "@/lib/arrival-orders-runtime";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getSiteConfig } from "@/lib/config";
@@ -20,12 +21,13 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Pricing — GoEast.ai",
   description:
-    "Compare GoEast.ai pricing: Shanghai Arrival Check is US$12.90 per trip with no subscription. Free guides and optional philosophy plans are separate.",
+    "Compare GoEast.ai pricing: A personalized arrival report is US$12.90 per trip with no subscription. Free guides and optional philosophy plans are separate.",
   alternates: { canonical: "/pricing" },
 };
 
 export default function PricingPage() {
   const config = getSiteConfig();
+  const fiveCity = arrivalFiveCityVisible();
 
   const freeFeatures = [
     "3 AI Oracle consultations per day",
@@ -50,7 +52,7 @@ export default function PricingPage() {
           name: "Pricing",
           url: "https://www.goeast.ai/pricing",
           description:
-            "Compare GoEast.ai pricing: Shanghai Arrival Check is US$12.90 per trip with no subscription. Free guides and optional philosophy plans are separate.",
+            "Compare GoEast.ai pricing: A personalized arrival report is US$12.90 per trip with no subscription. Free guides and optional philosophy plans are separate.",
         }}
       />
 
@@ -59,11 +61,11 @@ export default function PricingPage() {
           Simple, transparent pricing
         </h1>
         <p className="text-warm max-w-xl mx-auto">
-          Choose a one-time Shanghai arrival report or explore our separate philosophy plans. China airport guides are free.
+          {fiveCity?"The personalized airport report covers five cities. The city airport guides are free.":"The personalized report is for Shanghai Pudong (PVG) only. The five-city airport guides are free."}
         </p>
       </div>
 
-      <ArrivalOfferCard placement="pricing" />
+      <ArrivalOfferCard placement="pricing" fiveCity={fiveCity} />
 
       <h2 className="mb-5 text-2xl font-bold text-ink">Chinese philosophy plans</h2>
       <div className="grid md:grid-cols-2 gap-6 mb-12">

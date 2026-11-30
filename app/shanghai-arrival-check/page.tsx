@@ -1,15 +1,18 @@
-import { arrivalLiveIntakeVisible } from "@/lib/arrival-orders-runtime";
+import { arrivalFiveCityVisible, arrivalLiveIntakeVisible } from "@/lib/arrival-orders-runtime";
 import { ARRIVAL_HUB, SHANGHAI_SAMPLE, arrivalMetadata, cityArrivalPath } from "@/lib/arrival-guides";
 import Link from "next/link";
 import SampleExperience, { SampleTrigger } from "./sample-dialog";
 import StartArrivalLink from "./start-arrival-link";
 import styles from "./arrival.module.css";
 
-export const metadata = arrivalMetadata(
+export function generateMetadata() {
+  if(arrivalFiveCityVisible()) return arrivalMetadata(SHANGHAI_SAMPLE,"China Arrival Check | Personalized Airport-to-Hotel Plan","Compare a free sample and get a US$12.90 airport-to-hotel plan for Shanghai, Beijing, Guangzhou, Chongqing or Chengdu.");
+  return arrivalMetadata(
   SHANGHAI_SAMPLE,
   "Shanghai Pudong Airport to Hotel Plan | Shanghai Arrival Check",
   "See free samples of the Shanghai Arrival Check: a personalized Pudong airport-to-hotel plan with an offline PDF, backup route and Chinese address card.",
 );
+}
 
 const contents = [
   ["01 · Airport to hotel", "A primary route and a fallback matched to your planned arrival, terminal and hotel, with clear instructions for when to switch."],
@@ -20,16 +23,18 @@ const contents = [
 export const dynamic = "force-dynamic";
 
 export default function ArrivalPage() {
-  const liveIntake = arrivalLiveIntakeVisible();
+  const fiveCity = arrivalFiveCityVisible();
+  const liveIntake = arrivalLiveIntakeVisible() || fiveCity;
   return (
     <div className={styles.shell}>
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:space-y-8 sm:px-6 sm:py-10">
         <SampleExperience>
           <header className={`${styles.hero} grid gap-6 rounded-3xl p-6 sm:p-10 lg:grid-cols-[1.15fr_.85fr] lg:p-12`}>
             <div>
-              <p className="text-xs font-bold tracking-[.14em] text-[#c0f0df]">SHANGHAI ARRIVAL CHECK</p>
-              <h1 className="mt-3 max-w-[21ch] text-balance text-4xl font-bold leading-tight tracking-tight sm:text-5xl">From Pudong Airport to your hotel, even without signal.</h1>
+              <p className="text-xs font-bold tracking-[.14em] text-[#c0f0df]">{fiveCity?"CHINA ARRIVAL CHECK":"SHANGHAI ARRIVAL CHECK"}</p>
+              <h1 className="mt-3 max-w-[21ch] text-balance text-4xl font-bold leading-tight tracking-tight sm:text-5xl">{fiveCity?"From the airport to your hotel, even without signal.":"From Pudong Airport to your hotel, even without signal."}</h1>
               <p className="mt-4 max-w-lg text-base leading-relaxed text-[#e0eeec] sm:text-lg">Know which route fits your arrival and what to do if your flight is late, your phone won’t connect or your payment fails.</p>
+              {fiveCity&&<p className="mt-3 text-sm text-[#e0eeec]">Shanghai (PVG, SHA), Beijing (PEK, PKX), Guangzhou (CAN), Chongqing (CKG), and Chengdu (TFU, CTU).</p>}
               <p className="mt-5 text-2xl font-bold text-white">US$12.90 <span className="text-sm font-normal text-[#d1e4e0]">per trip · one-time price, no subscription</span></p>
               <p className="mt-1.5 text-sm text-[#e0eeec]">{liveIntake ? "Submit your itinerary for review before paying. We’ll show the delivery deadline for your trip." : "Orders are not open yet. No payment or trip details are collected on this page."}</p>
               <div className="mt-5 flex flex-wrap gap-3">
@@ -39,7 +44,7 @@ export default function ArrivalPage() {
               </div>
             </div>
             <aside className="self-center rounded-2xl border border-[#c8e7de] bg-[#f4faf8] p-5 text-[#102e35] sm:p-6" aria-labelledby="examples">
-              <p className={styles.kicker}>TWO FICTIONAL TRIPS</p>
+              <p className={styles.kicker}>TWO FICTIONAL SHANGHAI TRIPS</p>
               <h2 id="examples" className="mt-1 text-2xl font-bold tracking-tight">Same hotel. Different plans.</h2>
               <p className="mt-2 text-sm leading-relaxed text-[#425d63]">See how an afternoon arrival and a late-night flight change the advice. These samples illustrate the report format, not live travel guidance.</p>
               <div className="mt-4 grid gap-2.5">

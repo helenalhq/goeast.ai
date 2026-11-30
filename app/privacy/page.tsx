@@ -50,9 +50,9 @@ export default function PrivacyPage() {
           <li>Comply with legal obligations</li>
         </ul>
 
-        <h3>Shanghai Arrival Check itinerary</h3>
+        <h3>GoEast Arrival Check itinerary</h3>
         <p>
-          If you request a Shanghai Arrival Check, we use your flight number,
+          If you request a GoEast Arrival Check, we use your arrival airport, flight number,
           arrival date, hotel and optional travel preferences to review your
           itinerary, prepare your quote and provide the report. Your order and
           report are available through the GoEast account that submitted them.

@@ -78,3 +78,24 @@ it("gives a signed-in return link and refreshes a pending quote when the visitor
     expect(fetcher).toHaveBeenCalledTimes(2);
   } finally {vi.restoreAllMocks();}
 });
+
+it("posts the exact selected airport rather than falling back to Pudong",async()=>{
+  sessionStorage.clear();
+  const fetcher=vi.fn(async (_url:string,opts?:RequestInit)=>opts?.method==="POST"
+    ?Response.json({error:"Synthetic submission"},{status:503}):Response.json({orders:[]}));
+  vi.stubGlobal("fetch",fetcher);
+  render(<OrderForm id="" fiveCity/>);
+  const airport=screen.getByRole("combobox",{name:"Arrival airport"}) as HTMLSelectElement;
+  expect(airport.value).toBe("");
+  expect(Array.from(airport.options).map(option=>option.value).filter(Boolean)).toEqual(["PVG","SHA","PEK","PKX","CAN","CKG","TFU","CTU"]);
+  fireEvent.change(airport,{target:{value:"PKX"}});
+  fireEvent.change(screen.getByLabelText(/arrival date/i),{target:{value:"2026-12-09"}});
+  fireEvent.change(screen.getByLabelText(/flight number/i),{target:{value:"ZZ0001"}});
+  fireEvent.change(screen.getByLabelText(/full hotel name/i),{target:{value:"Fictional Beijing Hotel"}});
+  fireEvent.click(screen.getByRole("checkbox",{name:/I agree/}));
+  fireEvent.click(screen.getByRole("button",{name:/submit trip/i}));
+  await screen.findByRole("alert");
+  const post=fetcher.mock.calls.find(([,options])=>options?.method==="POST");
+  expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({airport:"PKX"});
+  sessionStorage.clear();
+});

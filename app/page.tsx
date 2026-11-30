@@ -1,4 +1,5 @@
 import { ARRIVAL_HUB, SHANGHAI_SAMPLE } from "@/lib/arrival-guides";
+import { arrivalFiveCityVisible } from "@/lib/arrival-orders-runtime";
 import ArrivalHomeHero from "@/components/ArrivalHomeHero";
 import Link from "next/link";
 import SkillCard from "@/components/SkillCard";
@@ -19,11 +20,11 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "GoEast — China Airport Arrival Guides, I Ching & Zi Wei",
   description:
-    "Plan your airport-to-hotel transfer with free guides for Shanghai, Beijing, Guangzhou, Chongqing and Chengdu. Get a personalized Shanghai Pudong arrival report, or explore I Ching and Zi Wei readings.",
+    "Plan your airport-to-hotel transfer with free guides for Shanghai, Beijing, Guangzhou, Chongqing and Chengdu. See personalized arrival reports or explore I Ching and Zi Wei readings.",
   openGraph: {
     title: "GoEast — China Airport Arrival Guides, I Ching & Zi Wei",
     description:
-      "Free airport arrival guides for five Chinese cities and a personalized Shanghai Pudong arrival report. I Ching and Zi Wei readings are also available.",
+      "Free airport arrival guides for five Chinese cities and personalized airport-to-hotel reports. I Ching and Zi Wei readings are also available.",
   },
   alternates: {
     canonical: "/",
@@ -182,10 +183,10 @@ export default function HomePage() {
           name: "GoEast.ai",
           url: "https://www.goeast.ai",
           description:
-            "Free China airport arrival guides, a personalized Shanghai Pudong arrival report, and Chinese philosophy, I Ching and Zi Wei tools.",
+            "Free China airport arrival guides, personalized airport-to-hotel reports, and Chinese philosophy, I Ching and Zi Wei tools.",
           hasPart: [
             { "@type": "WebPage", name: "China Airport Arrival Guides", url: "https://www.goeast.ai" + ARRIVAL_HUB },
-            { "@type": "WebPage", name: "Shanghai Arrival Check", url: "https://www.goeast.ai" + SHANGHAI_SAMPLE },
+            { "@type": "WebPage", name: arrivalFiveCityVisible() ? "China Arrival Check" : "Shanghai Arrival Check", url: "https://www.goeast.ai" + SHANGHAI_SAMPLE },
             { "@type": "WebPage", name: "Chinese Philosophers", url: "https://www.goeast.ai/philosophers" },
             { "@type": "WebPage", name: "I Ching — Book of Changes", url: "https://www.goeast.ai/iching" },
             { "@type": "WebPage", name: "Philosophy Glossary", url: "https://www.goeast.ai/glossary" },
@@ -212,7 +213,7 @@ export default function HomePage() {
           sameAs: ["https://github.com/helenalhq/goeast.ai"],
         }}
       />
-      <ArrivalHomeHero />
+      <ArrivalHomeHero fiveCity={arrivalFiveCityVisible()} />
       <section aria-labelledby="home-readings-title" className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sand bg-white px-4 py-4 sm:px-5">
           <div>
@@ -227,7 +228,7 @@ export default function HomePage() {
 
       {/* CitationSnippet */}
       <section className="max-w-3xl mx-auto px-4 pt-8">
-        <CitationSnippet text="GoEast.ai offers China airport arrival guides, a personalized Shanghai Pudong report, and Chinese philosophy tools including I Ching and Zi Wei readings." />
+        <CitationSnippet text="GoEast.ai offers China airport arrival guides, personalized airport-to-hotel reports, and Chinese philosophy tools including I Ching and Zi Wei readings." />
       </section>
 
       {/* Hub page shortcuts for broad search intent */}

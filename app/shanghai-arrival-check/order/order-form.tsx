@@ -1,4 +1,5 @@
 "use client";
+import airports from "@/lib/arrival-airports.json";
 import { logEvent } from "@/lib/analytics";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
@@ -15,16 +16,16 @@ const states:Record<string,string>={
   revoked:"This payment is no longer eligible for download. Contact GoEast support if this is unexpected.",
   held:"This payment needs a manual review. Do not pay again; contact GoEast support for help.",
 };
-type Order = { id:string;state:string;trip:{date:string;flight:string;hotel:string};verified?:{hotel:string;terminal:string;localTime:string};due_at?:string;quote_expires?:string;subtotal:number;currency:string;can_checkout:boolean };
-type History = Pick<Order,"id"|"state"> & {date:string;flight:string;hotel:string};
+type Order = { id:string;state:string;trip:{airport?:keyof typeof airports;date:string;flight:string;hotel:string};verified?:{hotel:string;terminal:string;localTime:string};due_at?:string;quote_expires?:string;subtotal:number;currency:string;can_checkout:boolean };
+type History = Pick<Order,"id"|"state"> & {airport?:keyof typeof airports;date:string;flight:string;hotel:string};
 const box="mt-5 rounded-2xl border border-[#cadcd5] bg-white p-5";
 const input="mt-1 block min-h-11 w-full rounded-lg border border-[#829b93] px-3";
 const button="min-h-11 rounded-lg bg-[#086457] px-4 py-2 font-bold text-white disabled:opacity-50";
 
 function formatTime(value:string){
-  return new Intl.DateTimeFormat("en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Shanghai"}).format(new Date(value))+" Shanghai time";
+  return new Intl.DateTimeFormat("en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Shanghai"}).format(new Date(value))+" China local time";
 }
-export default function OrderForm({id,intakeOpen=true}:{id:string;intakeOpen?:boolean}){
+export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string;intakeOpen?:boolean;fiveCity?:boolean}){
   const [order,setOrder]=useState<Order>();
   const [history,setHistory]=useState<History[]>([]);
   const [failure,setFailure]=useState("");
@@ -105,7 +106,7 @@ export default function OrderForm({id,intakeOpen=true}:{id:string;intakeOpen?:bo
   function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     const form=new FormData(e.currentTarget);
-    void post(api,{date:form.get("date"),flight:form.get("flight"),hotel:form.get("hotel"),airport:"PVG",preferences:form.getAll("preferences"),termsAccepted:form.get("terms")==="on"});
+    void post(api,{date:form.get("date"),flight:form.get("flight"),hotel:form.get("hotel"),airport:fiveCity?form.get("airport"):"PVG",preferences:form.getAll("preferences"),termsAccepted:form.get("terms")==="on"});
   }
   return <>
     {failure&&<p role="alert" className="mt-4 text-red-800">{failure}</p>}
@@ -118,7 +119,7 @@ export default function OrderForm({id,intakeOpen=true}:{id:string;intakeOpen?:bo
         {" "}<a className="underline" href="mailto:help@goeast.ai">Contact support</a> if you need help.
       </p>}
       {order&&<dl className="my-4 grid gap-2">
-        <div><dt className="font-bold">Flight</dt><dd>{order.trip.flight} · {order.trip.date} · PVG {order.verified?.terminal} {order.verified?.localTime}</dd></div>
+        <div><dt className="font-bold">Flight</dt><dd>{order.trip.flight} · {order.trip.date} · {order.trip.airport??"PVG"} {order.verified?.terminal} {order.verified?.localTime}</dd></div>
         <div><dt className="font-bold">Hotel</dt><dd>{order.verified?.hotel??order.trip.hotel}</dd></div>
         {order.due_at&&<div><dt className="font-bold">Delivery by</dt><dd>{formatTime(order.due_at)}</dd></div>}
       </dl>}
@@ -134,9 +135,15 @@ export default function OrderForm({id,intakeOpen=true}:{id:string;intakeOpen?:bo
       {order?.state!=="ready"&&<button type="button" className="mt-3 block min-h-11 underline" onClick={()=>{setFailure("");setRevision(v=>v+1);}}>Refresh status</button>}
     </section>:<>
       {intakeOpen ? <form className={box} onSubmit={submit}>
-        <h2 className="text-xl font-bold">Submit your Pudong (PVG) itinerary</h2>
+        <h2 className="text-xl font-bold">{fiveCity?"Submit your airport-to-hotel itinerary":"Submit your Pudong (PVG) itinerary"}</h2>
         <p className="mt-2">No payment now. We check the flight and hotel before offering a quote.</p>
-        <label className="mt-4 block">Arrival date in Shanghai <input className={input} name="date" type="date" required/></label>
+        {fiveCity&&<label className="mt-4 block">Arrival airport
+          <select className={input} name="airport" defaultValue="" required>
+            <option value="" disabled>Choose the airport on your ticket</option>
+            {Object.entries(airports).map(([code,place])=><option key={code} value={code}>{place.name} ({code})</option>)}
+          </select>
+        </label>}
+        <label className="mt-4 block">{fiveCity?"Arrival date (China local time)":"Arrival date in Shanghai"} <input className={input} name="date" type="date" required/></label>
         <label className="mt-4 block">Flight number <input className={input} name="flight" required maxLength={12} autoCapitalize="characters" placeholder="e.g. CX368"/></label>
         <label className="mt-4 block">Full hotel name or address <input className={input} name="hotel" required maxLength={120}/></label>
         <p className="mt-1 text-sm">Do not include passport numbers, booking codes, or payment details.</p>
@@ -153,7 +160,7 @@ export default function OrderForm({id,intakeOpen=true}:{id:string;intakeOpen?:bo
       </form> : <p role="status">New orders and checkout are paused. You can still open and download existing reports below.</p>}
       {history.length>0&&<section className={box}>
         <h2 className="text-xl font-bold">My orders</h2>
-        <ul>{history.map(o=><li key={o.id} className="mt-3 border-t border-[#cadcd5] pt-2"><a className="underline" href={base+"?id="+o.id}>{o.flight} · {o.date} · {o.hotel}</a><p className="text-sm">{states[o.state]}</p></li>)}</ul>
+        <ul>{history.map(o=><li key={o.id} className="mt-3 border-t border-[#cadcd5] pt-2"><a className="underline" href={base+"?id="+o.id}>{o.flight} · {o.date} · {o.airport??"PVG"} · {o.hotel}</a><p className="text-sm">{states[o.state]}</p></li>)}</ul>
       </section>}
     </>}
   </>;

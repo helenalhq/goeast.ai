@@ -4,13 +4,14 @@ import { Pool, type PoolClient, type QueryResultRow } from "pg";
 import { SUPABASE_PROD_ROOT_2021_CA } from "./decision-supabase-ca";
 import { createClient } from "./supabase/server";
 import { ARRIVAL_PREVIEW_EMAIL, arrivalPreviewAuthOptions, arrivalPreviewRequest, createArrivalPreviewClient } from "./arrival-preview-auth";
-import { checkoutMetadata, isCreemMode, isId, normalizeTrip, OFFER, PRICE_CENTS, providerId, reportTrip, returnUrl, shanghaiDay, signedEvent, validateQuote, verifyCheckout, verifyFreshEvidence, verifyPacket, verifyPaid } from "./arrival-order-binding.mjs";
+import { checkoutMetadata, isCreemMode, isId, normalizeTrip, OFFER, PRICE_CENTS, providerId, packetTemplate, reportTrip, returnUrl, shanghaiDay, signedEvent, validateQuote, verifyCheckout, verifyFreshEvidence, verifyPacket, verifyPaid } from "./arrival-order-binding.mjs";
 import { sql } from "./arrival-order-sql.mjs";
+import airports from "./arrival-airports.json";
 import { ARRIVAL_LIVE_PRODUCT, arrivalIntakeOpen, arrivalNoticeSettings } from "./arrival-live-release";
 
 type Phase = "test" | "live";
 type Config = {mode:Phase;origin:string;product:string;key:string;secret:string;dsn:URL; operatorId:string; operatorToken:string; testBuyer:string};
-type Trip = {date:string;flight:string;hotel:string;airport:"PVG";preferences:string[]};
+type Trip = {date:string;flight:string;hotel:string;airport:keyof typeof airports;preferences:string[]};
 type Verified = {hotel:string;terminal:string;localTime:string};
 type Row = QueryResultRow & {
   id:string;version:number;state:string;trip:Trip;verified:Verified|null;product:string;subtotal:number;currency:string;
@@ -59,6 +60,13 @@ function config():Config|null {
   return typeof result==="string"?null:result;
 }
 export const arrivalOrdersVisible=()=>config()!==null;
+function multiAirportIntake(mode:Phase){
+  return mode==="test" || process.env.ARRIVAL_ORDERS_FIVE_CITY==="yes";
+}
+export function arrivalFiveCityVisible(){
+  const cfg=config();
+  return !!cfg&&multiAirportIntake(cfg.mode)&&arrivalIntakeOpen(cfg.mode,cfg.origin);
+}
 export function arrivalLiveIntakeVisible(){
   const cfg=config();
   return cfg?.mode==="live"&&arrivalIntakeOpen(cfg.mode,cfg.origin);
@@ -153,7 +161,7 @@ async function buyer(cfg:Config,writable=false){
 export async function arrivalPageAccess(host:string|null){
   const cfg=config();
   if(!cfg||host!==new URL(cfg.origin).host) return null;
-  return {test:cfg.mode==="test",intakeOpen:arrivalIntakeOpen(cfg.mode,cfg.origin),buyer:await buyer(cfg)};
+  return {test:cfg.mode==="test",intakeOpen:arrivalIntakeOpen(cfg.mode,cfg.origin),buyer:await buyer(cfg),fiveCity:multiAirportIntake(cfg.mode)};
 }
 async function signInTestBuyer(cfg:Config,req:Request){
   const input=await body(req,2048);
@@ -240,6 +248,7 @@ export async function arrivalBuyer(req:Request){
         const saved=await one<{id:string;state:string}>(c,sql.sameIntake,[owner,attempt,trip]);
         return saved?{status:200,saved}:{status:409};
       }
+      if(trip.airport!=="PVG"&&!multiAirportIntake(cfg.mode))return {status:400};
       const cap=await one<{count:number}>(c,"SELECT count(*)::int AS count FROM arrival_orders.orders WHERE owner_id=$1 AND created_at>now()-interval '24 hours'",[owner]);
       if((cap?.count??5)>=5) return {status:429};
       const saved=await one<{id:string;state:string}>(c,sql.create,[candidate,owner,trip,cfg.product,PRICE_CENTS,TERMS,attempt]);
@@ -326,7 +335,7 @@ export async function arrivalOperator(req:Request){
         if(row.state!=="submitted") return error(409);
         const quote=validateQuote(row,input,new Date());
         if(!quote) return error(400);
-        const saved=await one(c,sql.quote,[id,{terminal:quote.terminal,localTime:quote.localTime,hotel:quote.hotel},quote.quoteExpires,quote.dueAt]);
+        const saved=await one(c,sql.quote,[id,{airport:quote.airport,terminal:quote.terminal,localTime:quote.localTime,hotel:quote.hotel},quote.quoteExpires,quote.dueAt]);
         return saved?json({state:"quoted"}):error(409);
       }
       if(input.action!=="approve"|| (row.state!=="paid"&&row.state!=="ready")) return error(409);
@@ -340,7 +349,7 @@ export async function arrivalOperator(req:Request){
       }
       const evidence=cfg.mode==="live" ? verifyFreshEvidence(input.manifest.evidence,new Date(),row.paid_at) : null;
       if(cfg.mode==="live"&&!evidence) return json({error:"Recheck flight, hotel and transport before approving this report."},409);
-      const manifest={orderId:id,version:row.version,trip:reportTrip(row),template:"arrival-v1",sha256:hash,...(evidence?{evidence}:{})};
+      const manifest={orderId:id,version:row.version,trip:reportTrip(row),template:packetTemplate(row),sha256:hash,...(evidence?{evidence}:{})};
       if(!await one(c,sql.addReport,[id,row.version,manifest,pdf,png,cfg.operatorId]) || !await one(c,sql.publishReport,[id]))
         throw new Error("Arrival approval transition failed");
       return json({state:"ready",id,version:row.version});

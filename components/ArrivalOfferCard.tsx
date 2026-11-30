@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { ARRIVAL_HUB, SHANGHAI_SAMPLE } from "@/lib/arrival-guides";
 
-export default function ArrivalOfferCard({ placement }: { placement: "home" | "pricing" }) {
+export default function ArrivalOfferCard({ placement, fiveCity=false }: { placement: "home" | "pricing"; fiveCity?:boolean }) {
+  const offer = fiveCity ? "China Arrival Check" : "Shanghai Arrival Check";
   const home = placement === "home";
   const title = `arrival-offer-${placement}`;
   if (home) return (
@@ -9,7 +10,7 @@ export default function ArrivalOfferCard({ placement }: { placement: "home" | "p
       <div className="mx-auto flex min-h-11 max-w-6xl flex-wrap items-center justify-center gap-x-2 text-center text-sm sm:justify-between">
         <p id={title} className="hidden text-sm font-medium sm:block">Planning a trip to China?</p>
         <Link href={SHANGHAI_SAMPLE} className="inline-flex min-h-11 flex-wrap items-center justify-center gap-x-2 px-1 font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17483e]">
-          <span>Shanghai Arrival Check</span>
+          <span>{offer}</span>
           <span className="font-normal">· US$12.90</span>
           <span aria-hidden="true">→</span>
         </Link>
@@ -20,8 +21,8 @@ export default function ArrivalOfferCard({ placement }: { placement: "home" | "p
     <section aria-labelledby={title} className="mb-12">
       <div className="grid items-center gap-6 rounded-2xl bg-[#143b35] p-5 text-white sm:p-7 md:grid-cols-[minmax(0,1fr)_auto] md:gap-10">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[.14em] text-[#b8ebd8]">Travel to China · Shanghai Pudong (PVG)</p>
-          <h2 id={title} className="mt-2 text-balance text-2xl font-bold tracking-tight sm:text-3xl">Shanghai Arrival Check</h2>
+          <p className="text-xs font-bold uppercase tracking-[.14em] text-[#b8ebd8]">{fiveCity?"Travel to China · Five cities and eight airports":"Travel to China · Shanghai Pudong (PVG)"}</p>
+          <h2 id={title} className="mt-2 text-balance text-2xl font-bold tracking-tight sm:text-3xl">{offer}</h2>
           <p className="mt-2 max-w-xl text-pretty text-sm leading-relaxed text-[#e2efec] sm:text-base">
             A personalized airport-to-hotel plan for your flight and hotel. Get a primary route, an offline backup, and a Chinese address card you can show your driver.
           </p>

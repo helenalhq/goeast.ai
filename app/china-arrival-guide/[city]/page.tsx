@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { arrivalFiveCityVisible } from "@/lib/arrival-orders-runtime";
 import JsonLd from "@/components/JsonLd";
 import { ARRIVAL_HUB, ARRIVAL_REVIEWED, SHANGHAI_SAMPLE, arrivalCities, arrivalMetadata, cityArrivalPath } from "@/lib/arrival-guides";
 
@@ -26,6 +27,7 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function CityArrivalGuide({ params }: Props) {
   const city = await resolveCity(params);
+  const fiveCity = arrivalFiveCityVisible();
   return (
     <div className="mx-auto max-w-4xl space-y-7 px-4 py-7 sm:px-6 sm:py-12">
       <JsonLd data={{ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
@@ -70,6 +72,11 @@ export default async function CityArrivalGuide({ params }: Props) {
         <p className="mt-2 leading-relaxed">{city.answer}</p>
         <p className="mt-3"><a href={city.source} className="font-semibold text-[#12564b] underline underline-offset-4">{city.sourceLabel}</a></p>
       </section>
+      {fiveCity&&<section className="rounded-xl border border-[#c8ddd5] bg-[#edf7f3] p-5">
+        <h2 className="text-xl font-bold">Get a plan for your flight and hotel</h2>
+        <p className="mt-2">US$12.90 once, with no charge to submit your trip for review.</p>
+        <Link className="mt-3 inline-block font-bold text-[#12564b] underline" href={SHANGHAI_SAMPLE}>See how to order a personalized {city.name} report</Link>
+      </section>}
       <nav aria-label="Other arrival cities" className="flex flex-wrap gap-x-5 gap-y-3 border-t border-sand pt-5 text-sm font-semibold text-[#12564b]">
         {arrivalCities.filter(other => other.slug !== city.slug).map(other => <Link key={other.slug} className="underline underline-offset-4" href={cityArrivalPath(other.slug)}>{other.name} airport guide</Link>)}
       </nav>
