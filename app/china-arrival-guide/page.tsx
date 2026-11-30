@@ -1,3 +1,4 @@
+import ArrivalCoverageLink from "@/components/arrival-coverage-link";
 import Link from "next/link";
 import { ARRIVAL_HUB, SHANGHAI_SAMPLE, arrivalCities, arrivalMetadata, cityArrivalPath } from "@/lib/arrival-guides";
 
@@ -29,6 +30,9 @@ export default function ArrivalGuideHub() {
             </li>
           ))}
         </ul>
+        <p className="mt-4 text-sm text-ink/75">
+          Don’t see your city? <ArrivalCoverageLink className="font-semibold text-[#12564b] underline underline-offset-4" />
+        </p>
       </section>
       <section className="rounded-2xl border border-sand bg-white p-6" aria-labelledby="before-flying">
         <h2 id="before-flying" className="text-2xl font-bold">What should I save before flying?</h2>

@@ -96,6 +96,32 @@ it("posts the exact selected airport rather than falling back to Pudong",async()
   fireEvent.click(screen.getByRole("button",{name:/submit trip/i}));
   await screen.findByRole("alert");
   const post=fetcher.mock.calls.find(([,options])=>options?.method==="POST");
-  expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({airport:"PKX"});
+  expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({airport:"PKX",date:"2026-12-09"});
   sessionStorage.clear();
+});
+
+it("shows an English date format independent of the browser locale",()=>{
+  vi.stubGlobal("fetch",vi.fn(async()=>Response.json({orders:[]})));
+  render(<OrderForm id="" fiveCity/>);
+  const date=screen.getByRole("textbox",{name:/arrival date/i}) as HTMLInputElement;
+  expect(date.placeholder).toBe("YYYY-MM-DD");
+  date.value="12/09/2026";
+  expect(date.validity.patternMismatch).toBe(true);
+  date.value="2026-12-09";
+  expect(date.validity.valid).toBe(true);
+});
+
+it("lets an unsupported traveler request their city or airport without sharing trip data or submitting an order",()=>{
+  const fetcher=vi.fn(async()=>Response.json({orders:[]}));
+  vi.stubGlobal("fetch",fetcher);
+  render(<OrderForm id="" fiveCity/>);
+  fireEvent.change(screen.getByLabelText(/full hotel name/i),{target:{value:"Private Hotel"}});
+  const link=screen.getByRole("link",{name:/request a city or airport/i});
+  const url=new URL(link.getAttribute("href")??"");
+  expect(url.protocol+url.pathname).toBe("mailto:help@goeast.ai");
+  expect(url.searchParams.get("subject")).toBe("GoEast coverage request");
+  expect(url.searchParams.get("body")).toContain("Airport name or code");
+  expect(url.searchParams.get("body")).toContain("City:");
+  expect(url.href).not.toContain("Private");
+  expect(fetcher.mock.calls).toHaveLength(1);
 });
