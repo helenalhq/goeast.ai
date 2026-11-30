@@ -1,0 +1,44 @@
+{
+  "checkedOn": "2026-11-30",
+  "reviewBy": "2026-12-07",
+  "airports": {
+    "PVG": [
+      {"terminal":"T2","kind":"taxi","fact":"Official taxi pickup: Arrivals Door 26.","hours":"24h_listed","url":"https://www.shairport.com/pudong/czc/","caution":"Older English page says Door 25. Follow current on-site signs."},
+      {"terminal":"T1","kind":"taxi","fact":"Official taxi pickup: Arrivals Door 12.","hours":"24h_listed","url":"https://www.shairport.com/pudong/czc/"},
+      {"terminal":null,"kind":"flight_board","fact":"Passenger flight board shows yesterday, today and tomorrow in China local time.","url":"https://www.shairport.com/flights/","caution":"Lookup candidate only; no verified selectable arrival or terminal for any buyer."}
+    ],
+    "SHA": [
+      {"terminal":"T1","kind":"taxi","fact":"Official taxi pickup: arrivals meeting-hall Door 1.","hours":"unknown","url":"https://www.shairport.com/hongqiao/czc/index.html"},
+      {"terminal":"T2","kind":"taxi","fact":"Official taxi pickup: arrivals meeting-hall Door 4.","hours":"unknown","url":"https://www.shairport.com/hongqiao/czc/index.html"},
+      {"terminal":null,"kind":"flight_board","fact":"Select Hongqiao explicitly on the Shanghai passenger flight board.","url":"https://www.shairport.com/flights/"}
+    ],
+    "PEK": [
+      {"terminal":"T2","kind":"taxi","fact":"Level 1, middle lane outside Doors 5–9.","hours":"unknown","url":"https://www.bcia.com.cn/czc.html"},
+      {"terminal":"T3","kind":"taxi","fact":"B1 taxi waiting area.","hours":"unknown","url":"https://www.bcia.com.cn/czc.html"},
+      {"terminal":null,"kind":"flight_board","fact":"Airport provides a public arrivals tab and flight number lookup.","url":"https://www.bcia.com.cn/hbsk.html","caution":"Date-specific server coverage not verified."}
+    ],
+    "PKX": [
+      {"terminal":"Main terminal","kind":"taxi","fact":"Terminal level 1 curbside; use the Beijing-bound lane for Beijing hotels.","hours":"unknown","url":"https://zdzqgw.beijing.gov.cn/zqfw/bjdxgjjc/bjdxgjjcjb/202410/t20241012_3917955.html"},
+      {"terminal":null,"kind":"flight_board","fact":"The public board asks for international departure-city local date.","url":"https://wechat.bdia.com.cn/flight","caution":"The server response can be an empty app shell; searchable UI is not a reliable machine feed."}
+    ],
+    "CAN": [
+      {"terminal":"T3","kind":"rail_transfer","fact":"No direct metro on the cited route: transfer between T3 and Gaozeng for metro Lines 3 or 9.","hours":"unknown","url":"https://www.eguangzhou.gov.cn/gzlatest/content/post_43024.html","caution":"Check both legs on the arrival date; this is not a service-hours guarantee."},
+      {"terminal":"T2","kind":"rail_transfer","fact":"T2 is linked to Baiyun Airport North; the intercity link to T3 uses Baiyun Airport East.","hours":"unknown","url":"https://www.eguangzhou.gov.cn/gzlatest/content/post_40700.html","caution":"Verify the actual connections and pickup point separately."},
+      {"terminal":null,"kind":"airport_change","fact":"The May 2026 terminal move supersedes older T1 flight instructions; verify T2 versus T3 with the airline.","url":"https://www.eguangzhou.gov.cn/gzlatest/content/post_42957.html"},
+      {"terminal":null,"kind":"flight_board","fact":"Official Baiyun arrivals query accepts a flight number or city.","url":"https://www.baiyunairport.com/byairport-web/flight/list?day=0&depOrArr=2&terminal=ALL&type=1","caution":"Day zero query does not establish future data coverage."}
+    ],
+    "CKG": [
+      {"terminal":"T3A","kind":"terminal_transfer","fact":"T3B is a satellite concourse linked to T3A by an airport shuttle, not a separate curbside pickup terminal.","url":"https://www.cq.gov.cn/zwgk/zfxxgkzl/fdzdgknr/zdxm/dtxx/202504/t20250409_14506467.html","caution":"Do not infer a street exit or taxi availability from satellite arrival."},
+      {"terminal":"T3","kind":"taxi","fact":"Official notices confirm a regulated taxi pickup area at T3, but do not specify the door or hours.","hours":"unknown","url":"https://www.cq.gov.cn/ywdt/jrcq/202604/t20260421_15624166_wap.html"},
+      {"terminal":"T2","kind":"rail_transfer","fact":"The municipal notice identifies T2A and taxi access via the station, but is a temporary closure notice.","hours":"unknown","url":"https://wap.cq.gov.cn/ywdt/bmts/202608/t20260810_15914183.html","caution":"Not valid as current exit instructions; verify after-arrivals transport separately."}
+    ],
+    "TFU": [
+      {"terminal":null,"kind":"terminal_transfer","fact":"Airport guidance distinguishes Tianfu from Shuangliu and notes road transport through the Tianfu ground transportation centre.","hours":"unknown","url":"https://www.cdairport.com/news_detail.aspx?cid=2507&page=3&t=60","caution":"Inter-airport guidance only. It does not verify nightly city-bound pickup from a particular terminal."}
+    ],
+    "CTU": [
+      {"terminal":"T1","kind":"rail_transfer","fact":"Start with Line 10 at Shuangliu Terminal 1; do not select a Tianfu station.","hours":"unknown","url":"https://www.cdairport.com/traffic3.aspx?t=36"},
+      {"terminal":"T2","kind":"rail_transfer","fact":"Terminal 2 and Terminal 2 East are separate signed stations; verify Line 10 versus Lines 19 or 30.","hours":"unknown","url":"https://www.cdairport.com/traffic3.aspx?t=36"},
+      {"terminal":null,"kind":"night_bus","fact":"The airport lists a Shuangliu-to-Chunxi Road night bus, with T1/T2 pickup points.","hours":"requires_trip_date_check","url":"https://www.cdairport.com/traffic3.aspx?t=32","caution":"Do not substitute the separate Tianfu night bus or promise a timetable without checking the date."}
+    ]
+  }
+}

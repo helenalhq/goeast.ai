@@ -39,5 +39,5 @@ it("does not recommend transit before the traveler clears arrivals or another ai
   const wrongAirport={...transport,airport:"PVG"};
   const earlyTrain={...transport,mode:"rail",lastBoarding:"23:55"};
   expect(checkAutomaticArrival(trip,{...evidence,routes:[earlyTrain,wrongAirport]},now)).toMatchObject({reason:"route_unverified"});
-  expect(checkAutomaticArrival({...trip,airport:"SHA"},evidence,now)).toMatchObject({reason:"airport_not_supported"});
+  expect(checkAutomaticArrival({...trip,airport:"SZX"},evidence,now)).toMatchObject({reason:"airport_not_supported"});
 });

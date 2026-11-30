@@ -26,3 +26,17 @@ Scope: no new payment provider, no production payment/config changes, no submiss
 | [Hyatt Shanghai property list](https://www.hyatt.com/destinations/shanghai) | Park Hyatt Shanghai is 100 Century Avenue; Grand Hyatt Shanghai is 88 Century Avenue. | Do not use fuzzy brand match. Check the exact location, Chinese address and current dialable phone before rendering. A brochure can carry an outdated phone number. |
 
 The first prechecks in `lib/arrival-public-source-checks.mjs` constrain public-board lookups and recognize only the verified transport statements above. They are unconnected to the public product. Passing the date check means **eligible to look up**, not verified, and recognizing a taxi location does not enable checkout. To use a board for customer orders, obtain a permitted repeatable source with exact flight/airport/arrival-local-date/terminal coverage and validate it through representative cases. Without that, offer free guidance or invite the traveler back closer to arrival; do not collect payment for an unsupported trip.
+
+## Five-city research catalog
+
+All eight existing airport codes are now in the offline decision core and fixture runner. That is a software test, not evidence of commercial availability. The versioned `lib/arrival-airport-knowledge.json` catalog stores links, date checked, terminal scope, explicit gaps and a review deadline. The reader returns no expired facts or fallback from another terminal. It cannot mark an order eligible. Do not turn a date on a research note into a live verification timestamp.
+
+| Airport | What is ready to reuse | What still blocks a real order |
+| --- | --- | --- |
+| PVG / SHA | Terminal taxi locations; PVG published 24h listing; airport passenger board | Date-specific operating flight and actual terminal; payment/late arrival changes; exact hotel |
+| PEK / PKX | Terminal-specific taxi location; separate passenger flight boards | Machine-readable current matching flight, exit versus terminal, hours evidence, exact hotel |
+| CAN | T2 and T3 rail links and separate T1 move notice; official flight query | Confirm date, terminal, standby route and exact hotel; do not reuse shuttle hours from a transition notice |
+| CKG | Distinction between T3B airside and T3A landside; regulated T3 pickup is documented | Current exact landside pickup, operating window and flight source. Temporary station closures are never a routing input |
+| TFU / CTU | Distinct airports, official transfer and transit guidance; CTU night route is a research lead | TFU terminal-specific pickup and repeatable flight board, CTU date-specific night operation, exact hotel |
+
+Refresh the research weekly and immediately after credible airport change notices. Only update a record when the source content was checked, do not reset the date on a dead or ambiguous link. Before accepting a test order, require exact fresh flight and hotel evidence and date-specific transport coverage; separately prove payment/timeout, authenticated status refresh, private downloads, and completion email. Do not extend a 30-minute sales promise or roll changes to production while these checks remain open.

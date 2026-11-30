@@ -11,9 +11,10 @@ mkdirSync(output); // refuse to overwrite earlier evidence
 const now=new Date("2026-12-01T00:00:00Z"), date="2026-12-04", checked="2026-11-30";
 const source=name=>({name,url:"https://example.test/"+name,checkedAt:"2026-11-30T23:00:00.000Z",validThrough:"2026-12-10"});
 const cases=[
-  {airport:"PVG",terminal:"T2",flight:"ZZ0001",localTime:"23:30",orderId:"a3797201-764b-4fae-902e-0267d22cd96c"},
-  {airport:"PKX",terminal:"Main terminal",flight:"ZZ0002",localTime:"00:05",orderId:"b3797201-764b-4fae-902e-0267d22cd96c"},
-];
+  ["PVG","T2","23:30"], ["SHA","T1","00:05"], ["PEK","T3","00:05"], ["PKX","Main terminal","00:05"],
+  ["CAN","T3","00:05"], ["CKG","T3A","00:05"], ["TFU","T1","00:05"], ["CTU","T2","00:05"],
+].map(([airport,terminal,localTime],i)=>({airport,terminal,localTime,flight:"ZZ000"+(i+1),
+  orderId:(i+1)+"3797201-764b-4fae-902e-0267d22cd96c"}));
 const reports=[];
 for(const c of cases){
   const start=performance.now(), hotelName="QA Fictional Hotel "+c.airport;
@@ -55,7 +56,7 @@ for(const c of cases){
   }
   const pdf=spawnSync("pdftotext",[join(sub,"report.pdf"),"-"],{encoding:"utf8",timeout:5000});
   if(pdf.status!==0||!pdf.stdout.includes("QA EXAMPLE")||!pdf.stdout.includes("("+airport+")")||!pdf.stdout.includes(c.flight)||
-    (airport==="PKX"&&pdf.stdout.includes("Pudong")))throw Error("Wrong airport or QA label in PDF");
+    (airport!=="PVG"&&pdf.stdout.includes("Pudong")))throw Error("Wrong airport or QA label in PDF");
   reports.push({airport,fictional:true,expectedExitLocal:result.expectedExitLocal,milliseconds:Math.round(performance.now()-start),checksums:manifest.sha256});
 }
 writeFileSync(join(output,"results.json"),JSON.stringify(reports,null,2)+"\n");
