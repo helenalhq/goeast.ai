@@ -212,7 +212,7 @@ it.each([
   ["SHA","Shanghai","T1"],["PEK","Beijing","T3"],["PKX","Beijing","Main terminal"],
   ["CAN","Guangzhou","T3"],["CKG","Chongqing","T3A"],["TFU","Chengdu","T1"],["CTU","Chengdu","T1"],
 ])("isolated order → signed Test-shaped callback → matching private download: %s",async(airport,city,terminal)=>{
-  const customer=randomUUID(), hotel="Fictional "+city+" QA Hotel";
+  const customer=randomUUID(), hotel=airport==="PKX"?"GOEAST INTERNAL QA - NOT A CUSTOMER":"Fictional "+city+" QA Hotel";
   state.userId=customer;
   vi.stubEnv("ARRIVAL_ORDERS_TEST_BUYER",customer);
   vi.stubEnv("ARRIVAL_ORDERS_TEST_NOTICES","off");
@@ -279,7 +279,12 @@ it.each([
     const approve={action:"approve",pdf:pdf.toString("base64"),png:png.toString("base64"),manifest};
     expect((await op({...approve,manifest:{...manifest,trip:{...manifest.trip,airport:"PVG"}}})).status).toBe(400);
     expect((await op({...approve,manifest:{...manifest,template:"arrival-v1"}})).status).toBe(400);
-    expect((await op(approve)).status).toBe(200);
+    if(airport==="PKX"){
+      const publish=(value:object)=>arrivalBuyer(make("orders?action=previewFixtureReport",{id,...value}));
+      expect((await publish({...approve,manifest:{...manifest,trip:{...manifest.trip,airport:"PVG"}}})).status).toBe(400);
+      expect((await publish(approve)).status).toBe(200);
+      expect((await publish(approve)).status).toBe(200);
+    }else expect((await op(approve)).status).toBe(200);
     const download=await arrivalBuyer(make("orders?id="+id+"&file=pdf"));
     expect(download.status).toBe(200);
     expect(Buffer.from(await download.arrayBuffer()).equals(pdf)).toBe(true);
@@ -303,6 +308,7 @@ it("allows a dedicated Preview buyer to quote only their own synthetic fixture w
   expect((await quote(id)).status).toBe(200);
   expect((await (await arrivalBuyer(make("orders?id="+id))).json()).order).toMatchObject({state:"quoted",verified:{airport:"PKX",terminal:"Main terminal"}});
   expect((await quote(id)).status).toBe(409);
+  expect((await arrivalBuyer(make("orders?action=previewFixtureReport",{id}))).status).toBe(409);
   vi.stubEnv("VERCEL_ENV","production");
   expect((await quote(id)).status).toBe(404);
   vi.stubEnv("VERCEL_ENV","preview");

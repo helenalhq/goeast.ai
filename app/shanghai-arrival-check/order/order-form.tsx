@@ -16,7 +16,7 @@ const states:Record<string,string>={
   revoked:"This payment is no longer eligible for download. Contact GoEast support if this is unexpected.",
   held:"This payment needs a manual review. Do not pay again; contact GoEast support for help.",
 };
-type Order = { id:string;state:string;trip:{airport?:keyof typeof airports;date:string;flight:string;hotel:string};verified?:{hotel:string;terminal:string;localTime:string};due_at?:string;quote_expires?:string;subtotal:number;currency:string;can_checkout:boolean;qa_quote_available?:boolean };
+type Order = { id:string;state:string;trip:{airport?:keyof typeof airports;date:string;flight:string;hotel:string};verified?:{hotel:string;terminal:string;localTime:string};due_at?:string;quote_expires?:string;subtotal:number;currency:string;can_checkout:boolean;qa_quote_available?:boolean;qa_report_available?:boolean };
 type History = Pick<Order,"id"|"state"> & {airport?:keyof typeof airports;date:string;flight:string;hotel:string};
 const box="mt-5 rounded-2xl border border-[#cadcd5] bg-white p-5";
 const input="mt-1 block min-h-11 w-full rounded-lg border border-[#829b93] px-3";
@@ -103,6 +103,15 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
     }
     finally{setBusy(false);}
   }
+  async function publishFixture(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    const bundle=new FormData(e.currentTarget).get("bundle");
+    if(!(bundle instanceof File)||bundle.size>3_700_000){setFailure("Choose a valid QA report bundle.");return;}
+    try {
+      const payload=JSON.parse(await bundle.text());
+      await post(api+"?action=previewFixtureReport",{pdf:payload.pdf,png:payload.png,manifest:payload.manifest,id});
+    }catch{setFailure("Choose a valid QA report bundle.");}
+  }
   function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     const form=new FormData(e.currentTarget);
@@ -130,6 +139,12 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
         <label className="mb-4 flex items-center gap-2"><input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/> I confirm this itinerary and delivery time.</label>
         <button className={button} disabled={!confirm||busy} onClick={()=>void post(api+"?action=checkout",{id,acceptedQuote:true})}>Continue to checkout</button>
       </>:<p>{intakeOpen?"This quote expired. Contact support for a new quote. Do not reuse a checkout link.":"Checkout is paused. Please do not use a previously opened checkout link."}</p>)}
+      {order?.qa_report_available&&order.state==="paid"&&<form className="mb-4" onSubmit={publishFixture}>
+        <label className="block">Fictional Preview report bundle
+          <input className={input} type="file" name="bundle" accept=".json,application/json" required/>
+        </label>
+        <button className={button} type="submit" disabled={busy}>Publish fictional Preview report</button>
+      </form>}
       {order?.state==="ready"&&<div className="flex flex-wrap gap-4">
         <a className="underline" href={api+"?id="+id+"&file=pdf"}>Download your PDF</a>
         <a className="underline" href={api+"?id="+id+"&file=png"}>Save offline address card</a>

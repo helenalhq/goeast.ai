@@ -191,6 +191,25 @@ function file(input:unknown,max:number){
   return typeof input==="string"&&input.length<=Math.ceil(max/3)*4&& input.length%4===0&&/^[A-Za-z0-9+/]+={0,2}$/.test(input)?Buffer.from(input,"base64"):null;
 }
 
+async function publishArrivalReport(c:PoolClient,cfg:Config,row:Row,input:{pdf?:unknown;png?:unknown;manifest?:{purpose?:string;evidence?:unknown}}){
+  const id=row.id;
+  if(row.state!=="paid"&&row.state!=="ready") return error(409);
+  const pdf=file(input.pdf,2_000_000),png=file(input.png,750_000);
+  if(input.manifest?.purpose!==(cfg.mode==="test"?"qa":"reviewed")) return error(400);
+  const hash=verifyPacket(row,input.manifest,pdf,png);
+  if(!hash) return error(400);
+  if(row.state==="ready"){
+    const existing=await one<{manifest:{sha256:{pdf:string;png:string}}}>(c,sql.getManifest,[id,row.version]);
+    return existing?.manifest.sha256.pdf===hash.pdf&&existing.manifest.sha256.png===hash.png?json({state:"ready",id,version:row.version}):error(409);
+  }
+  const evidence=cfg.mode==="live" ? verifyFreshEvidence(input.manifest?.evidence,new Date(),row.paid_at) : null;
+  if(cfg.mode==="live"&&!evidence) return json({error:"Recheck flight, hotel and transport before approving this report."},409);
+  const manifest={orderId:id,version:row.version,trip:reportTrip(row),template:packetTemplate(row),sha256:hash,...(evidence?{evidence}:{})};
+  if(!await one(c,sql.addReport,[id,row.version,manifest,pdf,png,cfg.operatorId]) || !await one(c,sql.publishReport,[id]))
+    throw new Error("Arrival approval transition failed");
+  return json({state:"ready",id,version:row.version});
+}
+
 // Dedicated synthetic QA lane. No operator permissions or payment state changes.
 function previewFixture(cfg:Config,owner:string,row:Pick<Row,"trip">){
   return cfg.mode==="test" && cfg.origin==="https://preview.goeast.ai"
@@ -221,11 +240,24 @@ export async function arrivalBuyer(req:Request){
       }
       const order=await transaction(cfg,c=>one<Row>(c,sql.owner,[id,owner]));
       return order?json({order:{...order,can_checkout:order.can_checkout&&arrivalIntakeOpen(cfg.mode,cfg.origin),
-        ...(previewFixture(cfg,owner,order)&&order.state==="submitted"?{qa_quote_available:true}:{})}}):error(404);
+        ...(previewFixture(cfg,owner,order)?
+          {qa_quote_available:order.state==="submitted",qa_report_available:order.state==="paid"}:{})}}):error(404);
     }
     if(!arrivalIntakeOpen(cfg.mode,cfg.origin)) return error(503);
+    const action=url.searchParams.get("action");
+    if(action==="previewFixtureReport"){
+      if(cfg.mode!=="test"||cfg.origin!=="https://preview.goeast.ai")return error(404);
+      const input=await body(req,bodyMax);
+      if(!input||!isId(input.id))return error(400);
+      return await transaction(cfg,async c=>{
+        const row=await one<Row>(c,sql.lock,[input.id]);
+        if(!row||row.owner_id!==owner||row.product!==cfg.product||!previewFixture(cfg,owner,row))return error(404);
+        if(!row.paid_at||!row.transaction_id||await one(c,sql.getBlock,[row.transaction_id]))return error(409);
+        return publishArrivalReport(c,cfg,row,input);
+      });
+    }
     const input=await body(req); if(!input) return error(400);
-    if(url.searchParams.get("action")==="previewFixtureQuote"){
+    if(action==="previewFixtureQuote"){
       if(cfg.mode!=="test"||cfg.origin!=="https://preview.goeast.ai"||Object.keys(input).length!==1||!isId(input.id))return error(404);
       return await transaction(cfg,async c=>{
         const row=await one<Row>(c,sql.lock,[input.id]);
@@ -362,21 +394,7 @@ export async function arrivalOperator(req:Request){
         const saved=await one(c,sql.quote,[id,{airport:quote.airport,terminal:quote.terminal,localTime:quote.localTime,hotel:quote.hotel},quote.quoteExpires,quote.dueAt]);
         return saved?json({state:"quoted"}):error(409);
       }
-      if(input.action!=="approve"|| (row.state!=="paid"&&row.state!=="ready")) return error(409);
-      const pdf=file(input.pdf,2_000_000),png=file(input.png,750_000);
-      if(input.manifest?.purpose!==(cfg.mode==="test"?"qa":"reviewed")) return error(400);
-      const hash=verifyPacket(row,input.manifest,pdf,png);
-      if(!hash) return error(400);
-      if(row.state==="ready"){
-        const existing=await one<{manifest:{sha256:{pdf:string;png:string}}}>(c,sql.getManifest,[id,row.version]);
-        return existing?.manifest.sha256.pdf===hash.pdf&&existing.manifest.sha256.png===hash.png?json({state:"ready",id,version:row.version}):error(409);
-      }
-      const evidence=cfg.mode==="live" ? verifyFreshEvidence(input.manifest.evidence,new Date(),row.paid_at) : null;
-      if(cfg.mode==="live"&&!evidence) return json({error:"Recheck flight, hotel and transport before approving this report."},409);
-      const manifest={orderId:id,version:row.version,trip:reportTrip(row),template:packetTemplate(row),sha256:hash,...(evidence?{evidence}:{})};
-      if(!await one(c,sql.addReport,[id,row.version,manifest,pdf,png,cfg.operatorId]) || !await one(c,sql.publishReport,[id]))
-        throw new Error("Arrival approval transition failed");
-      return json({state:"ready",id,version:row.version});
+      return input.action==="approve"?publishArrivalReport(c,cfg,row,input):error(409);
     });
   } catch{console.warn("[arrival-orders] operator operation failed");return error(503);}
 }
