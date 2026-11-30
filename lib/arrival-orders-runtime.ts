@@ -344,7 +344,7 @@ export async function arrivalOperator(req:Request){
       for(const item of pending){if(await tryNotice(cfg,item.order_id,item.stage)) accepted++;}
       return json({attempted:pending.length,accepted});
     }
-    if(!isId(id)) return error(400);
+    if(typeof id!=="string"||!isId(id)) return error(400);
     if(req.method==="GET"){
       const row=await transaction(cfg,c=>one<Row>(c,sql.byId,[id]));
       return row?json({id,row:{version:row.version,state:row.state,trip:row.trip,verified:row.verified,
