@@ -63,6 +63,23 @@ export default function TermsPage() {
           by applicable law.
         </p>
 
+        <h3 id="shanghai-arrival-check">GoEast Arrival Check</h3>
+        <p>
+          The GoEast Arrival Check is a one-time purchase, not a subscription.
+          There is no charge to submit an itinerary. If we can prepare your
+          report, your order page shows the price and delivery deadline before
+          you decide whether to pay through Creem. Sign in to the same GoEast
+          account to get the report and offline address card.
+        </p>
+        <p>
+          If we miss the agreed deadline or the report materially differs from
+          the confirmed itinerary, contact{" "}
+          <a href="mailto:help@goeast.ai">help@goeast.ai</a> with your order
+          reference so we can correct the issue or arrange a refund through
+          Creem. Your statutory rights are unaffected. The report is travel
+          information, not a booking or a guarantee of a transport service.
+        </p>
+
         <h2>5. Intellectual Property</h2>
         <p>
           All content, trademarks, logos, and materials on GoEast.ai are owned

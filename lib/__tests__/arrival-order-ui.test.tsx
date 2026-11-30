@@ -62,3 +62,40 @@ it("keeps the same opaque intake key through a failed response and page remount"
   expect(Object.values(sessionStorage)).not.toContain("Park Hyatt Shanghai");
   sessionStorage.clear();
 });
+
+it("gives a signed-in return link and refreshes a pending quote when the visitor returns",async()=>{
+  const fetcher=vi.fn().mockResolvedValueOnce(result("submitted")).mockResolvedValueOnce(result("quoted"));
+  vi.stubGlobal("fetch",fetcher);
+  vi.spyOn(document,"visibilityState","get").mockReturnValue("visible");
+  try {
+    render(<OrderForm id={id}/>);
+    await screen.findByText(/Trip received/);
+    expect(screen.getByRole("link",{name:"Order link"}).getAttribute("href")).toBe("/shanghai-arrival-check/order?id="+id);
+    expect(screen.getByRole("link",{name:/contact support/i}).getAttribute("href")).toBe("mailto:help@goeast.ai");
+    fireEvent(document,new Event("visibilitychange"));
+    const checkout=await screen.findByRole("button",{name:"Continue to checkout"});
+    expect((checkout as HTMLButtonElement).disabled).toBe(true);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  } finally {vi.restoreAllMocks();}
+});
+
+it("posts the exact selected airport rather than falling back to Pudong",async()=>{
+  sessionStorage.clear();
+  const fetcher=vi.fn(async (_url:string,opts?:RequestInit)=>opts?.method==="POST"
+    ?Response.json({error:"Synthetic submission"},{status:503}):Response.json({orders:[]}));
+  vi.stubGlobal("fetch",fetcher);
+  render(<OrderForm id="" fiveCity/>);
+  const airport=screen.getByRole("combobox",{name:"Arrival airport"}) as HTMLSelectElement;
+  expect(airport.value).toBe("");
+  expect(Array.from(airport.options).map(option=>option.value).filter(Boolean)).toEqual(["PVG","SHA","PEK","PKX","CAN","CKG","TFU","CTU"]);
+  fireEvent.change(airport,{target:{value:"PKX"}});
+  fireEvent.change(screen.getByLabelText(/arrival date/i),{target:{value:"2026-12-09"}});
+  fireEvent.change(screen.getByLabelText(/flight number/i),{target:{value:"ZZ0001"}});
+  fireEvent.change(screen.getByLabelText(/full hotel name/i),{target:{value:"Fictional Beijing Hotel"}});
+  fireEvent.click(screen.getByRole("checkbox",{name:/I agree/}));
+  fireEvent.click(screen.getByRole("button",{name:/submit trip/i}));
+  await screen.findByRole("alert");
+  const post=fetcher.mock.calls.find(([,options])=>options?.method==="POST");
+  expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({airport:"PKX"});
+  sessionStorage.clear();
+});

@@ -17,6 +17,7 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = sanitizeNextPath(searchParams.get("next"));
+  const isArrivalOrder = next.split(/[?#]/, 1)[0] === "/shanghai-arrival-check/order";
   const authError = searchParams.get("error") === "auth";
 
   const [mode, setMode] = useState<AuthMode>("login");
@@ -185,14 +186,20 @@ function LoginForm() {
           className="text-2xl font-bold text-ink text-center mb-2"
           style={{ fontFamily: "Georgia, serif" }}
         >
-          {mode === "login" ? "Welcome Back" : mode === "signup" ? "Create Account" : "Sign in with Email"}
+          {isArrivalOrder ? "Continue to GoEast Arrival Check" : mode === "login" ? "Welcome Back" : mode === "signup" ? "Create Account" : "Sign in with Email"}
         </h1>
         <p className="text-warm text-sm text-center mb-8">
-          {mode === "login"
-            ? "Sign in to access your oracle consultations"
-            : mode === "signup"
-              ? "Join GoEast.ai — 3 free Oracle consultations every day"
-              : "We\u2019ll send you a one-time verification code"}
+          {isArrivalOrder
+            ? mode === "email-otp"
+              ? "We’ll send you a one-time verification code to continue to your arrival plan."
+              : mode === "signup"
+                ? "Create an account to submit your trip and check your quote. There’s no charge to submit."
+                : "Sign in to submit your trip or view your quote. There’s no charge to submit."
+            : mode === "login"
+              ? "Sign in to access your oracle consultations"
+              : mode === "signup"
+                ? "Join GoEast.ai — 3 free Oracle consultations every day"
+                : "We\u2019ll send you a one-time verification code"}
         </p>
 
         {authError && (

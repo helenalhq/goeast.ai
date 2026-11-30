@@ -22,6 +22,7 @@ INK = "#162d2f"
 TEAL = "#086457"
 MUTED = "#466568"
 PALE = "#eaf4f0"
+AIRPORTS = json.loads((Path(__file__).resolve().parent.parent / 'lib' / 'arrival-airports.json').read_text(encoding='utf8'))
 FONT_DIR = Path(os.environ.get("GOEAST_LATIN_FONTS", "/usr/share/fonts/truetype/dejavu"))
 
 def setup_fonts():
@@ -57,11 +58,13 @@ def validate(data):
     if data["purpose"] not in ("qa", "reviewed"):
         raise ValueError("Report purpose must be explicit")
     trip = data["trip"]
-    if set(trip) != {"date", "flight", "hotel", "terminal", "localTime", "preferences"}:
+    fields = {"date", "flight", "hotel", "terminal", "localTime", "preferences"}
+    airport = trip.get("airport", "PVG")
+    if set(trip) not in (fields, fields | {"airport"}) or ("airport" in trip and airport == "PVG") or airport not in AIRPORTS:
         raise ValueError("Use the exact protected packetTrip snapshot")
     checked_date(trip["date"])
     plain(trip["hotel"], 120)
-    if not re.fullmatch(r"[A-Z0-9]{2}\d{1,4}[A-Z]?", trip["flight"]) or trip["terminal"] not in ("T1", "T2") or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", trip["localTime"]):
+    if not re.fullmatch(r"[A-Z0-9]{2}\d{1,4}[A-Z]?", trip["flight"]) or trip["terminal"] not in AIRPORTS[airport]["terminals"] or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", trip["localTime"]):
         raise ValueError("Unverified trip shape")
     needs = {"no_mobile_data", "no_mobile_payments", "extra_luggage"}
     if not isinstance(trip["preferences"], list) or any(p not in needs for p in trip["preferences"]) or set(trip["preferences"]) != set(data["preferencePlans"]):
@@ -118,6 +121,9 @@ def make_card(data, path):
 
 def render(data, output):
     trip = validate(data)
+    airport = trip.get("airport", "PVG")
+    place = AIRPORTS[airport]
+    offer = "SHANGHAI ARRIVAL CHECK" if airport == "PVG" else "CHINA ARRIVAL CHECK"
     setup_fonts()
     output.mkdir(parents=True, exist_ok=True)
     if any((output/name).exists() for name in ("report.pdf","address.png","manifest.json")):
@@ -125,13 +131,13 @@ def render(data, output):
     pdf, png = output/"report.pdf", output/"address.png"
     card = make_card(data,png)
     doc = SimpleDocTemplate(str(pdf), pagesize=A4, leftMargin=53, rightMargin=53, topMargin=45,
-                            bottomMargin=57,title="GoEast | Your Shanghai arrival plan",author="GoEast")
+                            bottomMargin=57,title=f'GoEast | Your {place["city"]} arrival plan',author="GoEast")
     p = paragraph
     numbered = lambda items: [p(f"{i}. {plain(text,250)}") for i,text in enumerate(items,1)]
     def title(number,title_text):
-        return [p("GOEAST  /  SHANGHAI ARRIVAL CHECK   ·   "+number,9.2,TEAL,True),p(title_text,27,INK,True)]
-    story = title("01","Your first hour in Shanghai")
-    story.extend([p(f'{trip["flight"]} · {trip["date"]} {trip["localTime"]} Shanghai time · Pudong {trip["terminal"]}',11,TEAL,True),
+        return [p("GOEAST  /  "+offer+"   ·   "+number,9.2,TEAL,True),p(title_text,27,INK,True)]
+    story = title("01",f'Your first hour in {place["city"]}')
+    story.extend([p(f'{trip["flight"]} · {trip["date"]} {trip["localTime"]} China local time · {place["name"]} ({airport}) · {trip["terminal"]}',11,TEAL,True),
         p(trip["hotel"],17,INK,True),Spacer(1,8),p(plain(data["decision"],230),14,INK,True),*numbered(data["steps"]),
         Spacer(1,14),p("Before you leave",13,TEAL,True),*numbered(data["checklist"]),
         p(plain(data["boundary"],230),9,MUTED),PageBreak()])
@@ -163,7 +169,7 @@ def render(data, output):
         canvas.drawString(53,33,("QA EXAMPLE · " if data["purpose"]=="qa" else "PRIVATE · ")+data["orderId"]+f" / v{data['version']}")
         canvas.drawRightString(542,33,str(d.page))
     doc.build(story,onFirstPage=footer,onLaterPages=footer)
-    result={"orderId":data["orderId"],"version":data["version"],"trip":trip,"template":"arrival-v1","purpose":data["purpose"],
+    result={"orderId":data["orderId"],"version":data["version"],"trip":trip,"template":"arrival-v1" if airport == "PVG" else "arrival-v2","purpose":data["purpose"],
             "sha256":{"pdf":hashlib.sha256(pdf.read_bytes()).hexdigest(),"png":hashlib.sha256(png.read_bytes()).hexdigest()}}
     if data["purpose"] == "reviewed":
         result["evidence"] = {"reviewedAt": data["reviewedAt"], "sources": [

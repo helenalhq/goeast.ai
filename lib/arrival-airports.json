@@ -1,0 +1,10 @@
+{
+  "PVG": {"city":"Shanghai","name":"Shanghai Pudong","terminals":["T1","T2"]},
+  "SHA": {"city":"Shanghai","name":"Shanghai Hongqiao","terminals":["T1","T2"]},
+  "PEK": {"city":"Beijing","name":"Beijing Capital","terminals":["T2","T3"]},
+  "PKX": {"city":"Beijing","name":"Beijing Daxing","terminals":["Main terminal"]},
+  "CAN": {"city":"Guangzhou","name":"Guangzhou Baiyun","terminals":["T2","T3"]},
+  "CKG": {"city":"Chongqing","name":"Chongqing Jiangbei","terminals":["T2","T3","T3A"]},
+  "TFU": {"city":"Chengdu","name":"Chengdu Tianfu","terminals":["T1","T2"]},
+  "CTU": {"city":"Chengdu","name":"Chengdu Shuangliu","terminals":["T1","T2"]}
+}

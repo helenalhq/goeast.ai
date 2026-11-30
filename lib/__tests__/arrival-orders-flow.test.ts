@@ -43,6 +43,7 @@ beforeAll(async()=>{
   await state.db.exec("CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE ROLE goeast_arrival_orders_runtime NOINHERIT;");
   await state.db.exec(readFileSync("supabase/arrival-orders/install.sql","utf8"));
   await state.db.exec(readFileSync("supabase/arrival-orders/notice-retry.sql","utf8"));
+  await state.db.exec(readFileSync("supabase/arrival-orders/five-city-airports.sql","utf8"));
   for(const role of ["anon","authenticated","service_role"]){
     await state.db.exec("SET ROLE "+role);
     await expect(state.db.query("SELECT * FROM arrival_orders.orders")).rejects.toThrow(/permission denied/);
@@ -206,3 +207,83 @@ it("links real route code, local Postgres, signed payment models, rendered packe
   expect((await disputed.json()).order.state).toBe("revoked");
   expect((await arrivalBuyer(make("orders?id="+different+"&file=pdf"))).status).toBe(404);
 },30_000);
+
+it.each([
+  ["SHA","Shanghai","T1"],["PEK","Beijing","T3"],["PKX","Beijing","Main terminal"],
+  ["CAN","Guangzhou","T3"],["CKG","Chongqing","T3A"],["TFU","Chengdu","T1"],["CTU","Chengdu","T1"],
+])("isolated order → signed Test-shaped callback → matching private download: %s",async(airport,city,terminal)=>{
+  const customer=randomUUID(), hotel="Fictional "+city+" QA Hotel";
+  state.userId=customer;
+  vi.stubEnv("ARRIVAL_ORDERS_TEST_BUYER",customer);
+  vi.stubEnv("ARRIVAL_ORDERS_TEST_NOTICES","off");
+  let checkout:Record<string,unknown>={},tx:Record<string,unknown>={};
+  vi.stubGlobal("fetch",vi.fn(async(url:string,opts:RequestInit)=>{
+    expect(url.startsWith("https://test-api.creem.io/v1/")).toBe(true);
+    if(opts.method==="POST"){
+      const req=JSON.parse(String(opts.body)),id="ch_airport"+airport;
+      checkout={id,mode:"test",product,status:"pending",request_id:req.request_id,metadata:req.metadata,
+        success_url:req.success_url,checkout_url:"https://www.creem.io/test/checkout/"+product+"/"+id};
+      return Response.json(checkout);
+    }
+    return Response.json(url.includes("/transactions?")?tx:checkout);
+  }));
+  const trip={date:day(11),flight:"ZZ0001",hotel,airport,preferences:[],termsAccepted:true};
+  const submit=await arrivalBuyer(make("orders",trip,{"idempotency-key":randomUUID()}));
+  expect(submit.status).toBe(201);
+  const {id}=await submit.json();
+  const op=(input?:object)=>arrivalOperator(make("operator?id="+id,input,auth));
+  const quote={action:"quote",airport,hotel,terminal,localTime:"17:05",quoteExpires:iso(1800000),dueAt:iso(7200000)};
+  expect((await op({...quote,airport:"PVG"})).status).toBe(400);
+  expect((await op({...quote,airport:undefined})).status).toBe(400);
+  expect((await op(quote)).status).toBe(200);
+  expect((await arrivalBuyer(make("orders?action=checkout",{id,acceptedQuote:true}))).status).toBe(200);
+  checkout={...checkout,status:"completed",order:{id:"ord_"+airport,transaction:"tran_"+airport,product,status:"paid",type:"onetime",currency:"USD",amount:1290}};
+  tx={id:"tran_"+airport,order:"ord_"+airport,mode:"test",type:"payment",status:"paid",currency:"USD",amount:1290,amount_paid:1290,created_at:iso(1000)};
+  const callback={id:"evt_"+airport,eventType:"checkout.completed",object:checkout};
+  expect((await webhook(callback)).status).toBe(200);
+  expect((await webhook(callback)).status).toBe(200);
+  const info=(await (await op()).json()).row;
+  expect(info.state).toBe("paid");
+  expect(info.packetTrip).toMatchObject({airport,terminal,hotel});
+  const sha=(b:Buffer)=>createHash("sha256").update(b).digest("hex");
+  const directory=mkdtempSync(join(tmpdir(),"goeast-multicity-"));
+  try{
+    let pdf=Buffer.from("%PDF-1.4\nQA fixture\n%%EOF"),png=Buffer.from("89504e470d0a1a0a00","hex"),rendered;
+    if(process.env.ARRIVAL_TEST_RENDER==="1"){
+      const fixture=JSON.parse(readFileSync("scripts/fixtures/arrival-order-packet.qa.json","utf8"));
+      // Do not take any of the PVG sample's Shanghai travel directions or address into other cities.
+      const recipe={...fixture,orderId:id,trip:info.packetTrip,preferencePlans:{},
+        decision:"QA ONLY. Confirm the hotel and use a staffed taxi queue if transport changes.",
+        steps:["QA fixture. Follow your terminal signs.","QA fixture. Check the transport desk.","QA fixture. Show your offline address card."],
+        checklist:["QA fixture. Save the address.","QA fixture. Confirm payment before leaving."],
+        fallbacks:[{when:"Connection unavailable",action:"QA fixture. Ask the transport desk."},{when:"Phone unavailable",action:"QA fixture. Show the printed address."}],
+        boundary:"Fictional example. This is not travel guidance or an actual hotel.",
+        cnAddress:"虚构酒店 · 测试地址，不可用于出行",cnPrompt:"测试地址，不可用于出行。",hotelPhone:"000 000 0000",
+        addressEnglish:"Fictional "+city+" hotel. Do not use as travel guidance.",
+        phrases:[{en:"Where is the staffed desk?",zh:"请问服务台在哪里？"},{en:"This is only a test.",zh:"这只是测试。"}],
+        sources:[{kind:"hotel",name:"Synthetic Hotel",url:"https://example.test/hotel",checked:"2026-11-30",finding:"QA only"},
+          {kind:"transport",name:"Synthetic Airport",url:"https://example.test/airport",checked:"2026-11-30",finding:"QA only"}]};
+      writeFileSync(join(directory,"input.json"),JSON.stringify(recipe));
+      const result=spawnSync("python",["scripts/render-arrival-order.py",join(directory,"input.json"),directory],{encoding:"utf8"});
+      expect(result.status,result.stderr).toBe(0);
+      pdf=readFileSync(join(directory,"report.pdf"));png=readFileSync(join(directory,"address.png"));
+      rendered=JSON.parse(readFileSync(join(directory,"manifest.json"),"utf8"));
+      const txt=spawnSync("pdftotext",[join(directory,"report.pdf"),"-"],{encoding:"utf8"});
+      expect(txt.status,txt.stderr).toBe(0);
+      expect(txt.stdout).toContain("Your first hour in "+city);
+      expect(txt.stdout).toContain("("+airport+")");
+      expect(txt.stdout).not.toMatch(/Pudong|Park Hyatt/);
+    }
+    const manifest={orderId:id,version:1,trip:info.packetTrip,template:"arrival-v2",purpose:"qa",sha256:{pdf:sha(pdf),png:sha(png)}};
+    if(rendered)expect(rendered).toEqual(manifest);
+    const approve={action:"approve",pdf:pdf.toString("base64"),png:png.toString("base64"),manifest};
+    expect((await op({...approve,manifest:{...manifest,trip:{...manifest.trip,airport:"PVG"}}})).status).toBe(400);
+    expect((await op({...approve,manifest:{...manifest,template:"arrival-v1"}})).status).toBe(400);
+    expect((await op(approve)).status).toBe(200);
+    const download=await arrivalBuyer(make("orders?id="+id+"&file=pdf"));
+    expect(download.status).toBe(200);
+    expect(Buffer.from(await download.arrayBuffer()).equals(pdf)).toBe(true);
+    state.userId="";
+    expect((await arrivalBuyer(make("orders?id="+id+"&file=pdf"))).status).toBe(401);
+  }finally{rmSync(directory,{recursive:true,force:true});}
+},25_000);

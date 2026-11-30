@@ -1,3 +1,5 @@
+import ArrivalOfferCard from "@/components/ArrivalOfferCard";
+import { arrivalFiveCityVisible } from "@/lib/arrival-orders-runtime";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getSiteConfig } from "@/lib/config";
@@ -58,6 +60,8 @@ export default function PricingPage() {
           Pro for more daily consultations and deeper AI features.
         </p>
       </div>
+
+      <ArrivalOfferCard placement="pricing" fiveCity={arrivalFiveCityVisible()} />
 
       <div className="grid md:grid-cols-2 gap-6 mb-12">
         {/* Free tier */}

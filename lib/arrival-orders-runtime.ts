@@ -4,13 +4,14 @@ import { Pool, type PoolClient, type QueryResultRow } from "pg";
 import { SUPABASE_PROD_ROOT_2021_CA } from "./decision-supabase-ca";
 import { createClient } from "./supabase/server";
 import { ARRIVAL_PREVIEW_EMAIL, arrivalPreviewAuthOptions, arrivalPreviewRequest, createArrivalPreviewClient } from "./arrival-preview-auth";
-import { checkoutMetadata, isId, normalizeTrip, OFFER, PRICE_CENTS, providerId, reportTrip, returnUrl, shanghaiDay, signedEvent, validateQuote, verifyCheckout, verifyFreshEvidence, verifyPacket, verifyPaid } from "./arrival-order-binding.mjs";
+import { checkoutMetadata, isCreemMode, isId, normalizeTrip, OFFER, PRICE_CENTS, providerId, packetTemplate, reportTrip, returnUrl, shanghaiDay, signedEvent, validateQuote, verifyCheckout, verifyFreshEvidence, verifyPacket, verifyPaid } from "./arrival-order-binding.mjs";
 import { sql } from "./arrival-order-sql.mjs";
+import airports from "./arrival-airports.json";
 import { ARRIVAL_LIVE_PRODUCT, arrivalIntakeOpen, arrivalNoticeSettings } from "./arrival-live-release";
 
 type Phase = "test" | "live";
 type Config = {mode:Phase;origin:string;product:string;key:string;secret:string;dsn:URL; operatorId:string; operatorToken:string; testBuyer:string};
-type Trip = {date:string;flight:string;hotel:string;airport:"PVG";preferences:string[]};
+type Trip = {date:string;flight:string;hotel:string;airport:keyof typeof airports;preferences:string[]};
 type Verified = {hotel:string;terminal:string;localTime:string};
 type Row = QueryResultRow & {
   id:string;version:number;state:string;trip:Trip;verified:Verified|null;product:string;subtotal:number;currency:string;
@@ -23,28 +24,49 @@ const headers={"cache-control":"private, no-store","x-robots-tag":"noindex, nofo
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers});
 const error=(status:number)=>json({ error: ({400:"Invalid request",401:"Sign in required",403:"Not available",404:"Not found",409:"Order is not ready for this action",413:"Request is too large",429:"Too many submissions. Your existing orders are still available.",503:"Temporarily unavailable; try again later"} as Record<number,string>)[status]??"Unavailable"},status);
 
-function config():Config|null {
+type ConfigIssue="environment"|"creem_key"|"signing_secret"|"operator_config"|"origin_or_product"|"database_config"|
+  "database_url_missing"|"database_url_unparseable"|"database_project"|"database_protocol"|"database_role"|
+  "database_pooler_host"|"database_port"|"database_name"|"database_options"|"database_password_missing";
+function parseConfig():Config|ConfigIssue {
   const v=process.env, mode=v.VERCEL_ENV==="preview"&&v.ARRIVAL_ORDERS_MODE==="test"?"test":
     v.VERCEL_ENV==="production"&&v.ARRIVAL_ORDERS_MODE==="live"&&v.ARRIVAL_ORDERS_LIVE_APPROVED==="yes"?"live":null;
-  if(!mode) return null;
+  if(!mode) return "environment";
   const origin=v.ARRIVAL_ORDERS_ORIGIN??"", product=v.ARRIVAL_ORDERS_PRODUCT??"", key=v.ARRIVAL_ORDERS_CREEM_KEY??"", secret=(mode==="test"&&origin==="https://preview.goeast.ai"?v.ARRIVAL_CREEM_TEST_WEBHOOK_SECRET:v.ARRIVAL_ORDERS_CREEM_SIGNING_SECRET)??"";
   const operatorId=v.ARRIVAL_ORDERS_OPERATOR_ID??"",operatorToken=v.ARRIVAL_ORDERS_OPERATOR_TOKEN??"",testBuyer=v.ARRIVAL_ORDERS_TEST_BUYER??"";
-  if(!providerId(product,"prod_") || !key.startsWith(mode==="test"?"creem_test_":"creem_") || (mode==="live"&&key.startsWith("creem_test_"))
-     || secret.length<24 || !isId(operatorId) || operatorToken.length<32 || (mode==="test"&&!isId(testBuyer))
-     || !(mode==="test"?/^https:\/\/(?:preview\.goeast\.ai|go-east-[a-z0-9-]+\.vercel\.app)$/.test(origin):origin==="https://www.goeast.ai")) return null;
+  if(!providerId(product,"prod_") || !(mode==="test"?/^https:\/\/(?:preview\.goeast\.ai|go-east-[a-z0-9-]+\.vercel\.app)$/.test(origin):origin==="https://www.goeast.ai")) return "origin_or_product";
+  if(!key.startsWith(mode==="test"?"creem_test_":"creem_") || (mode==="live"&&key.startsWith("creem_test_"))) return "creem_key";
+  if(secret.length<24) return "signing_secret";
+  if(!isId(operatorId) || operatorToken.length<32 || (mode==="test"&&!isId(testBuyer))) return "operator_config";
+  if(!v.ARRIVAL_ORDERS_DB_URL) return "database_url_missing";
   try {
-    const dsn=new URL(v.ARRIVAL_ORDERS_DB_URL??"");
+    const dsn=new URL(v.ARRIVAL_ORDERS_DB_URL);
     const project=v.ARRIVAL_ORDERS_DB_PROJECT??"";
-    if(!/^[a-z0-9]{20}$/.test(project)||dsn.protocol!=="postgresql:"||dsn.username!=="goeast_arrival_orders_runtime."+project||
-      !/^aws-[0-9]+-[a-z0-9-]+\.pooler\.supabase\.com$/.test(dsn.hostname)||dsn.port!=="6543"||dsn.pathname!=="/postgres"||
-      dsn.search||dsn.hash||!dsn.password) return null;
+    if(!/^[a-z0-9]{20}$/.test(project)||(mode==="live"&&project!=="vdmpcrgpvjeuozbalbpt")) return "database_project";
+    if(dsn.protocol!=="postgresql:") return "database_protocol";
+    if(dsn.username!=="goeast_arrival_orders_runtime."+project) return "database_role";
+    if(!/^aws-[0-9]+-[a-z0-9-]+\.pooler\.supabase\.com$/.test(dsn.hostname)) return "database_pooler_host";
+    if(dsn.port!=="6543") return "database_port";
+    if(dsn.pathname!=="/postgres") return "database_name";
+    if(dsn.search||dsn.hash) return "database_options";
+    if(!dsn.password) return "database_password_missing";
     // No route for a sandbox adapter to point at the known production project.
-    if(mode==="test"&&!arrivalPreviewAuthOptions()) return null;
-    if(mode==="live"&&(project!=="vdmpcrgpvjeuozbalbpt"||product!==ARRIVAL_LIVE_PRODUCT)) return null;
+    if(mode==="test"&&!arrivalPreviewAuthOptions()) return "database_config";
+    if(mode==="live"&&product!==ARRIVAL_LIVE_PRODUCT) return "origin_or_product";
     return {mode,origin,product,key,secret,dsn,operatorId,operatorToken,testBuyer};
-  } catch{return null;}
+  } catch{return "database_url_unparseable";}
+}
+function config():Config|null {
+  const result=parseConfig();
+  return typeof result==="string"?null:result;
 }
 export const arrivalOrdersVisible=()=>config()!==null;
+function multiAirportIntake(mode:Phase){
+  return mode==="test" || process.env.ARRIVAL_ORDERS_FIVE_CITY==="yes";
+}
+export function arrivalFiveCityVisible(){
+  const cfg=config();
+  return !!cfg&&multiAirportIntake(cfg.mode)&&arrivalIntakeOpen(cfg.mode,cfg.origin);
+}
 export function arrivalLiveIntakeVisible(){
   const cfg=config();
   return cfg?.mode==="live"&&arrivalIntakeOpen(cfg.mode,cfg.origin);
@@ -83,24 +105,28 @@ type NoticeStage="quote"|"paid";
 function noticeConfig(cfg:Config){
   return arrivalNoticeSettings(cfg.mode,cfg.origin);
 }
+type NoticeDelivery=NonNullable<ReturnType<typeof noticeConfig>>;
+async function sendNotice(delivery:NoticeDelivery, subject:string, text:string, key:string){
+  try {
+    const response=await fetch("https://api.resend.com/emails",{method:"POST",redirect:"error",signal:AbortSignal.timeout(2500),
+      headers:{authorization:"Bearer "+delivery.key,"content-type":"application/json","Idempotency-Key":key},
+      body:JSON.stringify({from:"goeast@chinamed.cc",to:[delivery.to],subject,text})});
+    if(response.ok){
+      const value=(await response.json()).id;
+      if(isId(value)) return value;
+    }
+  }catch{/* Use the same idempotency key if the provider outcome is unknown. */}
+  return null;
+}
 async function tryNotice(cfg:Config,id:string,stage:NoticeStage){
   const delivery=noticeConfig(cfg);
   if(!delivery) return false;
   try {
     const claim=await transaction(cfg,c=>one<{attempts:number}>(c,sql.claimNotice,[id,stage]));
     if(!claim) return false;
-    let receipt:string|null=null;
-    try {
-      const response=await fetch("https://api.resend.com/emails",{method:"POST",redirect:"error",signal:AbortSignal.timeout(2500),
-        headers:{authorization:"Bearer "+delivery.key,"content-type":"application/json","Idempotency-Key":"arrival-orders-"+delivery.mode+"-"+stage+"-"+id},
-        body:JSON.stringify({from:"goeast@chinamed.cc",to:[delivery.to],
-          subject:delivery.prefix+" "+(stage==="quote"?"Quote":"Paid")+" "+id,
-          text:"Internal GoEast "+delivery.mode+" notice. Verify the order ID and stage against the protected order queue."})});
-      if(response.ok){
-        const value=(await response.json()).id;
-        if(isId(value)) receipt=value;
-      }
-    }catch{/* A retry must use the same provider key; leave the work in the queue. */}
+    const receipt=await sendNotice(delivery,delivery.prefix+" "+(stage==="quote"?"Quote":"Paid")+" "+id,
+      "Internal GoEast "+delivery.mode+" notice. Verify the order ID and stage against the protected order queue.",
+      "arrival-orders-"+delivery.mode+"-"+stage+"-"+id);
     await transaction(cfg,c=>c.query(sql.noticeReceipt,[id,stage,claim.attempts,receipt]));
     return receipt!==null;
   } catch {
@@ -135,7 +161,7 @@ async function buyer(cfg:Config,writable=false){
 export async function arrivalPageAccess(host:string|null){
   const cfg=config();
   if(!cfg||host!==new URL(cfg.origin).host) return null;
-  return {test:cfg.mode==="test",intakeOpen:arrivalIntakeOpen(cfg.mode,cfg.origin),buyer:await buyer(cfg)};
+  return {test:cfg.mode==="test",intakeOpen:arrivalIntakeOpen(cfg.mode,cfg.origin),buyer:await buyer(cfg),fiveCity:multiAirportIntake(cfg.mode)};
 }
 async function signInTestBuyer(cfg:Config,req:Request){
   const input=await body(req,2048);
@@ -149,9 +175,9 @@ async function signInTestBuyer(cfg:Config,req:Request){
   }
   return json({signedIn:true});
 }
-function operator(req:Request,cfg:Config){
+function operator(req:Request,secret:string){
   const token=Buffer.from(req.headers.get("authorization")??"");
-  const expected=Buffer.from("Bearer "+cfg.operatorToken);
+  const expected=Buffer.from("Bearer "+secret);
   return token.length===expected.length&&timingSafeEqual(token,expected);
 }
 async function provider(cfg:Config,path:string, payload?:object){
@@ -222,6 +248,7 @@ export async function arrivalBuyer(req:Request){
         const saved=await one<{id:string;state:string}>(c,sql.sameIntake,[owner,attempt,trip]);
         return saved?{status:200,saved}:{status:409};
       }
+      if(trip.airport!=="PVG"&&!multiAirportIntake(cfg.mode))return {status:400};
       const cap=await one<{count:number}>(c,"SELECT count(*)::int AS count FROM arrival_orders.orders WHERE owner_id=$1 AND created_at>now()-interval '24 hours'",[owner]);
       if((cap?.count??5)>=5) return {status:429};
       const saved=await one<{id:string;state:string}>(c,sql.create,[candidate,owner,trip,cfg.product,PRICE_CENTS,TERMS,attempt]);
@@ -235,9 +262,30 @@ export async function arrivalBuyer(req:Request){
   } catch{console.warn("[arrival-orders] buyer operation failed");return error(503);}
 }
 
+async function liveReadiness(req:Request){
+  const token=process.env.ARRIVAL_ORDERS_OPERATOR_TOKEN??"";
+  if(new URL(req.url).origin!=="https://www.goeast.ai" || token.length<32 || !operator(req,token)) return error(404);
+  // Only allowlisted diagnostic codes and booleans; never echo credentials or provider responses.
+  const cfg=parseConfig();
+  if(typeof cfg==="string") return json({ready:false,reason:cfg},503);
+  if(cfg.mode!=="live") return error(404);
+  const [database,creemProduct]=await Promise.all([
+    transaction(cfg,c=>c.query(sql.queueHealth)).then(()=>true).catch(()=>false),
+    provider(cfg,"products?product_id="+encodeURIComponent(cfg.product)).then(product=>
+      product?.id===cfg.product&&isCreemMode(product.mode,cfg.mode)&&product.status==="active"&&
+      product.billing_type==="onetime"&&product.price===PRICE_CENTS&&product.currency==="USD"
+    ).catch(()=>false),
+  ]);
+  const ready=database&&creemProduct;
+  return json({ready,database,creemProduct,notificationsConfigured:noticeConfig(cfg)!==null,
+    intakeOpen:arrivalIntakeOpen(cfg.mode,cfg.origin)},ready?200:503);
+}
+
 export async function arrivalOperator(req:Request){
+  const url=new URL(req.url);
+  if(req.method==="GET" && url.searchParams.get("view")==="readiness" && !url.searchParams.has("id")) return liveReadiness(req);
   const cfg=config();if(!cfg) return error(404);
-  if(new URL(req.url).origin!==cfg.origin||!operator(req,cfg)) return error(404);
+  if(url.origin!==cfg.origin||!operator(req,cfg.operatorToken)) return error(404);
   try {
     const params=new URL(req.url).searchParams, id=params.get("id");
     if(req.method==="GET"&&id===null&&params.get("view")==="health"){
@@ -247,6 +295,27 @@ export async function arrivalOperator(req:Request){
     if(req.method==="GET"&&id===null) return json({orders:await transaction(cfg,async c=>(await c.query(sql.queue)).rows)});
     if(req.method==="POST"&&id===null){
       const input=await body(req);
+      if(input?.action==="probeCheckout"){
+        const milliseconds=Date.parse(process.env.ARRIVAL_ORDERS_LIVE_CHECKOUT_PROBE_UNTIL??"")-Date.now();
+        const id=process.env.ARRIVAL_ORDERS_LIVE_CHECKOUT_PROBE_ID??"";
+        if(Object.keys(input).length!==1||cfg.mode!=="live"||!(milliseconds>0&&milliseconds<=25*60_000)||
+          !isId(id)||arrivalIntakeOpen(cfg.mode,cfg.origin)) return error(404);
+        // Do not create a local order or expose a usable payment URL to anyone.
+        const fixture={id,version:1,product:cfg.product};
+        const pending=await provider(cfg,"checkouts",{product_id:cfg.product,request_id:id,units:1,
+          success_url:returnUrl(fixture,cfg),metadata:checkoutMetadata(fixture,cfg)});
+        return verifyCheckout(fixture,pending,cfg)?json({verified:true}):json({verified:false},503);
+      }
+      if(input?.action==="probeNotice"){
+        const delivery=noticeConfig(cfg);
+        const probeMs=Date.parse(process.env.ARRIVAL_ORDERS_LIVE_NOTICE_PROBE_UNTIL??"")-Date.now();
+        if(Object.keys(input).length!==1||cfg.mode!=="live"||!delivery||
+          !(probeMs>0&&probeMs<=30*60_000)||arrivalIntakeOpen(cfg.mode,cfg.origin)) return error(404);
+        const receipt=await sendNotice(delivery,delivery.prefix+" Internal notification check",
+          "GoEast production email verification only. No order, payment, or customer data.",
+          "arrival-orders-live-smoke-"+shanghaiDay());
+        return receipt?json({accepted:true}):error(503);
+      }
       if(input?.action!=="retryNotices" || !noticeConfig(cfg)) return error(404);
       const pending=await transaction(cfg,async c=>(await c.query<{order_id:string;stage:NoticeStage}>(sql.listNotices)).rows);
       let accepted=0;
@@ -266,7 +335,7 @@ export async function arrivalOperator(req:Request){
         if(row.state!=="submitted") return error(409);
         const quote=validateQuote(row,input,new Date());
         if(!quote) return error(400);
-        const saved=await one(c,sql.quote,[id,{terminal:quote.terminal,localTime:quote.localTime,hotel:quote.hotel},quote.quoteExpires,quote.dueAt]);
+        const saved=await one(c,sql.quote,[id,{airport:quote.airport,terminal:quote.terminal,localTime:quote.localTime,hotel:quote.hotel},quote.quoteExpires,quote.dueAt]);
         return saved?json({state:"quoted"}):error(409);
       }
       if(input.action!=="approve"|| (row.state!=="paid"&&row.state!=="ready")) return error(409);
@@ -280,7 +349,7 @@ export async function arrivalOperator(req:Request){
       }
       const evidence=cfg.mode==="live" ? verifyFreshEvidence(input.manifest.evidence,new Date(),row.paid_at) : null;
       if(cfg.mode==="live"&&!evidence) return json({error:"Recheck flight, hotel and transport before approving this report."},409);
-      const manifest={orderId:id,version:row.version,trip:reportTrip(row),template:"arrival-v1",sha256:hash,...(evidence?{evidence}:{})};
+      const manifest={orderId:id,version:row.version,trip:reportTrip(row),template:packetTemplate(row),sha256:hash,...(evidence?{evidence}:{})};
       if(!await one(c,sql.addReport,[id,row.version,manifest,pdf,png,cfg.operatorId]) || !await one(c,sql.publishReport,[id]))
         throw new Error("Arrival approval transition failed");
       return json({state:"ready",id,version:row.version});
@@ -297,7 +366,7 @@ export async function arrivalWebhook(req:Request){
     if(event.eventType==="refund.created"||event.eventType==="dispute.created"){
       const tx=object?.transaction;
       // Conservative: a verified refund/dispute event holds an exact payment even if only partial.
-      if(!providerId(tx?.id,"tran_")||(tx.mode!=null&&tx.mode!==cfg.mode)||(object.mode!=null&&object.mode!==cfg.mode)) return json({ignored:true});
+      if(!providerId(tx?.id,"tran_")||(tx.mode!=null&&!isCreemMode(tx.mode,cfg.mode))||(object.mode!=null&&!isCreemMode(object.mode,cfg.mode))) return json({ignored:true});
       await transaction(cfg,async c=>{
         await c.query(sql.lockPayment,[tx.id]);
         await c.query(sql.block,[tx.id,event.id,event.eventType]);
@@ -306,7 +375,7 @@ export async function arrivalWebhook(req:Request){
       return json({received:true});
     }
     if(event.eventType!=="checkout.completed"||!isId(object?.metadata?.order_id)||
-      object.mode!==cfg.mode||object.metadata.offer_id!==OFFER||
+      !isCreemMode(object.mode,cfg.mode)||object.metadata.offer_id!==OFFER||
       (typeof object.product==="string"?object.product:object.product?.id)!==cfg.product||
       !providerId(object.id,"ch_")) return json({ignored:true});
     const row=await transaction(cfg,c=>one<Row>(c,sql.byId,[object.metadata.order_id]));
