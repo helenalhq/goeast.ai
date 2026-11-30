@@ -248,6 +248,13 @@ export async function arrivalAutomaticPreview(req:Request){
   if(!cfg||cfg.mode!=="test"||!arrivalPreviewRequest(req,cfg.origin)) return error(404);
   try{
     const owner=await buyer(cfg);
+    const requestUrl=new URL(req.url);
+    if(req.method==="GET"&&requestUrl.search==="?probe=1"){
+      if(!owner)return error(401);
+      if(owner!==cfg.testBuyer||process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT!=="yes")return error(404);
+      const {probeVercelArrivalQA}=await import("./arrival-auto-vercel-worker");
+      return await probeVercelArrivalQA(cfg.origin)?json({ready:true}):error(503);
+    }
     const reader=<T>(userId:string,run:(store:ArrivalDelivery)=>Promise<T>)=>transaction(cfg,async c=>{
       await c.query("select pg_catalog.set_config('arrival_auto_preview.owner', $1, true)",[userId]);
       return run(new ArrivalDelivery(c,"preview"));
@@ -481,8 +488,19 @@ export async function arrivalWebhook(req:Request){
       object.metadata.arrival_environment!==cfg.mode) return json({ignored:true});
     if(!row.checkout_id) return error(503);
     if(row.checkout_id!==object.id) return json({ignored:true});
+    const callbackUrl=new URL(req.url);
+    const previewEligible=allowAutomaticPreview(process.env)&&process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT==="yes"&&
+      previewFixture(cfg,row.owner_id,row)&&callbackUrl.origin===cfg.origin&&callbackUrl.pathname==="/api/webhooks/creem-arrival-test";
+    const previewAdvance=async()=>{
+      if(!previewEligible)return true;
+      const {advanceVercelArrivalQA}=await import("./arrival-auto-vercel-worker");
+      return advanceVercelArrivalQA(row.id,cfg.origin);
+    };
     if(row.state!=="quoted"){
-      if(row.state==="paid") await tryNotice(cfg,row.id,"paid");
+      if(row.state==="paid"){
+        await tryNotice(cfg,row.id,"paid");
+        if(!await previewAdvance())return error(503);
+      }
       return json({received:true});
     }
     const checkout=await provider(cfg,"checkouts?checkout_id="+encodeURIComponent(row.checkout_id));
@@ -501,13 +519,16 @@ export async function arrivalWebhook(req:Request){
         return;
       }
       const blocked=await one(c,sql.getBlock,[txn]);
-      if(!blocked&&previewFixture(cfg,latest.owner_id,latest)) await armArrivalTestSettlement(c,cfg);
+      if(!blocked&&previewEligible&&previewFixture(cfg,latest.owner_id,latest)) await armArrivalTestSettlement(c,cfg);
       const changed=await one(c,sql.markPaid,[row.id,paid.order,paid.transaction,paid.paidAt,paid.gross,blocked?"revoked":"paid"]);
       if(!changed||blocked) return false;
       await c.query(sql.enqueueNotice,[row.id,"paid"]);
       return true;
     });
-    if(shouldNotify) await tryNotice(cfg,row.id,"paid");
+    if(shouldNotify){
+      await tryNotice(cfg,row.id,"paid");
+      if(!await previewAdvance())return error(503);
+    }
     return json({received:true});
   } catch{console.warn("[arrival-orders] webhook operation failed");return error(503);}
 }

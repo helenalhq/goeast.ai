@@ -1,0 +1,54 @@
+import { Pool } from "pg";
+import { ArrivalDelivery } from "./arrival-auto-delivery.mjs";
+import { previewWorkerConnection } from "./arrival-auto-online-worker.mjs";
+import { dispatchArrivalPreviewCompletion } from "./arrival-auto-completion-notice.mjs";
+import { runArrivalPreviewJob } from "./arrival-auto-worker.mjs";
+import { renderVercelArrivalQA } from "./arrival-vercel-renderer.mjs";
+import { SUPABASE_PROD_ROOT_2021_CA } from "./decision-supabase-ca";
+import { arrivalNoticeSettings } from "./arrival-live-release";
+
+let pool:Pool|undefined;
+function worker(origin:string){
+  const env=process.env;
+  const conn=previewWorkerConnection(env),settings=arrivalNoticeSettings("test",origin,env);
+  if(!conn||!settings) return null;
+  const {checkServerIdentity,...connection}=conn;
+  if(!pool){
+    pool=new Pool({...connection,ssl:{ca:SUPABASE_PROD_ROOT_2021_CA,rejectUnauthorized:true,checkServerIdentity},
+      max:2,connectionTimeoutMillis:5000,statement_timeout:5000,query_timeout:7500});
+    pool.on("error",()=>console.warn("[arrival-auto-preview] idle worker connection"));
+  }
+  return {pool,env,settings};
+}
+
+/** Read-only connectivity and renderer probe, only for the configured QA account. */
+export async function probeVercelArrivalQA(origin:string){
+  const runtime=worker(origin);
+  if(!runtime)return false;
+  const {pool,env}=runtime;
+  await pool.query("select order_id,state,notice_receipt from arrival_auto_preview.jobs limit 0");
+  const id="10000000-0000-4000-8000-000000000001";
+  const result=await renderVercelArrivalQA(id,{env,trip:{date:"2026-12-04",flight:"ZZ0001",hotel:"GOEAST INTERNAL QA - NOT A CUSTOMER",
+    terminal:"T1",localTime:"17:05",preferences:[]}});
+  return result.pdf.data.length>1000&&result.png.data.length>5000;
+}
+
+/** Called only from the existing signed Test settlement handler. */
+export async function advanceVercelArrivalQA(id:string,origin:string){
+  const runtime=worker(origin);
+  if(!runtime)return false;
+  const {pool,env,settings}=runtime;
+  const store=new ArrivalDelivery(pool,"preview");
+  const start=await store.deliveryOutcome(id);
+  if(!start||start.state==="timed_out"||start.accepted)return true;
+  await runArrivalPreviewJob({
+    jobs:{expire:(now:Date)=>store.expire(now,id),claim:(now:Date)=>store.claim(now,id),complete:store.complete.bind(store)},
+    render:async(claimed:string)=>renderVercelArrivalQA(claimed,{env,trip:await store.readSettledQATrip(claimed)}),
+  });
+  await dispatchArrivalPreviewCompletion({jobs:{
+    claimCompletionNotice:(now:Date)=>store.claimCompletionNotice(now,id),
+    recordCompletionNotice:store.recordCompletionNotice.bind(store),
+  },settings,env});
+  const end=await store.deliveryOutcome(id);
+  return !end||end.state==="timed_out"||end.accepted;
+}

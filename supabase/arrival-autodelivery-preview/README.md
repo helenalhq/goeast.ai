@@ -34,3 +34,17 @@ Deployment order:
 Full isolated verification: `GOEAST_RUN_REAL_QA_RENDER=1 npm test`.
 Without that variable the integration substitutes renderer bytes, so CI does
 not require local fonts. Both variants stub the external email provider.
+
+## Native Vercel QA path
+
+The signed canonical Creem Test callback can run the same queue job in the
+existing Next.js service. It creates a test-only PDF and Chinese PNG using
+bundled subsets (license notices in `lib/arrival-qa-assets`). This path does
+not depend on Python or a second server. The separate worker login is still
+required, scoped to Preview/develop. The authenticated QA account can check
+`/api/arrival-orders/automatic?probe=1` (read-only, no email).
+In this Preview-only path, transient worker failures leave the durable job
+in the database and return a retryable response to Creem. After provider
+retry exhaustion, recovery uses a verified replay or the scoped worker; it
+does not claim continuous automatic recovery. Inbox delivery remains distinct
+from acceptance by the email provider.
