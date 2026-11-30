@@ -44,6 +44,8 @@ beforeAll(async()=>{
   await state.db.exec(readFileSync("supabase/arrival-orders/install.sql","utf8"));
   await state.db.exec(readFileSync("supabase/arrival-orders/notice-retry.sql","utf8"));
   await state.db.exec(readFileSync("supabase/arrival-orders/five-city-airports.sql","utf8"));
+  await state.db.exec("CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,email_confirmed_at timestamptz,banned_until timestamptz,deleted_at timestamptz);");
+  await state.db.exec(readFileSync("supabase/arrival-orders/buyer-quote-notice.sql","utf8"));
   for(const role of ["anon","authenticated","service_role"]){
     await state.db.exec("SET ROLE "+role);
     await expect(state.db.query("SELECT * FROM arrival_orders.orders")).rejects.toThrow(/permission denied/);
@@ -74,7 +76,7 @@ it("links real route code, local Postgres, signed payment models, rendered packe
   vi.stubEnv("ARRIVAL_ORDERS_TEST_NOTICE_TO","internal@example.test");
   vi.stubEnv("ARRIVAL_ORDERS_TEST_RESEND_KEY","re_fake_for_integration_test");
   const mail:{subject:string;key:string}[]=[];
-  let quoteFailures=2;
+  let quoteFailures=2, buyerQuoteFailures=1;
   let payment:Record<string,unknown>={}, tx:Record<string,unknown>={}, creates=0;
   vi.stubGlobal("fetch",vi.fn(async (url:string,opts:RequestInit)=>{
     if(url==="https://api.resend.com/emails"){
@@ -83,6 +85,11 @@ it("links real route code, local Postgres, signed payment models, rendered packe
       expect(req.to).toEqual(["internal@example.test"]);
       expect(JSON.stringify(req)).not.toMatch(/DX118|Park Hyatt|Grand Hyatt/);
       mail.push({subject:req.subject,key});
+      if(req.subject==="[TEST] Your GoEast Arrival Check quote is ready"){
+        expect(req.text).toContain(origin+"/shanghai-arrival-check/order?id=");
+        expect(req.text).toContain("You haven’t been charged");
+        if(buyerQuoteFailures-- > 0)return Response.json({}, {status:503});
+      }
       if(req.subject.includes(" Quote ")&&quoteFailures>0){quoteFailures--;return Response.json({}, {status:503});}
       return Response.json({id:randomUUID()});
     }
@@ -134,6 +141,14 @@ it("links real route code, local Postgres, signed payment models, rendered packe
   expect((await checkout()).status).toBe(409);
   const op=(payload:object,target=id)=>arrivalOperator(make("operator?id="+target,payload,auth));
   expect((await op({action:"quote",hotel:trip.hotel,terminal:"T1",localTime:"13:10",quoteExpires:iso(1800000),dueAt:iso(7200000)})).status).toBe(200);
+  const buyerQuote=()=>mail.filter(m=>m.subject==="[TEST] Your GoEast Arrival Check quote is ready");
+  expect(buyerQuote()).toHaveLength(1);
+  expect((await op({action:"quote"})).status).toBe(409);
+  expect(buyerQuote()).toHaveLength(1);
+  expect(await (await arrivalOperator(make("operator", {action:"retryNotices"},auth))).json()).toEqual({attempted:1,accepted:1});
+  expect(buyerQuote()).toHaveLength(2);
+  expect(new Set(buyerQuote().map(item=>item.key)).size).toBe(1);
+  expect(await (await arrivalOperator(make("operator", {action:"retryNotices"},auth))).json()).toEqual({attempted:0,accepted:0});
   expect((await checkout()).status).toBe(200);
   expect((await checkout()).status).toBe(200);
   expect(creates).toBe(1);
@@ -312,4 +327,64 @@ it("allows a dedicated Preview buyer to quote only their own synthetic fixture w
   vi.stubEnv("VERCEL_ENV","production");
   expect((await quote(id)).status).toBe(404);
   vi.stubEnv("VERCEL_ENV","preview");
+});
+
+it("routes a live quote only to the verified order owner, never the operator or a QA buyer",async()=>{
+  vi.resetModules();
+  const {arrivalBuyer:liveBuyer,arrivalOperator:liveOperator}=await import("../arrival-orders-runtime");
+  const liveOrigin="https://www.goeast.ai";
+  const project="vdmpcrgpvjeuozbalbpt";
+  const ownerMailbox="exact-owner@example.test", unverifiedMailbox="unverified@example.test";
+  const verifiedOwner=randomUUID(), unverifiedOwner=randomUUID();
+  const fakeQA=randomUUID();
+  const calls:{to:string[];text:string;subject:string}[]=[];
+  try {
+    for(const [k,v] of Object.entries({VERCEL_ENV:"production",ARRIVAL_ORDERS_MODE:"live",
+      ARRIVAL_ORDERS_LIVE_APPROVED:"yes",ARRIVAL_ORDERS_LIVE_INTAKE:"yes",
+      ARRIVAL_ORDERS_ORIGIN:liveOrigin,ARRIVAL_ORDERS_PRODUCT:"prod_CQaW8e0RVmSiDN67vbxh6",
+      ARRIVAL_ORDERS_CREEM_KEY:"creem_synthetic_fixture",ARRIVAL_ORDERS_CREEM_SIGNING_SECRET:secret,
+      ARRIVAL_ORDERS_LIVE_NOTICES:"enabled",ARRIVAL_ORDERS_LIVE_NOTICE_TO:"operations@example.test",
+      ARRIVAL_ORDERS_LIVE_RESEND_KEY:"re_synthetic_fixture",ARRIVAL_ORDERS_DB_PROJECT:project,
+      ARRIVAL_ORDERS_DB_URL:"postgresql://goeast_arrival_orders_runtime."+project+":fake@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres"}))vi.stubEnv(k,v);
+    vi.stubGlobal("fetch",vi.fn(async(url:string,opts:RequestInit)=>{
+      expect(url).toBe("https://api.resend.com/emails");
+      calls.push(JSON.parse(String(opts.body)));
+      return Response.json({id:randomUUID()});
+    }));
+    await state.db.exec("RESET ROLE");
+    await state.db.query("INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now()),($3,$4,NULL),($5,$6,now())",
+      [verifiedOwner,ownerMailbox,unverifiedOwner,unverifiedMailbox,fakeQA,"qa@example.test"]);
+    expect((await state.db.query<{anon:boolean;auth:boolean;service:boolean}>(`SELECT
+      has_function_privilege('anon','arrival_orders.claimed_quote_recipient(uuid,integer)','EXECUTE') AS anon,
+      has_function_privilege('authenticated','arrival_orders.claimed_quote_recipient(uuid,integer)','EXECUTE') AS auth,
+      has_function_privilege('service_role','arrival_orders.claimed_quote_recipient(uuid,integer)','EXECUTE') AS service`)).rows[0])
+      .toEqual({anon:false,auth:false,service:false});
+    await state.db.exec("SET ROLE goeast_arrival_orders_runtime");
+    await expect(state.db.query("SELECT email FROM auth.users")).rejects.toThrow(/permission denied/);
+    const req=(path:string,payload:object,extra:Record<string,string>={})=>new Request(liveOrigin+"/api/arrival-orders/"+path,
+      {method:"POST",headers:{origin:liveOrigin,"content-type":"application/json",...extra},body:JSON.stringify(payload)});
+    const create=async (buyer:string,hotel:string)=>{
+      state.userId=buyer;
+      const res=await liveBuyer(req("orders",{date:day(11),flight:"ZZ0001",hotel,airport:"PVG",preferences:[],termsAccepted:true},
+        {"idempotency-key":randomUUID()}));
+      expect(res.status).toBe(201);
+      const {id}=await res.json();
+      expect((await state.db.query("SELECT arrival_orders.claimed_quote_recipient($1,1) AS email",[id])).rows[0]).toEqual({email:null});
+      const quoted=await liveOperator(req("operator?id="+id,{action:"quote",hotel,terminal:"T1",localTime:"13:10",quoteExpires:iso(1800000),dueAt:iso(7200000)},auth));
+      expect(quoted.status).toBe(200);
+      return id;
+    };
+    const id=await create(verifiedOwner,"Fictional live-shaped hotel");
+    await create(unverifiedOwner,"Second fictional hotel");
+    await create(fakeQA,"GOEAST INTERNAL QA - NOT A CUSTOMER");
+    const buyerMail=calls.filter(mail=>mail.subject==="Your GoEast Arrival Check quote is ready");
+    expect(buyerMail).toHaveLength(1);
+    expect(buyerMail[0].to).toEqual([ownerMailbox]);
+    expect(buyerMail[0].text).toContain(liveOrigin+"/shanghai-arrival-check/order?id="+id);
+    expect(buyerMail[0].text).not.toMatch(/ZZ0001|hotel|operations@/i);
+    expect((await state.db.query("SELECT arrival_orders.claimed_quote_recipient($1,1) AS email",[id])).rows[0]).toEqual({email:null});
+  } finally {
+    state.userId="";
+    vi.unstubAllGlobals();
+  }
 });

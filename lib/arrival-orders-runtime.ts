@@ -101,16 +101,17 @@ async function one<T extends QueryResultRow>(client:PoolClient,statement:string,
   return (await client.query<T>(statement,values)).rows[0]??null;
 }
 
-type NoticeStage="quote"|"paid";
+type NoticeStage="quote"|"paid"|"buyer_quote";
+const verifiedMailbox=/^[^\s@<>]+@[^\s@<>]+$/;
 function noticeConfig(cfg:Config){
   return arrivalNoticeSettings(cfg.mode,cfg.origin);
 }
 type NoticeDelivery=NonNullable<ReturnType<typeof noticeConfig>>;
-async function sendNotice(delivery:NoticeDelivery, subject:string, text:string, key:string){
+async function sendNotice(delivery:NoticeDelivery, subject:string, text:string, key:string, recipient=delivery.to){
   try {
     const response=await fetch("https://api.resend.com/emails",{method:"POST",redirect:"error",signal:AbortSignal.timeout(2500),
       headers:{authorization:"Bearer "+delivery.key,"content-type":"application/json","Idempotency-Key":key},
-      body:JSON.stringify({from:"goeast@chinamed.cc",to:[delivery.to],subject,text})});
+      body:JSON.stringify({from:"goeast@chinamed.cc",to:[recipient],subject,text})});
     if(response.ok){
       const value=(await response.json()).id;
       if(isId(value)) return value;
@@ -122,15 +123,36 @@ async function tryNotice(cfg:Config,id:string,stage:NoticeStage){
   const delivery=noticeConfig(cfg);
   if(!delivery) return false;
   try {
-    const claim=await transaction(cfg,c=>one<{attempts:number}>(c,sql.claimNotice,[id,stage]));
+    if(stage==="buyer_quote"&&!arrivalIntakeOpen(cfg.mode,cfg.origin)) return false;
+    const claim=await transaction(cfg,async c=>{
+      const row=await one<{attempts:number}>(c,sql.claimNotice,[id,stage]);
+      if(!row) return null;
+      const recipient=stage==="buyer_quote"&&cfg.mode==="live"
+        ? (await one<{email:string|null}>(c,sql.claimedQuoteRecipient,[id,row.attempts]))?.email
+        : delivery.to;
+      return {...row,recipient};
+    });
     if(!claim) return false;
-    const receipt=await sendNotice(delivery,delivery.prefix+" "+(stage==="quote"?"Quote":"Paid")+" "+id,
-      "Internal GoEast "+delivery.mode+" notice. Verify the order ID and stage against the protected order queue.",
-      "arrival-orders-"+delivery.mode+"-"+stage+"-"+id);
+    const key="arrival-orders-"+delivery.mode+"-"+stage+"-"+id;
+    let receipt:string|null=null;
+    if(stage==="buyer_quote"){
+      if(claim.recipient&&claim.recipient.length<=254&&verifiedMailbox.test(claim.recipient) && !/\p{C}/u.test(claim.recipient)){
+        const subject=(cfg.mode==="test"?"[TEST] ":"")+"Your GoEast Arrival Check quote is ready";
+        const link=cfg.origin+"/shanghai-arrival-check/order?id="+encodeURIComponent(id);
+        const message="Your GoEast Arrival Check quote is ready. You haven’t been charged.\n\n"+
+          "Review your quote and delivery time: "+link+"\n\n"+
+          "Sign in with the same GoEast account. Continue to checkout only if you want to accept the quote. "+
+          "If you didn’t request this quote, you can ignore this email.";
+        receipt=await sendNotice(delivery,subject,message,key,claim.recipient);
+      }
+    }else{
+      receipt=await sendNotice(delivery,delivery.prefix+" "+(stage==="quote"?"Quote":"Paid")+" "+id,
+        "Internal GoEast "+delivery.mode+" notice. Verify the order ID and stage against the protected order queue.",key);
+    }
     await transaction(cfg,c=>c.query(sql.noticeReceipt,[id,stage,claim.attempts,receipt]));
     return receipt!==null;
   } catch {
-    console.warn("[arrival-orders] internal notice pending");
+    console.warn("[arrival-orders] notice pending");
     return false;
   }
 }
@@ -259,7 +281,7 @@ export async function arrivalBuyer(req:Request){
     const input=await body(req); if(!input) return error(400);
     if(action==="previewFixtureQuote"){
       if(cfg.mode!=="test"||cfg.origin!=="https://preview.goeast.ai"||Object.keys(input).length!==1||!isId(input.id))return error(404);
-      return await transaction(cfg,async c=>{
+      const result=await transaction(cfg,async c=>{
         const row=await one<Row>(c,sql.lock,[input.id]);
         if(!row||row.owner_id!==owner||row.product!==cfg.product||!previewFixture(cfg,owner,row))return error(404);
         if(row.state!=="submitted")return error(409);
@@ -270,8 +292,12 @@ export async function arrivalBuyer(req:Request){
         if(!quote)return error(400);
         const saved=await one(c,sql.quote,[row.id,{airport:quote.airport,terminal:quote.terminal,localTime:quote.localTime,hotel:quote.hotel},
           quote.quoteExpires,quote.dueAt]);
-        return saved?json({state:"quoted",id:row.id}):error(409);
+        if(!saved) return error(409);
+        await c.query(sql.enqueueNotice,[row.id,"buyer_quote"]);
+        return json({state:"quoted",id:row.id});
       });
+      if(result.ok) await tryNotice(cfg,input.id,"buyer_quote");
+      return result;
     }
     if(url.searchParams.get("action")==="checkout"){
       if(!isId(input.id)|| input.acceptedQuote!==true) return error(400);
@@ -385,17 +411,27 @@ export async function arrivalOperator(req:Request){
         dueAt:row.due_at,quoteExpires:row.quote_expires,paidAt:row.paid_at,packetTrip:row.verified?reportTrip(row):null}}):error(404);
     }
     const input=await body(req,bodyMax);if(!input) return error(400);
-    return await transaction(cfg,async c=>{
+    const result=await transaction(cfg,async c=>{
       const row=await one<Row>(c,sql.lock,[id]); if(!row) return error(404);
       if(input.action==="quote"){
         if(row.state!=="submitted") return error(409);
         const quote=validateQuote(row,input,new Date());
         if(!quote) return error(400);
         const saved=await one(c,sql.quote,[id,{airport:quote.airport,terminal:quote.terminal,localTime:quote.localTime,hotel:quote.hotel},quote.quoteExpires,quote.dueAt]);
-        return saved?json({state:"quoted"}):error(409);
+        if(!saved) return error(409);
+        const suppressed=cfg.mode==="live" && row.trip.flight==="ZZ0001" && row.trip.hotel==="GOEAST INTERNAL QA - NOT A CUSTOMER";
+        if(!suppressed) await c.query(sql.enqueueNotice,[id,"buyer_quote"]);
+        return json({state:"quoted",buyerNotice:suppressed?"suppressed":"pending"});
       }
       return input.action==="approve"?publishArrivalReport(c,cfg,row,input):error(409);
     });
+    if(input.action==="quote"&&result.ok){
+      const quoted=await result.json();
+      if(quoted.buyerNotice==="pending"&&await tryNotice(cfg,id,"buyer_quote"))
+        quoted.buyerNotice="provider_accepted";
+      return json(quoted);
+    }
+    return result;
   } catch{console.warn("[arrival-orders] operator operation failed");return error(503);}
 }
 
