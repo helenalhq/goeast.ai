@@ -7,6 +7,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { ArrivalDelivery } from "../lib/arrival-auto-delivery.mjs";
+import { runArrivalPreviewJob } from "../lib/arrival-auto-worker.mjs";
 
 const destination = process.argv[2];
 if (!destination) throw new Error("Provide a fresh QA directory");
@@ -28,12 +29,11 @@ try {
     assert.equal(await jobs.enqueue(input),true);
     assert.equal(await jobs.enqueue(input),false);
     assert.equal((await jobs.status(orderId,input.ownerId)).state,"generating");
-    const lease = await jobs.claim(now);
-    assert.equal(lease.orderId,orderId);
-    assert.equal(await jobs.complete(lease,now,{
-      pdf:{data:readFileSync(join(path,"report.pdf")),sha256:checksums.pdf},
-      png:{data:readFileSync(join(path,"address.png")),sha256:checksums.png},
-    }),true);
+    assert.equal(await runArrivalPreviewJob({jobs,render:async (claimedId)=>{
+      assert.equal(claimedId,orderId);
+      return {pdf:{data:readFileSync(join(path,"report.pdf")),sha256:checksums.pdf},
+        png:{data:readFileSync(join(path,"address.png")),sha256:checksums.png}};
+    }}),"completed");
   }
   await db.close();
   db = new PGlite(storePath);
