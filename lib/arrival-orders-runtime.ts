@@ -242,6 +242,11 @@ function previewFixture(cfg:Config,owner:string,row:Pick<Row,"trip">){
     && row.trip.flight==="ZZ0001" && row.trip.hotel==="GOEAST INTERNAL QA - NOT A CUSTOMER";
 }
 
+async function ownerAutomaticStore(c:PoolClient,userId:string){
+  await c.query("select pg_catalog.set_config('arrival_auto_preview.owner', $1, true)",[userId]);
+  return new ArrivalDelivery(c,"preview");
+}
+
 export async function arrivalAutomaticPreview(req:Request){
   if(!allowAutomaticPreview(process.env)) return error(404);
   const cfg=config();
@@ -255,10 +260,8 @@ export async function arrivalAutomaticPreview(req:Request){
       const {probeVercelArrivalQA}=await import("./arrival-auto-vercel-worker");
       return await probeVercelArrivalQA(cfg.origin)?json({ready:true}):error(503);
     }
-    const reader=<T>(userId:string,run:(store:ArrivalDelivery)=>Promise<T>)=>transaction(cfg,async c=>{
-      await c.query("select pg_catalog.set_config('arrival_auto_preview.owner', $1, true)",[userId]);
-      return run(new ArrivalDelivery(c,"preview"));
-    });
+    const reader=<T>(userId:string,run:(store:ArrivalDelivery)=>Promise<T>)=>
+      transaction(cfg,async c=>run(await ownerAutomaticStore(c,userId)));
     return await automaticPreviewRead(req,{origin:cfg.origin,owner,store:{
       status:(id,uid)=>reader(uid,store=>store.status(id,uid)),
       download:(id,uid,type)=>reader(uid,store=>store.download(id,uid,type)),
@@ -287,10 +290,17 @@ export async function arrivalBuyer(req:Request){
         return new Response(new Uint8Array(result[artifact]),{headers:{...headers,"content-type":artifact==="pdf"?"application/pdf":"image/png",
           "content-disposition":'attachment; filename="'+(artifact==="pdf"?"GoEast-Arrival-Plan.pdf":"GoEast-Offline-Address.png")+'"'}});
       }
-      const order=await transaction(cfg,c=>one<Row>(c,sql.owner,[id,owner]));
-      return order?json({order:{...order,can_checkout:order.can_checkout&&arrivalIntakeOpen(cfg.mode,cfg.origin),
-        ...(previewFixture(cfg,owner,order)?
-          {qa_quote_available:order.state==="submitted",qa_report_available:order.state==="paid"}:{})}}):error(404);
+      const order=await transaction(cfg,async c=>{
+        const found=await one<Row>(c,sql.owner,[id,owner]);
+        if(!found)return null;
+        const fixture=previewFixture(cfg,owner,found);
+        const automatic=fixture&&found.trip.airport==="PVG"&&found.state==="paid"&&process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT==="yes"&&allowAutomaticPreview(process.env)
+          ?await (await ownerAutomaticStore(c,owner)).status(id,owner):null;
+        return {...found,can_checkout:found.can_checkout&&arrivalIntakeOpen(cfg.mode,cfg.origin),
+          ...(fixture?{qa_quote_available:found.state==="submitted",qa_report_available:found.state==="paid"&&!automatic}:{}),
+          ...(automatic?{qa_automatic_status:automatic.state}:{})};
+      });
+      return order?json({order}):error(404);
     }
     if(!arrivalIntakeOpen(cfg.mode,cfg.origin)) return error(503);
     const action=url.searchParams.get("action");
@@ -302,6 +312,8 @@ export async function arrivalBuyer(req:Request){
         const row=await one<Row>(c,sql.lock,[input.id]);
         if(!row||row.owner_id!==owner||row.product!==cfg.product||!previewFixture(cfg,owner,row))return error(404);
         if(!row.paid_at||!row.transaction_id||await one(c,sql.getBlock,[row.transaction_id]))return error(409);
+        if(row.trip.airport==="PVG"&&process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT==="yes"&&allowAutomaticPreview(process.env)&&
+          await (await ownerAutomaticStore(c,owner)).status(row.id,owner))return error(409);
         return publishArrivalReport(c,cfg,row,input);
       });
     }
@@ -490,7 +502,7 @@ export async function arrivalWebhook(req:Request){
     if(row.checkout_id!==object.id) return json({ignored:true});
     const callbackUrl=new URL(req.url);
     const previewEligible=allowAutomaticPreview(process.env)&&process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT==="yes"&&
-      previewFixture(cfg,row.owner_id,row)&&callbackUrl.origin===cfg.origin&&callbackUrl.pathname==="/api/webhooks/creem-arrival-test";
+      row.trip.airport==="PVG"&&previewFixture(cfg,row.owner_id,row)&&callbackUrl.origin===cfg.origin&&callbackUrl.pathname==="/api/webhooks/creem-arrival-test";
     const previewAdvance=async()=>{
       if(!previewEligible)return true;
       const {advanceVercelArrivalQA}=await import("./arrival-auto-vercel-worker");

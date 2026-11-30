@@ -17,7 +17,7 @@ const states:Record<string,string>={
   revoked:"This payment is no longer eligible for download. Contact GoEast support if this is unexpected.",
   held:"This payment needs a manual review. Do not pay again; contact GoEast support for help.",
 };
-type Order = { id:string;state:string;trip:{airport?:keyof typeof airports;date:string;flight:string;hotel:string};verified?:{hotel:string;terminal:string;localTime:string};due_at?:string;quote_expires?:string;subtotal:number;currency:string;can_checkout:boolean;qa_quote_available?:boolean;qa_report_available?:boolean };
+type Order = { id:string;state:string;trip:{airport?:keyof typeof airports;date:string;flight:string;hotel:string};verified?:{hotel:string;terminal:string;localTime:string};due_at?:string;quote_expires?:string;subtotal:number;currency:string;can_checkout:boolean;qa_quote_available?:boolean;qa_report_available?:boolean;qa_automatic_status?:"generating"|"completed"|"timed_out" };
 type History = Pick<Order,"id"|"state"> & {airport?:keyof typeof airports;date:string;flight:string;hotel:string};
 const box="mt-5 rounded-2xl border border-[#cadcd5] bg-white p-5";
 const input="mt-1 block min-h-11 w-full rounded-lg border border-[#829b93] px-3";
@@ -44,7 +44,8 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
     }).catch(e=>{if(!ctl.signal.aborted)setFailure(e.message);});
     return ()=>ctl.abort();
   },[id,revision]);
-  const pending=order?.state==="submitted" || order?.state==="paid";
+  const autoStatus=order?.qa_automatic_status;
+  const pending=order?.state==="submitted" || (order?.state==="paid"&&autoStatus!=="completed"&&autoStatus!=="timed_out");
   useEffect(()=>{
     if(!id||!pending||busy) return;
     let polls=0;
@@ -122,7 +123,9 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
     {failure&&<p role="alert" className="mt-4 text-red-800">{failure}</p>}
     {id ? <section className={box}>
       <a href={base} className="underline">Back to my orders</a>
-      <p className="mt-3 font-semibold" aria-live="polite">{order?states[order.state]:"Loading order…"}</p>
+      <p className="mt-3 font-semibold" aria-live="polite">{autoStatus==="completed"?"Your automatic test report is ready.":
+        autoStatus==="timed_out"?"Test report generation timed out. Do not pay again.":order?states[order.state]:"Loading order…"}</p>
+      {autoStatus&&<a className="mt-3 inline-block underline" href={base+"/automatic?id="+encodeURIComponent(id)}>Open automatic test report</a>}
       {pending&&<p className="mt-2 text-sm text-[#38594e]">
         Bookmark this <a className="underline" href={base+"?id="+encodeURIComponent(id)}>Order link</a> and sign in with
         the same account to {order?.state==="submitted"?"check your quote":"download your report"}.
@@ -140,7 +143,7 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
         <label className="mb-4 flex items-center gap-2"><input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/> I confirm this itinerary and delivery time.</label>
         <button className={button} disabled={!confirm||busy} onClick={()=>void post(api+"?action=checkout",{id,acceptedQuote:true})}>Continue to checkout</button>
       </>:<p>{intakeOpen?"This quote expired. Contact support for a new quote. Do not reuse a checkout link.":"Checkout is paused. Please do not use a previously opened checkout link."}</p>)}
-      {order?.qa_report_available&&order.state==="paid"&&<form className="mb-4" onSubmit={publishFixture}>
+      {order?.qa_report_available&&!autoStatus&&order.state==="paid"&&<form className="mb-4" onSubmit={publishFixture}>
         <label className="block">Fictional Preview report bundle
           <input className={input} type="file" name="bundle" accept=".json,application/json" required/>
         </label>

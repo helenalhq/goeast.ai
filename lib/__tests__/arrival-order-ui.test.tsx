@@ -125,3 +125,15 @@ it("lets an unsupported traveler request their city or airport without sharing t
   expect(url.href).not.toContain("Private");
   expect(fetcher.mock.calls).toHaveLength(1);
 });
+
+it("offers the automatic test download from the original order after payment and hides the manual upload",async()=>{
+  const mocked=await result("paid").json();
+  mocked.order.qa_report_available=true;
+  mocked.order.qa_automatic_status="completed";
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValue(Response.json(mocked)));
+  render(<OrderForm id={id}/>);
+  expect((await screen.findByRole("link",{name:"Open automatic test report"})).getAttribute("href"))
+    .toBe("/shanghai-arrival-check/order/automatic?id="+id);
+  expect(screen.queryByRole("button",{name:"Publish fictional Preview report"})).toBeNull();
+  expect(screen.queryByText(/preparing a report/)).toBeNull();
+});
