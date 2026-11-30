@@ -191,6 +191,13 @@ function file(input:unknown,max:number){
   return typeof input==="string"&&input.length<=Math.ceil(max/3)*4&& input.length%4===0&&/^[A-Za-z0-9+/]+={0,2}$/.test(input)?Buffer.from(input,"base64"):null;
 }
 
+// Dedicated synthetic QA lane. No operator permissions or payment state changes.
+function previewFixture(cfg:Config,owner:string,row:Pick<Row,"trip">){
+  return cfg.mode==="test" && cfg.origin==="https://preview.goeast.ai"
+    && owner===cfg.testBuyer
+    && row.trip.flight==="ZZ0001" && row.trip.hotel==="GOEAST INTERNAL QA - NOT A CUSTOMER";
+}
+
 export async function arrivalBuyer(req:Request){
   const cfg=config(); if(!cfg) return error(404);
   try {
@@ -212,11 +219,28 @@ export async function arrivalBuyer(req:Request){
         return new Response(new Uint8Array(result[artifact]),{headers:{...headers,"content-type":artifact==="pdf"?"application/pdf":"image/png",
           "content-disposition":'attachment; filename="'+(artifact==="pdf"?"GoEast-Arrival-Plan.pdf":"GoEast-Offline-Address.png")+'"'}});
       }
-      const order=await transaction(cfg,c=>one(c,sql.owner,[id,owner]));
-      return order?json({order:{...order,can_checkout:order.can_checkout&&arrivalIntakeOpen(cfg.mode,cfg.origin)}}):error(404);
+      const order=await transaction(cfg,c=>one<Row>(c,sql.owner,[id,owner]));
+      return order?json({order:{...order,can_checkout:order.can_checkout&&arrivalIntakeOpen(cfg.mode,cfg.origin),
+        ...(previewFixture(cfg,owner,order)&&order.state==="submitted"?{qa_quote_available:true}:{})}}):error(404);
     }
     if(!arrivalIntakeOpen(cfg.mode,cfg.origin)) return error(503);
     const input=await body(req); if(!input) return error(400);
+    if(url.searchParams.get("action")==="previewFixtureQuote"){
+      if(cfg.mode!=="test"||cfg.origin!=="https://preview.goeast.ai"||Object.keys(input).length!==1||!isId(input.id))return error(404);
+      return await transaction(cfg,async c=>{
+        const row=await one<Row>(c,sql.lock,[input.id]);
+        if(!row||row.owner_id!==owner||row.product!==cfg.product||!previewFixture(cfg,owner,row))return error(404);
+        if(row.state!=="submitted")return error(409);
+        const place=airports[row.trip.airport], now=Date.now();
+        if(!place)return error(400);
+        const quote=validateQuote(row,{airport:row.trip.airport,hotel:row.trip.hotel,terminal:place.terminals[0],
+          localTime:"17:05",quoteExpires:now+30*60_000,dueAt:now+2*3600_000},now);
+        if(!quote)return error(400);
+        const saved=await one(c,sql.quote,[row.id,{airport:quote.airport,terminal:quote.terminal,localTime:quote.localTime,hotel:quote.hotel},
+          quote.quoteExpires,quote.dueAt]);
+        return saved?json({state:"quoted",id:row.id}):error(409);
+      });
+    }
     if(url.searchParams.get("action")==="checkout"){
       if(!isId(input.id)|| input.acceptedQuote!==true) return error(400);
       const row=await transaction(cfg,async c=>{

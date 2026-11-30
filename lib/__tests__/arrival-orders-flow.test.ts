@@ -287,3 +287,23 @@ it.each([
     expect((await arrivalBuyer(make("orders?id="+id+"&file=pdf"))).status).toBe(401);
   }finally{rmSync(directory,{recursive:true,force:true});}
 },25_000);
+
+it("allows a dedicated Preview buyer to quote only their own synthetic fixture without operator access",async()=>{
+  const ownerQa=randomUUID(); state.userId=ownerQa; vi.stubEnv("ARRIVAL_ORDERS_TEST_BUYER",ownerQa);
+  const init={date:day(12),flight:"ZZ0001",hotel:"GOEAST INTERNAL QA - NOT A CUSTOMER",airport:"PKX",preferences:[],termsAccepted:true};
+  const post=async(input:object)=>(await (await arrivalBuyer(make("orders",input,{"idempotency-key":randomUUID()}))).json()).id as string;
+  const id=await post(init);
+  const real=await post({...init,hotel:"NOT THE QA FIXTURE"});
+  const quote=(key:string,originValue=origin)=>arrivalBuyer(make("orders?action=previewFixtureQuote",{id:key},{origin:originValue}));
+  expect((await quote(real)).status).toBe(404);
+  const other=randomUUID(); state.userId=other; vi.stubEnv("ARRIVAL_ORDERS_TEST_BUYER",other);
+  expect((await quote(id)).status).toBe(404);
+  state.userId=ownerQa; vi.stubEnv("ARRIVAL_ORDERS_TEST_BUYER",ownerQa);
+  expect((await quote(id,"https://wrong.example")).status).toBe(403);
+  expect((await quote(id)).status).toBe(200);
+  expect((await (await arrivalBuyer(make("orders?id="+id))).json()).order).toMatchObject({state:"quoted",verified:{airport:"PKX",terminal:"Main terminal"}});
+  expect((await quote(id)).status).toBe(409);
+  vi.stubEnv("VERCEL_ENV","production");
+  expect((await quote(id)).status).toBe(404);
+  vi.stubEnv("VERCEL_ENV","preview");
+});
