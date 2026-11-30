@@ -1,4 +1,5 @@
 "use client";
+import ArrivalCoverageLink from "@/components/arrival-coverage-link";
 import airports from "@/lib/arrival-airports.json";
 import { logEvent } from "@/lib/analytics";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -160,7 +161,16 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
             {Object.entries(airports).map(([code,place])=><option key={code} value={code}>{place.name} ({code})</option>)}
           </select>
         </label>}
-        <label className="mt-4 block">{fiveCity?"Arrival date (China local time)":"Arrival date in Shanghai"} <input className={input} name="date" type="date" required/></label>
+        <p className="mt-2 text-sm text-[#38594e]">
+          Don’t see your airport? <ArrivalCoverageLink className="font-semibold underline underline-offset-4"/>
+        </p>
+        <div className="mt-4">
+          <label htmlFor="arrival-date">{fiveCity?"Arrival date (China local time)":"Arrival date in Shanghai"}</label>
+          <input className={input} id="arrival-date" name="date" type="text" placeholder="YYYY-MM-DD"
+            pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}" maxLength={10} spellCheck={false} autoComplete="off"
+            aria-describedby="arrival-date-format" required/>
+          <p id="arrival-date-format" className="mt-1 text-sm text-[#38594e]">Use year-month-day, like 2027-03-18.</p>
+        </div>
         <label className="mt-4 block">Flight number <input className={input} name="flight" required maxLength={12} autoCapitalize="characters" placeholder="e.g. CX368"/></label>
         <label className="mt-4 block">Full hotel name or address <input className={input} name="hotel" required maxLength={120}/></label>
         <p className="mt-1 text-sm">Do not include passport numbers, booking codes, or payment details.</p>

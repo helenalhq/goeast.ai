@@ -1,3 +1,4 @@
+import ArrivalCoverageLink from "@/components/arrival-coverage-link";
 import { arrivalFiveCityVisible, arrivalLiveIntakeVisible } from "@/lib/arrival-orders-runtime";
 import { ARRIVAL_HUB, SHANGHAI_SAMPLE, arrivalMetadata, cityArrivalPath } from "@/lib/arrival-guides";
 import Link from "next/link";
@@ -35,6 +36,7 @@ export default function ArrivalPage() {
               <h1 className="mt-3 max-w-[21ch] text-balance text-4xl font-bold leading-tight tracking-tight sm:text-5xl">{fiveCity?"From the airport to your hotel, even without signal.":"From Pudong Airport to your hotel, even without signal."}</h1>
               <p className="mt-4 max-w-lg text-base leading-relaxed text-[#e0eeec] sm:text-lg">Know which route fits your arrival and what to do if your flight is late, your phone won’t connect or your payment fails.</p>
               {fiveCity&&<p className="mt-3 text-sm text-[#e0eeec]">Shanghai (PVG, SHA), Beijing (PEK, PKX), Guangzhou (CAN), Chongqing (CKG), and Chengdu (TFU, CTU).</p>}
+              <p className="mt-2 text-sm text-[#e0eeec]">Don’t see your destination? <ArrivalCoverageLink className="font-semibold text-white underline underline-offset-4" /></p>
               <p className="mt-5 text-2xl font-bold text-white">US$12.90 <span className="text-sm font-normal text-[#d1e4e0]">per trip · one-time price, no subscription</span></p>
               <p className="mt-1.5 text-sm text-[#e0eeec]">{liveIntake ? "Submit your itinerary for review before paying. We’ll show the delivery deadline for your trip." : "Orders are not open yet. No payment or trip details are collected on this page."}</p>
               <div className="mt-5 flex flex-wrap gap-3">
