@@ -1,3 +1,4 @@
+import { verifiedPreviewRefund } from "./arrival-auto-refund-recovery.mjs";
 import { armArrivalTestSettlement } from "./arrival-auto-payment-bridge.mjs";
 import { ArrivalDelivery } from "./arrival-auto-delivery.mjs";
 import { allowAutomaticPreview, automaticPreviewRead } from "./arrival-auto-preview-http.mjs";
@@ -472,6 +473,27 @@ export async function arrivalOperator(req:Request){
     }
     return result;
   } catch{console.warn("[arrival-orders] operator operation failed");return error(503);}
+}
+
+/** Reconcile an actual full provider refund without relying on webhook replay. Preview test fixture only. */
+export async function reconcileArrivalPreviewRefund(id:string,transactionId:string){
+  const cfg=config();
+  if(!cfg||cfg.mode!=="test"||!allowAutomaticPreview(process.env)||process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT!=="yes"||
+    !isId(id)||!providerId(transactionId,"tran_")) return false;
+  const matches=(row:Row|null)=>!!row&&["paid","ready"].includes(row.state)&&row.transaction_id===transactionId&&
+    row.product===cfg.product&&previewFixture(cfg,row.owner_id,row);
+  const row=await transaction(cfg,c=>one<Row>(c,sql.byId,[id]));
+  if(!matches(row))return false;
+  const payment=await provider(cfg,"transactions?transaction_id="+encodeURIComponent(transactionId));
+  if(!verifiedPreviewRefund(row,payment))return false;
+  return transaction(cfg,async c=>{
+    await c.query(sql.lockPayment,[transactionId]);
+    const latest=await one<Row>(c,sql.lock,[id]);
+    if(!matches(latest)||!verifiedPreviewRefund(latest,payment))return false;
+    await c.query(sql.block,[transactionId,"reconciled:"+transactionId,"refund.created"]);
+    await c.query(sql.revoke,[transactionId]);
+    return true;
+  });
 }
 
 export async function arrivalWebhook(req:Request){

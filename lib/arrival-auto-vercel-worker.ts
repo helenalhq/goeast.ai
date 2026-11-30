@@ -53,6 +53,20 @@ export async function recoverVercelArrivalQA(origin:string,token:string){
   const {pool,env,settings}=runtime;
   const {rows:[row]}=await pool.query("select arrival_auto_preview.consume_recovery_token($1) as allowed",[token]);
   if(row?.allowed!==true)return false;
+  // Only a recently settled real Test charge is polled; synthetic scheduler fixtures are excluded.
+  try{
+    const {rows:[candidate]}=await pool.query(`with next as (
+      select order_id from arrival_auto_preview.jobs
+      where event_id~'^tran_[A-Za-z0-9]+$' and paid_at>now()-interval '24 hours'
+        and (refund_checked_at is null or refund_checked_at<=now()-interval '5 minutes')
+      order by refund_checked_at nulls first,paid_at,order_id limit 1 for update skip locked
+    ) update arrival_auto_preview.jobs j set refund_checked_at=now()
+      from next n where j.order_id=n.order_id returning j.order_id,j.event_id`);
+    if(candidate){
+      const {reconcileArrivalPreviewRefund}=await import("./arrival-orders-runtime");
+      await reconcileArrivalPreviewRefund(candidate.order_id,candidate.event_id);
+    }
+  }catch{console.warn("[arrival-auto-preview] Test refund reconciliation pending");}
   await work(new ArrivalDelivery(pool,"preview"),env,settings,null);
   return true;
 }

@@ -46,7 +46,7 @@ it("only schedules due settled fixtures and sends a single-use credential to the
       CREATE SCHEMA arrival_auto_preview; CREATE SCHEMA cron; CREATE SCHEMA net;
       CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE ROLE goeast_arrival_preview_worker;
       CREATE TABLE arrival_auto_preview.jobs(qa_trip jsonb,event_id text,state text,paid_at timestamptz,deadline timestamptz,
-      lease_until timestamptz,notice_receipt uuid,notice_retry_after timestamptz,notice_first_attempt timestamptz);
+      lease_until timestamptz,refund_checked_at timestamptz,notice_receipt uuid,notice_retry_after timestamptz,notice_first_attempt timestamptz);
       CREATE TABLE cron.test_calls(name text, cadence text, command text);
       CREATE FUNCTION cron.schedule(text,text,text) RETURNS int LANGUAGE SQL AS
         $$ INSERT INTO cron.test_calls VALUES($1,$2,$3); SELECT 1 $$;
@@ -58,10 +58,10 @@ it("only schedules due settled fixtures and sends a single-use credential to the
     expect((await db.query("select * from cron.test_calls")).rows).toEqual([{name:"goeast-arrival-qa-recovery",cadence:"* * * * *",command:"select arrival_auto_preview.kick_recovery()"}]);
     await db.exec(`INSERT INTO arrival_auto_preview.jobs(qa_trip,event_id,state,paid_at,deadline,lease_until) VALUES
       (null,'tran_other','generating',now(),now()+interval '25 min',null),
-      ('{}','tran_leased','generating',now(),now()+interval '25 min',now()+interval '4 min')`);
+      ('{}','tran_QA_leased','generating',now(),now()+interval '25 min',now()+interval '4 min')`);
     await db.exec("SELECT arrival_auto_preview.kick_recovery()");
     expect((await db.query("select * from net.test_calls")).rows).toEqual([]);
-    await db.exec("UPDATE arrival_auto_preview.jobs SET lease_until=now()-interval '1 second' where event_id='tran_leased'; SELECT arrival_auto_preview.kick_recovery()");
+    await db.exec("UPDATE arrival_auto_preview.jobs SET lease_until=now()-interval '1 second' where event_id='tran_QA_leased'; SELECT arrival_auto_preview.kick_recovery()");
     const {rows:[call]}=await db.query<{url:string;body:object;headers:{Authorization:string}}>("select * from net.test_calls");
     expect(call).toMatchObject({url:path,body:{}});
     expect(call.headers.Authorization).toMatch(/^Bearer [a-f0-9]{64}$/);

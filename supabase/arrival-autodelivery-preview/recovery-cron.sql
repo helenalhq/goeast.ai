@@ -1,7 +1,7 @@
 -- Apply only to verified GoEast Preview after the canonical deployment and recovery-auth.sql.
--- Requires pg_cron and pg_net. Remove with SELECT cron.unschedule('goeast-arrival-qa-recovery').
+-- Requires pg_cron, pg_net, and refund-poll-auth.sql. Remove with SELECT cron.unschedule('goeast-arrival-qa-recovery').
 BEGIN;
-CREATE FUNCTION arrival_auto_preview.kick_recovery()
+CREATE OR REPLACE FUNCTION arrival_auto_preview.kick_recovery()
 RETURNS void LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 DECLARE
   t timestamptz:=clock_timestamp();
@@ -13,6 +13,8 @@ BEGIN
     WHERE qa_trip IS NOT NULL AND left(event_id,5)='tran_'
       AND ((state='generating' AND paid_at<=t AND
              (deadline<=t OR lease_until IS NULL OR lease_until<=t))
+        OR (event_id~'^tran_[A-Za-z0-9]+$' AND paid_at>t-interval '24 hours'
+          AND (refund_checked_at IS NULL OR refund_checked_at<=t-interval '5 minutes'))
         OR (state='completed' AND notice_receipt IS NULL
           AND (notice_retry_after IS NULL OR notice_retry_after<=t)
           AND (notice_first_attempt IS NULL OR notice_first_attempt>t-interval '20 hours')))
