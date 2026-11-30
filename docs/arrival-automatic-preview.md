@@ -14,3 +14,15 @@ Scope: no new payment provider, no production payment/config changes, no submiss
 ## Executable slice in this branch
 
 `node scripts/prove-arrival-automation.mjs /tmp/new-arrival-qa-directory` runs the matching/eligibility checks with synthetic fixtures, invokes the existing PDF/Chinese-address renderer automatically for both airports, and verifies airport-specific text and artifact hashes. Evidence is deliberately fictional. The quoted rendering times cover local computation only. The live data adapters, durable worker, order UI and completion email integration are not included in this slice.
+
+## Public source feasibility (2026-11-30)
+
+| Source | Verified capability | Fail-closed boundary |
+| --- | --- | --- |
+| [Shanghai Airport flight board](https://www.shairport.com/flights/) | Visible date controls: yesterday, today, tomorrow. Passenger arrivals can be filtered; time is Beijing time. | The controls are not proof of an actual flight/terminal or a stable service API. Do not use the aviation cargo portal as a passenger feed. No far-future confirmation on this source. |
+| [Daxing Airport flight board](https://wechat.bdia.com.cn/flight) | Visible date controls: yesterday, today, tomorrow. The international search asks for origin-city departure date. | The raw public page is a client-rendered shell in the direct fetch. Do not parse stale indexed rows, confuse departure date with arrival date, or assume an east/west exit is a terminal ID. |
+| [Shanghai Airport taxi page (Chinese)](https://www.shairport.com/pudong/czc/) | PVG T1 Door 12, T2 Door 26, listed 24h. | An [older English airport page](https://www.shairport.com/enpd/czc/index.html) says T2 Door 25; do not use that as fallback. A published 24h listing does not guarantee actual availability or street access at the hotel. |
+| [Beijing municipal Daxing taxi page](https://zdzqgw.beijing.gov.cn/zqfw/bjdxgjjc/bjdxgjjcjb/202410/t20241012_3917955.html) | Terminal level 1 curbside, with Beijing and Hebei queues distinguished. | Page confirms location, not overnight service hours. A 24h information desk is not evidence that the taxi route is operating. |
+| [Hyatt Shanghai property list](https://www.hyatt.com/destinations/shanghai) | Park Hyatt Shanghai is 100 Century Avenue; Grand Hyatt Shanghai is 88 Century Avenue. | Do not use fuzzy brand match. Check the exact location, Chinese address and current dialable phone before rendering. A brochure can carry an outdated phone number. |
+
+The first prechecks in `lib/arrival-public-source-checks.mjs` constrain public-board lookups and recognize only the verified transport statements above. They are unconnected to the public product. Passing the date check means **eligible to look up**, not verified, and recognizing a taxi location does not enable checkout. To use a board for customer orders, obtain a permitted repeatable source with exact flight/airport/arrival-local-date/terminal coverage and validate it through representative cases. Without that, offer free guidance or invite the traveler back closer to arrival; do not collect payment for an unsupported trip.
