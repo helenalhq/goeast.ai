@@ -54,3 +54,8 @@ The single-job worker control path now expires old jobs, claims a lease, obtains
 
 ### Existing Preview database installation (2026-11-30)
 The queue and column-limited reader policy were installed transactionally on the existing `preview.goeast.ai` Supabase project. A follow-up catalog query confirmed the table exists, row-level filtering is enabled, the Preview web role can select status but cannot write jobs, and no test rows were left. Supabase SQL Editor does not allow impersonating the runtime role; confirm owner and non-owner through the deployed Preview reader after a synthetic job is seeded, rather than granting the editor membership. The regression test applies both checked-in SQL files and exercises those restrictions in PGlite. This does not enable generation or release the paid product.
+
+### Renderer connection checkpoint
+- Extract the immutable QA recipe builder so a job worker can resolve a claimed UUID from the allowlisted fictional set. Reject unknown IDs and reviewed recipes before invoking Python.
+- Invoke the existing renderer after the job is claimed, in a fresh temp directory. Require an exact matching QA manifest and both artifact hashes, then use the existing fenced publish.
+- Rehearse all eight through the real renderer, reopen the store and check expiry plus owner-only exact bytes. This is a local rehearsal; hosted worker credentials, payment input and email remain separate acceptance gates.
