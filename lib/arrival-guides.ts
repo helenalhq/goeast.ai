@@ -16,8 +16,8 @@ export const arrivalCities: City[] = [
     slug: "shanghai", name: "Shanghai",
     summary: "Pudong (PVG) and Hongqiao (SHA) are on different sides of Shanghai. Check the airport code before you choose a route or give your hotel an arrival estimate.",
     airports: [
-      { code: "PVG", name: "Pudong International Airport", chinese: "上海浦东国际机场", option: "Metro Line 2 is a daytime option toward central Shanghai. Check the last usable connection to your hotel, not just the last train out of the airport.", source: "https://english.shanghai.gov.cn/en-Individuals-Transportation-PublicTransport/20260813/7366238930024ac8b22e5adf82217bd8.html" },
-      { code: "SHA", name: "Hongqiao International Airport", chinese: "上海虹桥国际机场", option: "Start with Line 10 at Terminal 1. Terminal 2 also has Line 2; Hongqiao Railway Station is a separate stop, so do not follow a railway-station pin to meet a driver at the terminal.", source: "https://english.shanghai.gov.cn/en-Individuals-Transportation-PublicTransport/20260813/7366238930024ac8b22e5adf82217bd8.html" },
+      { code: "PVG", name: "Pudong International Airport", chinese: "上海浦东国际机场", option: "Metro Line 2 is a daytime option toward central Shanghai. Check the last usable connection to your hotel, not just the last train out of the airport.", source: "https://www.shairport.com/enpd/dimianjiaotong/index.html" },
+      { code: "SHA", name: "Hongqiao International Airport", chinese: "上海虹桥国际机场", option: "Start with Line 10 at Terminal 1. Terminal 2 also has Line 2; Hongqiao Railway Station is a separate stop, so do not follow a railway-station pin to meet a driver at the terminal.", source: "https://www.shairport.com/enhq/gdjt/index.html" },
     ],
     late: "If baggage claim or a delay makes your final metro connection unlikely, go to the signed official taxi queue at your terminal. Show your hotel’s Chinese name, branch and street address; check payment before departure.",
     question: "Does the Airport Link Line go directly to Hongqiao Terminal 1?",

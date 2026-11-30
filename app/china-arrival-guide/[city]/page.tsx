@@ -52,6 +52,12 @@ export default async function CityArrivalGuide({ params }: Props) {
           </article>)}
         </div>
       </section>
+      {city.slug === "shanghai" && <section className="rounded-xl border border-sand bg-white p-5" aria-labelledby="shanghai-metro-fares">
+        <h2 id="shanghai-metro-fares" className="text-xl font-bold">Check your Shanghai Metro fare</h2>
+        <p className="mt-2 leading-relaxed">Shanghai Metro changed its fares on December 1, 2026. For Line 2, use the bilingual fare finder linked from the official notice. Tap the language icon and select your starting and destination stations for the current fare.</p>
+        <p className="mt-3 leading-relaxed">At Hongqiao Terminal 2, making an eligible out-of-station transfer between metro lines? Keep and rescan your paper QR metro ticket at the next entrance. If you’re taking the Airport Link Line instead, buy a separate Airport Link ticket.</p>
+        <p className="mt-3 text-sm"><a href="https://english.shanghai.gov.cn/en-Latest-WhatsNew/20261124/4aca2228b08a463c8dd110794cb5fb0d.html" className="font-semibold text-[#12564b] underline underline-offset-4">Shanghai Metro fare finder and ticket instructions (English)</a></p>
+      </section>}
       <section className="rounded-xl border border-sand bg-white p-5" aria-labelledby="late">
         <h2 id="late" className="text-xl font-bold">What if I land after the last train?</h2>
         <p className="mt-2 leading-relaxed">{city.late}</p>
@@ -64,7 +70,7 @@ export default async function CityArrivalGuide({ params }: Props) {
           <li>If the train connection is uncertain, follow the official taxi signs at your actual terminal. Confirm how you can pay before the ride.</li>
           <li>Before you fly, save the hotel’s Chinese name, street address and phone number offline. Ask the hotel how to handle late check-in.</li>
         </ol>
-        <p className="mt-3 text-sm"><a href="https://www.shairport.com/enpd/czc/index.html" className="font-semibold text-[#12564b] underline underline-offset-4">Pudong Airport’s official taxi information</a></p>
+        <p className="mt-3 text-sm"><a href="https://www.shairport.com/pudong/czc/" className="font-semibold text-[#12564b] underline underline-offset-4">Pudong Airport taxi pickup by terminal (Chinese)</a></p>
         <p className="mt-4 text-sm">Already booked your flight and hotel at PVG? <Link href={SHANGHAI_SAMPLE} className="font-bold text-[#12564b] underline underline-offset-4">See a personalized Shanghai airport-to-hotel plan</Link> for US$12.90 one time. Submitting your itinerary for review is free. <Link href={SHANGHAI_SAMPLE+"#examples"} className="font-semibold text-[#12564b] underline underline-offset-4">View the free samples.</Link></p>
       </section>}
       <section className="rounded-xl border border-sand bg-white p-5" aria-labelledby="local-question">
