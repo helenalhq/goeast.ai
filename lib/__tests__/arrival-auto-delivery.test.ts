@@ -55,6 +55,19 @@ describe("automatic arrival durable QA delivery", () => {
     const result = await db.query("select order_id, notice_state from arrival_auto_preview.jobs where notice_state = 'pending'");
     expect(result.rows).toEqual([{order_id:input.orderId,notice_state:"pending"}]);
   });
+  it("limits the Preview web role to its signed-in owner's rows and denies writes", async () => {
+    await jobs.enqueue(input);
+    await db.exec("create role goeast_arrival_orders_runtime");
+    await db.exec(readFileSync("supabase/arrival-autodelivery-preview/reader.sql","utf8"));
+    await db.exec("set role goeast_arrival_orders_runtime");
+    try {
+      expect((await db.query("select order_id,state from arrival_auto_preview.jobs")).rows).toEqual([]);
+      await db.query("select pg_catalog.set_config('arrival_auto_preview.owner', $1, false)",[input.ownerId]);
+      expect((await db.query("select order_id,state from arrival_auto_preview.jobs")).rows).toEqual([{order_id:input.orderId,state:"generating"}]);
+      await expect(db.query("update arrival_auto_preview.jobs set state='timed_out'")).rejects.toThrow(/permission denied/);
+      await expect(db.query("select event_id from arrival_auto_preview.jobs")).rejects.toThrow(/permission denied/);
+    } finally {await db.exec("reset role");}
+  });
   it("cannot publish at the deadline even after a lease claim", async () => {
     await jobs.enqueue(input);
     const claim = (await jobs.claim(t(29)))!;
