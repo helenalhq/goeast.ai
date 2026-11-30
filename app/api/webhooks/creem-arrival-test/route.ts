@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { arrivalWebhook } from "@/lib/arrival-orders-runtime";
-import { OFFER } from "@/lib/arrival-order-binding.mjs";
+import { OFFER, isCreemMode, providerId } from "@/lib/arrival-order-binding.mjs";
 
 export const runtime="nodejs";
 export const maxDuration=45;
@@ -39,13 +39,21 @@ export async function POST(request:Request){
     const expected=createHmac("sha256",secret).update(original).digest();
     if(!timingSafeEqual(expected,Buffer.from(signature,"hex"))) return response(401,{error:"invalid signature"});
     const body=new TextDecoder("utf-8",{fatal:true}).decode(original);
-    const event=JSON.parse(body) as {eventType?:string;object?:{mode?:string;product?:string|{id?:string};metadata?:{offer_id?:string}}}|null;
+    const event=JSON.parse(body) as {eventType?:string;object?:{mode?:string;product?:string|{id?:string};metadata?:{offer_id?:string};transaction?:{mode?:string;id?:string}}}|null;
     const o=event?.object;
+    const formal=()=>arrivalWebhook(new Request(request.url,{method:"POST",headers:{"content-type":"application/json","creem-signature":signature},body:new Uint8Array(original)}));
+    if(event?.eventType==="refund.created"||event?.eventType==="dispute.created"){
+      const tx=o?.transaction;
+      if(!providerId(tx?.id,"tran_")||(o?.mode!=null&&!isCreemMode(o.mode,"test"))||
+         (tx?.mode!=null&&!isCreemMode(tx.mode,"test"))) return response(200,{ignored:true});
+      if(process.env.ARRIVAL_ORDERS_MODE!=="test") return response(503,{error:"arrival orders Test disabled"});
+      return formal();
+    }
     if(event?.eventType!=="checkout.completed"||o?.mode!=="test"||
       (typeof o.product==="string"?o.product:o.product?.id)!==sku) return response(200,{ignored:true});
     if(o?.metadata?.offer_id===OFFER){
       if(process.env.ARRIVAL_ORDERS_MODE!=="test") return response(503,{error:"arrival orders Test disabled"});
-      return arrivalWebhook(new Request(request.url,{method:"POST",headers:{"content-type":"application/json","creem-signature":signature},body:new Uint8Array(original)}));
+      return formal();
     }
     if(o?.metadata?.offer_id!=="shanghai_arrival_qa") return response(200,{ignored:true});
     if(!fixedTarget.test(target)) return response(503,{error:"test relay unconfigured"});

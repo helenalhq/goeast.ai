@@ -41,7 +41,13 @@ it.each(["authorized", "wrong-owner", "production", "wrong-project", "ordinary-t
         expect(lookup?.(orderId)?.trip).toMatchObject({flight:"ZZ0001",terminal:"T1"});
         return {pdf:fakeFile(Buffer.from("%PDF-qa")),png:fakeFile(Buffer.from([137,80,78,71,13,10,26,10,1]))};
       });
-      await expect(runSettledArrivalPreview({db,settings,env,fetchImpl,renderRecipe})).resolves.toEqual({generation:"completed",notice:"accepted"});
+      const time=Date.now()+3000;
+      const clock=()=>new Date(time);
+      const crashed=vi.fn(async()=>{throw new Error("Transient renderer outage")});
+      await expect(runSettledArrivalPreview({db,settings,env,fetchImpl,clock,renderRecipe:crashed})).resolves.toEqual({generation:"retry_pending",notice:"idle"});
+      expect(fetchImpl).not.toHaveBeenCalled();
+      await expect(runSettledArrivalPreview({db,settings,env,fetchImpl,clock,renderRecipe})).resolves.toEqual({generation:"idle",notice:"idle"});
+      await expect(runSettledArrivalPreview({db,settings,env,fetchImpl,clock:()=>new Date(time+6*60_000),renderRecipe})).resolves.toEqual({generation:"completed",notice:"accepted"});
       await expect(runSettledArrivalPreview({db,settings,env,fetchImpl})).resolves.toEqual({generation:"idle",notice:"idle"});
       expect(fetchImpl).toHaveBeenCalledTimes(1);
       await db.exec("RESET ROLE; BEGIN; SET LOCAL ROLE goeast_arrival_orders_runtime;");
@@ -53,7 +59,8 @@ it.each(["authorized", "wrong-owner", "production", "wrong-project", "ordinary-t
       await db.exec("COMMIT");
 
       await db.exec("BEGIN; SET LOCAL ROLE goeast_arrival_orders_runtime;");
-      await db.query("UPDATE arrival_orders.orders SET state='revoked' WHERE id=$1",[id]);
+      await db.query("INSERT INTO arrival_orders.blocks(transaction_id,event_id,reason) VALUES ('tran_test','evt_refund_test','refund.created')");
+      await db.query("UPDATE arrival_orders.orders SET state='revoked' WHERE transaction_id='tran_test'");
       await db.exec("COMMIT");
       expect(await jobs()).toEqual([]);
     }

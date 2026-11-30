@@ -15,7 +15,7 @@ function setup(){
 function req({url=origin,body=JSON.stringify(payload),sig=createHmac("sha256",secret).update(body).digest("hex")}={}){
   return new Request(url,{method:"POST",headers:{"creem-signature":sig,"x-vercel-oidc-token":"platform-identity","content-type":"application/json"},body});
 }
-afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();});
+afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();vi.clearAllMocks();});
 describe("isolated Creem Arrival Test relay",()=>{
   it("rejects off-host, non-preview, and unsigned POSTs without network access",async()=>{
     setup();const upstream=vi.fn();vi.stubGlobal("fetch",upstream);
@@ -46,6 +46,22 @@ describe("isolated Creem Arrival Test relay",()=>{
       return Response.json({received:true});
     });
     expect((await POST(req({body}))).status).toBe(200);
+    expect(formal).toHaveBeenCalledTimes(1);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+  it.each(["refund.created","dispute.created"])("relays a signed Test %s without checkout-only fields",async eventType=>{
+    setup(); vi.stubEnv("ARRIVAL_ORDERS_MODE","test");
+    const upstream=vi.fn();vi.stubGlobal("fetch",upstream);
+    const body=JSON.stringify({id:"evt_qa",eventType,object:{transaction:{id:"tran_qa"}}});
+    formal.mockImplementation(async(request:Request)=>{
+      expect(await request.text()).toBe(body);
+      return Response.json({received:true});
+    });
+    expect((await POST(req({body}))).status).toBe(200);
+    expect(formal).toHaveBeenCalledTimes(1);
+    const live=JSON.stringify({id:"evt_bad",eventType,object:{mode:"live",transaction:{id:"tran_qa",mode:"live"}}});
+    expect(await (await POST(req({body:live}))).json()).toEqual({ignored:true});
+    expect((await POST(req({body,sig:"0".repeat(64)}))).status).toBe(401);
     expect(formal).toHaveBeenCalledTimes(1);
     expect(upstream).not.toHaveBeenCalled();
   });

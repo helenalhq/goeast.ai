@@ -41,6 +41,23 @@ export async function advanceVercelArrivalQA(id:string,origin:string){
   const store=new ArrivalDelivery(pool,"preview");
   const start=await store.deliveryOutcome(id);
   if(!start||start.state==="timed_out"||start.accepted)return true;
+  await work(store,env,settings,id);
+  const end=await store.deliveryOutcome(id);
+  return !end||end.state==="timed_out"||end.accepted;
+}
+
+/** Independent Preview recovery. The token authorizes one job/notice sweep, not any order mutation. */
+export async function recoverVercelArrivalQA(origin:string,token:string){
+  const runtime=worker(origin);
+  if(!runtime) throw new Error("Preview worker unavailable");
+  const {pool,env,settings}=runtime;
+  const {rows:[row]}=await pool.query("select arrival_auto_preview.consume_recovery_token($1) as allowed",[token]);
+  if(row?.allowed!==true)return false;
+  await work(new ArrivalDelivery(pool,"preview"),env,settings,null);
+  return true;
+}
+
+async function work(store:ArrivalDelivery,env:NodeJS.ProcessEnv,settings:NonNullable<ReturnType<typeof arrivalNoticeSettings>>,id:string|null){
   await runArrivalPreviewJob({
     jobs:{expire:(now:Date)=>store.expire(now,id),claim:(now:Date)=>store.claim(now,id),complete:store.complete.bind(store)},
     render:async(claimed:string)=>renderVercelArrivalQA(claimed,{env,trip:await store.readSettledQATrip(claimed)}),
@@ -49,6 +66,4 @@ export async function advanceVercelArrivalQA(id:string,origin:string){
     claimCompletionNotice:(now:Date)=>store.claimCompletionNotice(now,id),
     recordCompletionNotice:store.recordCompletionNotice.bind(store),
   },settings,env});
-  const end=await store.deliveryOutcome(id);
-  return !end||end.state==="timed_out"||end.accepted;
 }
