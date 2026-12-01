@@ -19,13 +19,16 @@ use its live rollout steps for this automatic product.
   Do not override a supplied incompatible value or use the rule at PEK/PVG.
   The topology rule expires December 31 for re-review. This rule does not
   establish gate, curb position, taxi availability, or authority to charge.
-- PKX ground packet to verify next: Hilton's own listing confirms exact BJSDXGI,
-  北京市大兴区苑景西二路2号院1号楼1-9层, +86 10 5084 9999.
-  Beijing's station-area authority documents a first-floor taxi curb and separate
-  Beijing/Hebei queues; its airport bulletin and the 2026 summer guide should be
-  checked together before promising a door or an hour. The Beijing Railway
-  Station line runs around the clock but does not provide a hotel last leg.
-  Do not substitute app-based pickup, hotel desk hours, or guarantee availability.
+- PKX follow-up: the SQ810 December 1 completed flight is corroborated by
+  a secondary dated replay; neither the airline nor the airport's live lookup
+  yielded a new exact-date operational row in this check. Hilton's own listing
+  confirms BJSDXGI, 北京市大兴区苑景西二路2号院1号楼1-9层, +86 10 5084 9999,
+  and a shuttle without verified times. Official sources establish the
+  first-floor taxi curb and 24-hour international-arrivals service desk, not
+  taxi hours or confirmed transfer to the hotel. Exact sources and exclusions
+  are in `arrival-content-qa-2026-12-01.md`. Local regressions check that a
+  valid terminal-topology fallback, historical row, or taxi location alone
+  cannot unlock PKX checkout. No provider quota used for this follow-up.
 - Other public QA: exact-date sourced offline examples exist for SHA, PEK and
   CAN but lack the actual online path. CKG, TFU and CTU still have unresolved
   dated flight or destination-specific ground details. See

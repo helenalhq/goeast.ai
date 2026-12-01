@@ -48,3 +48,20 @@ Local rule: only explicit date-specific scheduled/estimated evidence can satisfy
   and late transport. Score exact local arrival date, operating carrier, IATA,
   terminal, status and freshness independently. Unknown/conflicting statuses or
   terminal must decline paid automation instead of filling from the timetable.
+
+## PKX evidence packet: Dec 1 UTC, internal and not valid for checkout
+
+| Claim | Observation and source | Evidence limit |
+|---|---|---|
+| Date and physical flight | [Singapore Airlines winter schedule](https://www.singaporeair.com/zh_CN/cn/plan-travel/local-promotions/cn-exCN/) lists SQ810 SIN → PKX at 00:30 → 06:35. [Dec 1 playback from Flightradar24](https://www.flightradar24.com/data/playback/42ca46cd) corroborates the completed Dec 1 leg and labels landing 06:27 local. [FlightStats board](https://www.flightstats.com/v2/flight-tracker/SQ/810) showed 06:34 actual arrival when checked for Dec 1; the link rolls forward. | Different event labels/times, not an established exit time. The dated row is secondary historical evidence, not a provider observation for a fresh booking. Neither the [airport's dated lookup](https://wechat.bdia.com.cn/flight) nor [SIA flight status](https://www.singaporeair.com/flight-status) yielded a verified exact dated row in this check. |
+| Arrival building only | [CAAC announcement](https://www.caac.gov.cn/English/News/202305/t20230515_219345.html) and [ICAO workshop bulletin §3](https://www.icao.int/sites/default/files/APAC/APAC-FPP/FPP%20Training/FPP%20Training%20in%202024/Charting-Coding%20Workshop/Attachment-D-Workshop-Bulletin.pdf) document one passenger terminal. Airport topology can fill a genuinely blank terminal for a verified PKX leg, through Dec 31 subject to re-review. | SIN Terminal 3 is departure, not the PKX arrival building. The topology establishes neither gate nor curb, and does not rescue missing or stale flight evidence. |
+| Exact hotel | [Hilton China](https://www.hilton.com.cn/zh-cn/hotels/bjsdxgi-hilton-garden-inn-beijing-daxing-international-airport): 北京大兴国际机场希尔顿花园酒店, 北京市大兴区苑景西二路2号院1号楼1-9层, +86 10 5084 9999. [Hilton English property amenities](https://www.hilton.com/en/hotels/bjsdxgi-hilton-garden-inn-beijing-daxing-international-airport/hotel-info/) lists a complimentary PKX shuttle and 15:00 check-in. | No verified pickup instructions, operating hours, booking hold, or early check-in. Do not conflate with Hilton's other Daxing properties. |
+| Taxi and no-app assistance | [Station-area authority](https://zdzqgw.beijing.gov.cn/zqfw/bjdxgjjc/bjdxgjjcjb/202410/t20241012_3917955.html) confirms terminal level 1, east/west Beijing-bound queues, central Hebei queue. [2026 summer guide](https://xinwen.bjd.com.cn/content/s6a695acfd5de3eb73510a08f.html) places the curb outside Doors 18–20. [Beijing's airport service update](https://www.beijing.gov.cn/ywdt/gqrd/202509/t20250925_4210432.html) describes a 24-hour Beijing Service desk at international arrivals for ground-transport help. | Desk hours do not prove curb staffing, a taxi taking this short trip, fare or availability. No vehicle was booked. The [24h airport bus](https://english.beijing.gov.cn/latest/news/202608/t20260807_4813112.html) goes to Beijing Railway Station, not this airport hotel. [Ride-hailing](https://www.beijing.gov.cn/fuwu/bmfw/sy/jrts/202609/t20260915_4864752.html) is separate, requires a ride order and does not prove curb-side taxi service. |
+
+Result: leave PKX paid orders on hold. A local fixture exercises a correctly
+dated near-midnight-UTC response with blank arrival terminal, a missing ground
+time window, and rejection of both a historical arrival and an otherwise
+plausible PKX checkout. The public replay was not used as a live provider
+response. Next positive check needs a fresh flight on the exact range the
+provider serves, and documented taxi service for the estimated post-customs
+window or a usable hotel shuttle with known terms for that window.

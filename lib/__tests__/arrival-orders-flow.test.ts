@@ -26,6 +26,7 @@ vi.mock("../arrival-preview-auth",async importOriginal=>({
 const owner="5bcab979-8b67-414a-a26a-9e78b52bcc0a", another="5bcab979-8b67-414a-a26a-9e78b52bcc0b";
 const origin="https://preview.goeast.ai", secret="qa-signature-only-repeated-for-local-test";
 const token="isolated-operator-token-for-tester-only", product="prod_ExampleArrival";
+const qaHotel="GOEAST INTERNAL QA - NOT A CUSTOMER";
 const day=(delta:number)=>new Date(Date.now()+8*3600000+delta*86400000).toISOString().slice(0,10);
 function make(path:string,body?:object,headers:Record<string,string>={}){
   return new Request(origin+"/api/arrival-orders/"+path,{method:body?"POST":"GET",
@@ -83,7 +84,7 @@ it("links real route code, local Postgres, signed payment models, rendered packe
       const req=JSON.parse(String(opts.body));
       const key=new Headers(opts.headers).get("Idempotency-Key")??"";
       expect(req.to).toEqual(["internal@example.test"]);
-      expect(JSON.stringify(req)).not.toMatch(/DX118|Park Hyatt|Grand Hyatt/);
+      expect(JSON.stringify(req)).not.toMatch(/ZZ0001|GOEAST INTERNAL QA - NOT A CUSTOMER/);
       mail.push({subject:req.subject,key});
       if(req.subject==="[TEST] Your GoEast Arrival Check quote is ready"){
         expect(req.text).toContain(origin+"/shanghai-arrival-check/order?id=");
@@ -106,20 +107,20 @@ it("links real route code, local Postgres, signed payment models, rendered packe
     if(url.includes("/checkouts?"))return Response.json(payment);
     throw new Error("Unexpected outgoing call");
   }));
-  const trip={date:day(11),flight:"DX118",hotel:"Park Hyatt Shanghai",airport:"PVG",preferences:["no_mobile_data","no_mobile_payments"],termsAccepted:true};
-  const submit=async(hotel=trip.hotel,attempt=randomUUID())=>{
-    const r=await arrivalBuyer(make("orders",{...trip,hotel},{"idempotency-key":attempt}));
+  const trip={date:day(11),flight:"ZZ0001",hotel:qaHotel,airport:"PVG",preferences:["no_mobile_data","no_mobile_payments"],termsAccepted:true};
+  const submit=async(date=trip.date,attempt=randomUUID())=>{
+    const r=await arrivalBuyer(make("orders",{...trip,date},{"idempotency-key":attempt}));
     expect(r.status).toBe(201);
     return (await r.json()).id as string;
   };
   expect((await arrivalBuyer(make("orders",trip,{origin:"https://unrelated.example"}))).status).toBe(403);
   const initialAttempt=randomUUID();
-  const id=await submit(trip.hotel,initialAttempt);
-  const repeat=await arrivalBuyer(make("orders",{...trip,flight:" dx 118 "},{"idempotency-key":initialAttempt}));
+  const id=await submit(trip.date,initialAttempt);
+  const repeat=await arrivalBuyer(make("orders",{...trip,flight:" zz 0001 "},{"idempotency-key":initialAttempt}));
   expect(repeat.status).toBe(200);
   expect((await repeat.json()).id).toBe(id);
-  expect((await arrivalBuyer(make("orders",{...trip,hotel:"Grand Hyatt Shanghai"},{"idempotency-key":initialAttempt}))).status).toBe(409);
-  const different=await submit("Grand Hyatt Shanghai");
+  expect((await arrivalBuyer(make("orders",{...trip,date:day(12)},{"idempotency-key":initialAttempt}))).status).toBe(409);
+  const different=await submit(day(12));
   expect(different).not.toBe(id);
   await expect(state.db.query("UPDATE arrival_orders.orders SET trip='{}' WHERE id=$1",[id])).rejects.toThrow(/permission denied/);
   expect((await arrivalOperator(make("operator"))).status).toBe(404);
@@ -211,7 +212,7 @@ it("links real route code, local Postgres, signed payment models, rendered packe
   }finally{rmSync(directory,{recursive:true,force:true});}
 
   // Second order: a dispute can arrive before the paid callback and must still win.
-  expect((await op({action:"quote",hotel:"Grand Hyatt Shanghai",terminal:"T2",localTime:"16:30",quoteExpires:iso(1800000),dueAt:iso(7200000)},different)).status).toBe(200);
+  expect((await op({action:"quote",hotel:qaHotel,terminal:"T2",localTime:"16:30",quoteExpires:iso(1800000),dueAt:iso(7200000)},different)).status).toBe(200);
   expect((await arrivalBuyer(make("orders?action=checkout",{id:different,acceptedQuote:true}))).status).toBe(200);
   payment={...payment,status:"completed",order:{...orderInfo,id:"ord_second",transaction:"tran_second"}};
   tx={...tx,id:"tran_second",order:"ord_second",created_at:iso(1000)};
@@ -227,7 +228,7 @@ it.each([
   ["SHA","Shanghai","T1"],["PEK","Beijing","T3"],["PKX","Beijing","Main terminal"],
   ["CAN","Guangzhou","T3"],["CKG","Chongqing","T3A"],["TFU","Chengdu","T1"],["CTU","Chengdu","T1"],
 ])("isolated order → signed Test-shaped callback → matching private download: %s",async(airport,city,terminal)=>{
-  const customer=randomUUID(), hotel=airport==="PKX"?"GOEAST INTERNAL QA - NOT A CUSTOMER":"Fictional "+city+" QA Hotel";
+  const customer=randomUUID(), hotel=qaHotel;
   state.userId=customer;
   vi.stubEnv("ARRIVAL_ORDERS_TEST_BUYER",customer);
   vi.stubEnv("ARRIVAL_ORDERS_TEST_NOTICES","off");
@@ -310,18 +311,27 @@ it.each([
 
 it("allows a dedicated Preview buyer to quote only their own synthetic fixture without operator access",async()=>{
   const ownerQa=randomUUID(); state.userId=ownerQa; vi.stubEnv("ARRIVAL_ORDERS_TEST_BUYER",ownerQa);
-  const init={date:day(12),flight:"ZZ0001",hotel:"GOEAST INTERNAL QA - NOT A CUSTOMER",airport:"PKX",preferences:[],termsAccepted:true};
+  const init={date:day(12),flight:"ZZ0001",hotel:qaHotel,airport:"PKX",preferences:[],termsAccepted:true};
   const post=async(input:object)=>(await (await arrivalBuyer(make("orders",input,{"idempotency-key":randomUUID()}))).json()).id as string;
   const id=await post(init);
-  const real=await post({...init,hotel:"NOT THE QA FIXTURE"});
+  const realHotel="NOT THE QA FIXTURE";
+  const real=await post({...init,flight:"SQ810",hotel:realHotel});
   const quote=(key:string,originValue=origin)=>arrivalBuyer(make("orders?action=previewFixtureQuote",{id:key},{origin:originValue}));
   expect((await quote(real)).status).toBe(404);
+  expect((await arrivalOperator(make("operator?id="+real,{action:"quote",airport:"PKX",hotel:realHotel,
+    terminal:"Main terminal",localTime:"06:35",quoteExpires:iso(1800000),dueAt:iso(7200000)},auth))).status).toBe(200);
+  expect((await (await arrivalBuyer(make("orders?id="+real))).json()).order).toMatchObject({
+    state:"quoted",checkout_paused:true,can_checkout:false,
+  });
+  expect((await arrivalBuyer(make("orders?action=checkout",{id:real,acceptedQuote:true}))).status).toBe(409);
   const other=randomUUID(); state.userId=other; vi.stubEnv("ARRIVAL_ORDERS_TEST_BUYER",other);
   expect((await quote(id)).status).toBe(404);
   state.userId=ownerQa; vi.stubEnv("ARRIVAL_ORDERS_TEST_BUYER",ownerQa);
   expect((await quote(id,"https://wrong.example")).status).toBe(403);
   expect((await quote(id)).status).toBe(200);
-  expect((await (await arrivalBuyer(make("orders?id="+id))).json()).order).toMatchObject({state:"quoted",verified:{airport:"PKX",terminal:"Main terminal"}});
+  const visible=(await (await arrivalBuyer(make("orders?id="+id))).json()).order;
+  expect(visible).toMatchObject({state:"quoted",trip:{airport:"PKX"},verified:{terminal:"Main terminal"}});
+  expect(visible.verified).not.toHaveProperty("arrivalEvidence");
   expect((await quote(id)).status).toBe(409);
   expect((await arrivalBuyer(make("orders?action=previewFixtureReport",{id}))).status).toBe(409);
   vi.stubEnv("VERCEL_ENV","production");
