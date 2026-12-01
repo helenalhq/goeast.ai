@@ -106,7 +106,8 @@ def chinese_font(size):
 def make_card(data, path):
     card = Image.new("RGB", (1300, 360), PALE)
     draw = ImageDraw.Draw(card)
-    draw.text((38, 24), "GOEAST   /   SHOW YOUR DRIVER", font=ImageFont.truetype(str(FONT_DIR/"DejaVuSans-Bold.ttf"), 30), fill=TEAL)
+    caption = "GOEAST   /   QA EXAMPLE - NOT FOR TRAVEL" if data["purpose"] == "qa" else "GOEAST   /   SHOW YOUR DRIVER"
+    draw.text((38, 24), caption, font=ImageFont.truetype(str(FONT_DIR/"DejaVuSans-Bold.ttf"), 30), fill=TEAL)
     for key, y, size in (("cnPrompt", 92, 53), ("cnAddress", 174, 45), ("hotelPhone", 272, 35)):
         body = data[key]
         f = chinese_font(size)

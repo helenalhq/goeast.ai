@@ -10,6 +10,7 @@ if(!output)throw Error("Provide a fresh output directory");
 mkdirSync(output); // refuse to overwrite earlier evidence
 const reports=[];
 for(const c of ARRIVAL_PREVIEW_FIXTURES){
+  const {airport}=c;
   const start=performance.now();
   const {recipe,expectedExitLocal}=arrivalPreviewRecipe(c.orderId);
   const sub=join(output,airport);mkdirSync(sub);

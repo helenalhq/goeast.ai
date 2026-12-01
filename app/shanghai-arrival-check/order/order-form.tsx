@@ -172,7 +172,7 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
           <input className={input} id="arrival-date" name="date" type="text" placeholder="YYYY-MM-DD"
             pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}" maxLength={10} spellCheck={false} autoComplete="off"
             aria-describedby="arrival-date-format" required/>
-          <p id="arrival-date-format" className="mt-1 text-sm text-[#38594e]">Use year-month-day, like 2027-03-18.</p>
+          <p id="arrival-date-format" className="mt-1 text-sm text-[#38594e]">Use year-month-day, like 2027-03-18. For an overnight flight, use the date you land in China, not the date you depart.</p>
         </div>
         <label className="mt-4 block">Flight number <input className={input} name="flight" required maxLength={12} autoCapitalize="characters" placeholder="e.g. CX368"/></label>
         <label className="mt-4 block">Full hotel name or address <input className={input} name="hotel" required maxLength={120}/></label>

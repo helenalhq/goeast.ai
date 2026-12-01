@@ -105,6 +105,7 @@ it("shows an English date format independent of the browser locale",()=>{
   render(<OrderForm id="" fiveCity/>);
   const date=screen.getByRole("textbox",{name:/arrival date/i}) as HTMLInputElement;
   expect(date.placeholder).toBe("YYYY-MM-DD");
+  expect(screen.getByText(/use the date you land in China, not the date you depart/i)).toBeTruthy();
   date.value="12/09/2026";
   expect(date.validity.patternMismatch).toBe(true);
   date.value="2026-12-09";
