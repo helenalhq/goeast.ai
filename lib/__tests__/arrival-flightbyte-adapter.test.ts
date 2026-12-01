@@ -50,3 +50,18 @@ it("blocks two different physical legs arriving on the same China-local date",as
     arrival:{...sample.arrival,times:{scheduledGate:{utc:"2026-12-02T12:00:00.000Z"}}}};
   expect(await candidate([another,sample]).run(q)).toEqual({kind:"hold",reason:"conflict"});
 });
+
+it("uses separately verified single-terminal topology for a missing PKX terminal, not for PEK or a conflicting value",async()=>{
+  const pkx={flight:"SQ810",airport:"PKX",arrivalDate:"2026-12-02"};
+  const row={...sample,flightKey:"SQ810:2026-12-02@SIN-PKX",carrier:{iata:"SQ"},departure:{airport:{iata:"SIN"}},
+    arrival:{...sample.arrival,airport:{iata:"PKX"},terminal:null}};
+  const result=await candidate([row,null]).run(pkx);
+  expect(result).toMatchObject({kind:"verified",flight:{terminal:"Main terminal",terminalEvidence:{kind:"airport_topology",url:expect.stringContaining("caac.gov.cn")}}});
+  for(const terminal of ["T2","unknown",1]){
+    expect(await candidate([{...row,arrival:{...row.arrival,terminal}},null]).run(pkx)).toEqual({kind:"hold",reason:"terminal_missing"});
+  }
+  const pek={...pkx,airport:"PEK"};
+  expect(await candidate([{...row,flightKey:"SQ810:2026-12-02@SIN-PEK",arrival:{...row.arrival,airport:{iata:"PEK"}}},null]).run(pek))
+    .toEqual({kind:"hold",reason:"terminal_missing"});
+  expect(await candidate([{...row,status:{...row.status,cancelled:true}},null]).run(pkx)).toEqual({kind:"hold",reason:"cancelled"});
+});

@@ -40,3 +40,13 @@ it("offers native browser POST forms only to the signed-in Preview QA buyer",asy
   expect((await flightBytePreviewConsole(request,{...deps,env:{...env,ARRIVAL_FLIGHTBYTE_PREVIEW_PROBE:"no"}})).status).toBe(404);
   expect((await flightBytePreviewConsole(new Request("https://goeast.ai/api/arrival-orders/automatic?flightbyteQA=1"),deps)).status).toBe(404);
 });
+
+it("shows the source of the PKX main terminal separately from the live flight result",async()=>{
+  const result=await flightBytePreviewProbe(req({},"sample=pkx&date=2026-12-02"),{...deps,
+    lookup:async()=>({kind:"verified",flight:{kind:"date_specific",flight:"SQ810",operatingFlight:"SQ810",origin:"SIN",
+      airport:"PKX",date:"2026-12-02",localTime:"22:00",terminal:"Main terminal",status:"estimated",
+      source:{checkedAt:now.toISOString()},terminalEvidence:{kind:"airport_topology",name:"CAAC",
+        url:"https://www.caac.gov.cn/English/News/202305/t20230515_219345.html",reviewThrough:"2026-12-31"}}})});
+  expect(await result.json()).toMatchObject({state:"flight_verified",terminal:"Main terminal",
+    terminalEvidence:{kind:"airport_topology",name:"CAAC"}});
+});
