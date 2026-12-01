@@ -49,3 +49,14 @@ it("uses two bounded read-only lookups and never tries to settle a pending check
   expect(snapshot).toMatchObject({kind:"candidate",txn:tx.id});
   expect(get.mock.calls).toEqual([["checkouts?checkout_id=ch_fixture"],["transactions?transaction_id=tran_test"]]);
 });
+
+it("recovers only the exact Daxing synthetic combination",()=>{
+  const pkx={...row,trip:{...row.trip,airport:"PKX",flight:"ZZ0004"},verified:{...row.verified,terminal:"Main terminal"}};
+  expect(classifyBoundPreviewPayment(pkx,{...checkout,metadata:checkoutMetadata(pkx,cfg)},tx,cfg).kind).toBe("settled");
+  for(const bad of [
+    {...pkx,trip:{...pkx.trip,flight:"SQ810"}},
+    {...pkx,trip:{...pkx.trip,airport:"PEK"}},
+    {...pkx,verified:{...pkx.verified,terminal:"T2"}},
+    {...pkx,trip:{...pkx.trip,hotel:"Ordinary Hotel"}},
+  ]) expect(classifyBoundPreviewPayment(bad,{...checkout,metadata:checkoutMetadata(bad,cfg)},tx,cfg).kind).toBe("ignore");
+});

@@ -1,7 +1,8 @@
+import { isDaxingTestTrip, isSyntheticArrivalTestTrip } from "./arrival-auto-test-fixture.mjs";
 import { applyArrivalPayment } from "./arrival-auto-payment-commit.mjs";
 import { fetchBoundPreviewPayment } from "./arrival-auto-payment-reconciliation.mjs";
 import { verifiedPreviewRefund } from "./arrival-auto-refund-recovery.mjs";
-import { armArrivalTestSettlement } from "./arrival-auto-payment-bridge.mjs";
+import { armArrivalTestSettlement, PREVIEW_CREEM_TEST_SKU } from "./arrival-auto-payment-bridge.mjs";
 import { ArrivalDelivery } from "./arrival-auto-delivery.mjs";
 import { allowAutomaticPreview, automaticPreviewRead, automaticPreviewStatus } from "./arrival-auto-preview-http.mjs";
 import { randomUUID, timingSafeEqual } from "node:crypto";
@@ -244,7 +245,13 @@ async function publishArrivalReport(c:PoolClient,cfg:Config,row:Row,input:{pdf?:
 function previewFixture(cfg:Config,owner:string,row:Pick<Row,"trip">){
   return cfg.mode==="test" && cfg.origin==="https://preview.goeast.ai"
     && owner===cfg.testBuyer
-    && row.trip.flight==="ZZ0001" && row.trip.hotel==="GOEAST INTERNAL QA - NOT A CUSTOMER";
+    && ((row.trip.flight==="ZZ0001" && row.trip.hotel==="GOEAST INTERNAL QA - NOT A CUSTOMER") || isDaxingTestTrip(row.trip));
+}
+
+async function daxingTestSettlementInstalled(c:PoolClient,cfg:Config){
+  if(cfg.product!==PREVIEW_CREEM_TEST_SKU||process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT!=="yes"||!allowAutomaticPreview(process.env))return false;
+  const row=await one<{present:boolean}>(c,"select to_regprocedure('arrival_auto_preview.is_synthetic_arrival_test_trip(jsonb,text)') is not null as present",[]);
+  return row?.present===true;
 }
 
 async function evidenceSettlementInstalled(c:PoolClient){
@@ -319,16 +326,17 @@ export async function arrivalBuyer(req:Request){
         const found=await one<Row>(c,sql.owner,[id,owner]);
         if(!found)return null;
         const fixture=previewFixture(cfg,owner,found);
-        const automatic=(fixture||!!found.verified?.arrivalEvidence)&&found.trip.airport==="PVG"&&found.state==="paid"&&process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT==="yes"&&allowAutomaticPreview(process.env)
+        const automatic=((fixture&&isSyntheticArrivalTestTrip(found.trip,found.verified?.terminal))||(found.trip.airport==="PVG"&&!!found.verified?.arrivalEvidence))&&found.state==="paid"&&process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT==="yes"&&allowAutomaticPreview(process.env)
           ?await (await ownerAutomaticStore(c,owner)).status(id,owner):null;
         const policy={test:cfg.mode==="test",origin:cfg.origin,fixture};
-        const block=previewRealCheckoutBlocked(policy)&&!currentPreviewEvidenceQuote(found,cfg,process.env);
+        const daxingBlocked=fixture&&isDaxingTestTrip(found.trip)&&!await daxingTestSettlementInstalled(c,cfg);
+        const block=daxingBlocked||(previewRealCheckoutBlocked(policy)&&!currentPreviewEvidenceQuote(found,cfg,process.env));
         const visibleVerified=found.verified?{hotel:found.verified.hotel,terminal:found.verified.terminal,localTime:found.verified.localTime}:null;
         const {owner_id: _owner,product: _product,...visible}=found;
         return {...visible,verified:visibleVerified,can_checkout:found.can_checkout&&!block&&arrivalIntakeOpen(cfg.mode,cfg.origin),
           ...(block?{checkout_paused:true}:{}),
           ...(previewRealOrder(policy,process.env)&&["submitted","quoted"].includes(found.state)?{qa_evidence_available:true}:{}),
-          ...(fixture?{qa_quote_available:found.state==="submitted",qa_report_available:found.state==="paid"&&!automatic}:{}),
+          ...(fixture?{qa_quote_available:found.state==="submitted",qa_report_available:found.state==="paid"&&!automatic&&!isDaxingTestTrip(found.trip)}:{}),
           ...(automatic?{qa_automatic_status:automatic.state}:{})};
       });
       return order?json({order}):error(404);
@@ -342,7 +350,7 @@ export async function arrivalBuyer(req:Request){
       return await transaction(cfg,async c=>{
         const row=await one<Row>(c,sql.lock,[input.id]);
         if(!row||row.owner_id!==owner||row.product!==cfg.product||!previewFixture(cfg,owner,row))return error(404);
-        if(!row.paid_at||!row.transaction_id||await one(c,sql.getBlock,[row.transaction_id]))return error(409);
+        if(isDaxingTestTrip(row.trip)||!row.paid_at||!row.transaction_id||await one(c,sql.getBlock,[row.transaction_id]))return error(409);
         if(row.trip.airport==="PVG"&&process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT==="yes"&&allowAutomaticPreview(process.env)&&
           await (await ownerAutomaticStore(c,owner)).status(row.id,owner))return error(409);
         return publishArrivalReport(c,cfg,row,input);
@@ -397,6 +405,8 @@ export async function arrivalBuyer(req:Request){
       const row=await transaction(cfg,async c=>{
         const found=await one<Row>(c,sql.lock,[input.id]);
         if(!found||found.owner_id!==owner||found.state!=="quoted"||!found.quote_expires||+found.quote_expires<=Date.now()||found.product!==cfg.product) return null;
+        if(previewFixture(cfg,owner,found)&&isDaxingTestTrip(found.trip)&&
+          (!isSyntheticArrivalTestTrip(found.trip,found.verified?.terminal)||!await daxingTestSettlementInstalled(c,cfg)))return null;
         if(previewRealCheckoutBlocked({test:cfg.mode==="test",origin:cfg.origin,fixture:previewFixture(cfg,owner,found)})&&
           (!currentPreviewEvidenceQuote(found,cfg,process.env)||!await evidenceSettlementInstalled(c)))return null;
         if(found.checkout_id&&found.checkout_url) return found;
@@ -411,7 +421,10 @@ export async function arrivalBuyer(req:Request){
       if(!bound) return error(503);
       const saved=await transaction(cfg,async c=>{
         if(row.verified?.arrivalEvidence&&!await armArrivalTestSettlement(c,cfg))throw Error("Preview evidence binding not enabled");
-        if(previewFixture(cfg,owner,row)) await armArrivalTestSettlement(c,cfg);
+        if(previewFixture(cfg,owner,row)){
+          const armed=await armArrivalTestSettlement(c,cfg);
+          if(isDaxingTestTrip(row.trip)&&!armed)throw Error("Daxing Test settlement is not enabled");
+        }
         return one(c,sql.bindCheckout,[row.id,bound.id,bound.url]);
       });
       return saved?json({url:bound.url}):error(409);
@@ -612,7 +625,9 @@ export async function arrivalWebhook(req:Request){
     if(row.checkout_id!==object.id) return json({ignored:true});
     const callbackUrl=new URL(req.url);
     const previewEligible=allowAutomaticPreview(process.env)&&process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT==="yes"&&
-      row.trip.airport==="PVG"&&row.owner_id===cfg.testBuyer&&(previewFixture(cfg,row.owner_id,row)||!!row.verified?.arrivalEvidence)&&
+      row.owner_id===cfg.testBuyer&&
+       ((previewFixture(cfg,row.owner_id,row)&&isSyntheticArrivalTestTrip(row.trip,row.verified?.terminal))||
+        (row.trip.airport==="PVG"&&!!row.verified?.arrivalEvidence))&&
       callbackUrl.origin===cfg.origin&&callbackUrl.pathname==="/api/webhooks/creem-arrival-test";
     const previewAdvance=async()=>{
       if(!previewEligible)return true;

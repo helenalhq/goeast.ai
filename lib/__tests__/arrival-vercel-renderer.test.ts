@@ -18,3 +18,12 @@ it("rejects all real or production input",async()=>{
   await expect(renderVercelArrivalQA(id,{env:{...env,VERCEL_ENV:"production"},trip})).rejects.toThrow();
   await expect(renderVercelArrivalQA(id,{env,trip:{...trip,flight:"CA100"}})).rejects.toThrow();
 });
+
+it("renders a separate Daxing synthetic PDF but rejects a swapped airport or terminal",async()=>{
+  const pkx={...trip,airport:"PKX",flight:"ZZ0004",terminal:"Main terminal"};
+  const files=await renderVercelArrivalQA(id,{env,trip:pkx});
+  expect((await PDFDocument.load(files.pdf.data)).getPageCount()).toBe(1);
+  expect(files.png.data.length).toBeGreaterThan(5000);
+  await expect(renderVercelArrivalQA(id,{env,trip:{...pkx,airport:"PVG"}})).rejects.toThrow();
+  await expect(renderVercelArrivalQA(id,{env,trip:{...pkx,terminal:"T2"}})).rejects.toThrow();
+});

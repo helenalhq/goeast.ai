@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto";
 import {PGlite} from "@electric-sql/pglite";
 import {readFileSync} from "node:fs";
 import {expect,it} from "vitest";
@@ -12,12 +13,16 @@ const product="prod_6mUIh9LkfcmjyuSLmfByO";
 const cfg={mode:"test",origin:"https://preview.goeast.ai",product,testBuyer:id(99)};
 const env={...process.env,VERCEL_ENV:"preview",ARRIVAL_ORDERS_MODE:"test",ARRIVAL_ORDERS_ORIGIN:cfg.origin,
   ARRIVAL_ORDERS_DB_PROJECT:"prmwojrejszfdmoqebxb",ARRIVAL_AUTO_PREVIEW_SETTLEMENT:"yes"};
-it("enrolls only an atomically bound QA checkout, spaces probes and rejects other roles",async()=>{
+it.each([
+  {airport:"PVG",flight:"ZZ0001",terminal:"T1"},
+  {airport:"PKX",flight:"ZZ0004",terminal:"Main terminal"},
+])("enrolls only an atomically bound $airport QA checkout, recovers settlement, and handles overdue",async(trip)=>{
+
   const db=new PGlite();
   try {
     await db.exec("CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE ROLE goeast_arrival_orders_runtime");
-    for(const p of ["arrival-orders/install","arrival-orders/notice-retry","arrival-autodelivery-preview/install","arrival-autodelivery-preview/reader",
-      "arrival-autodelivery-preview/payment-bridge","arrival-autodelivery-preview/worker","arrival-autodelivery-preview/recovery-auth","arrival-autodelivery-preview/refund-poll-auth","arrival-autodelivery-preview/payment-poll"]) {
+    for(const p of ["arrival-orders/install","arrival-orders/notice-retry","arrival-orders/five-city-airports","arrival-autodelivery-preview/install","arrival-autodelivery-preview/reader",
+      "arrival-autodelivery-preview/payment-bridge","arrival-autodelivery-preview/worker","arrival-autodelivery-preview/recovery-auth","arrival-autodelivery-preview/refund-poll-auth","arrival-autodelivery-preview/payment-poll","arrival-autodelivery-preview/pkx-test-settlement"]) {
       await db.exec(readFileSync("supabase/"+p+".sql","utf8"));
     }
     await db.exec(`create schema cron; create schema net;
@@ -29,8 +34,8 @@ it("enrolls only an atomically bound QA checkout, spaces probes and rejects othe
     const bind=async(n:number,owner:string,hotel:string,armed:boolean)=>{
       await db.query(`insert into arrival_orders.orders(id,owner_id,trip,product,subtotal,currency,terms_version,state,
         checkout_started_at,quote_expires,due_at,verified)
-        values($1,$2,$3,$4,1290,'USD','test','quoted',now(),now()+interval '1 hour',now()+interval '2 hour','{"terminal":"T1","localTime":"17:05"}')`,
-        [id(n),owner,{airport:"PVG",flight:"ZZ0001",hotel},product]);
+        values($1,$2,$3,$4,1290,'USD','test','quoted',now(),now()+interval '1 hour',now()+interval '2 hour',$5)`,
+        [id(n),owner,{airport:trip.airport,flight:trip.flight,hotel,date:"2026-12-04",preferences:[]},product,{terminal:trip.terminal,localTime:"17:05"}]);
       await db.exec("BEGIN; SET LOCAL ROLE goeast_arrival_orders_runtime;");
       if(armed)expect(await armArrivalTestSettlement(db,cfg,env)).toBe(true);
       await db.query(sql.bindCheckout,[id(n),"ch_Test"+n,"https://example.test"]);
@@ -97,6 +102,27 @@ it("enrolls only an atomically bound QA checkout, spaces probes and rejects othe
     await db.exec("SET ROLE goeast_arrival_preview_worker");
     expect(await delivery.expire(new Date(),id(7))).toBe(1);
     expect(await delivery.claimCompletionNotice(new Date(),id(7))).toBeNull();
+    expect(await delivery.readSettledQATrip(id(5))).toMatchObject({airport:trip.airport,flight:trip.flight,terminal:trip.terminal});
     expect((await delivery.claimTimeoutNotice(new Date()))?.orderId).toBe(id(7));
+    if(trip.airport==="PKX"){
+      const now=new Date();
+      const claim=await delivery.claim(now,id(5));
+      expect(claim).toBeTruthy();
+      const packed=(data:Buffer)=>({data,sha256:createHash("sha256").update(data).digest("hex")});
+      const files={pdf:packed(Buffer.from("%PDF-1.7 fixture")),png:packed(Buffer.from([137,80,78,71,13,10,26,10,0]))};
+      expect(await delivery.complete(claim!,now,files)).toBe(true);
+      const notice=await delivery.claimCompletionNotice(now,id(5));
+      expect(notice).toBeTruthy();
+      expect(await delivery.recordCompletionNotice(notice!,id(75),now)).toBe(true);
+      expect(await delivery.claimCompletionNotice(new Date(),id(5))).toBeNull();
+      await db.exec("RESET ROLE; BEGIN; SET LOCAL ROLE goeast_arrival_orders_runtime;");
+      await db.query("select set_config('arrival_auto_preview.owner',$1,true)",[cfg.testBuyer]);
+      expect(await delivery.download(id(5),cfg.testBuyer,"pdf")).toEqual(files.pdf.data);
+      expect(await delivery.download(id(5),id(98),"pdf")).toBeNull();
+      await db.query(sql.block,["tran_Test5","evt_Refund","refund.created"]);
+      await db.query(sql.revoke,["tran_Test5"]);
+      expect(await delivery.download(id(5),cfg.testBuyer,"pdf")).toBeNull();
+      await db.exec("COMMIT;");
+    }
   } finally {await db.close();}
 },20000);
