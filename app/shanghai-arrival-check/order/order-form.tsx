@@ -117,8 +117,9 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
         ground_out_of_date:"Hotel or transport sources need another review.",invalid_trip:"The arrival date is invalid or outside the rehearsal window.",
         outside_primary_window:"The flight date is outside the lookup window."};
       setEvidence(data.state==="evidence_verified"
-        ? `Flight: ${data.arrival.terminal} at ${data.arrival.localTime} China time. ${data.hotel.name}: ${data.hotel.cnAddress}. ${data.transport.description}. Room reservation not verified. Checkout is not enabled for this rehearsal.`
+        ? `Flight: ${data.arrival.terminal} at ${data.arrival.localTime} China time. ${data.hotel.name}: ${data.hotel.cnAddress}. ${data.transport.description}. Room reservation not verified. ${data.checkoutAllowed===true?"Test checkout is available for this verification only.":"Checkout is not enabled for this rehearsal."}`
         : `Could not verify this itinerary. ${reasons[data.reason]??"The flight source did not confirm the itinerary."} Checkout remains closed.`);
+      if(data.checkoutAllowed===true)setRevision(v=>v+1);
     }catch(e){setFailure(e instanceof Error?e.message:"Could not verify the itinerary.");}
     finally{setBusy(false);}
   }

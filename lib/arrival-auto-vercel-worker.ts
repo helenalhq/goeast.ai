@@ -4,7 +4,7 @@ import { ArrivalDelivery } from "./arrival-auto-delivery.mjs";
 import { previewWorkerConnection } from "./arrival-auto-online-worker.mjs";
 import { dispatchArrivalPreviewCompletion, dispatchArrivalPreviewTimeout } from "./arrival-auto-completion-notice.mjs";
 import { runArrivalPreviewJob } from "./arrival-auto-worker.mjs";
-import { renderVercelArrivalQA } from "./arrival-vercel-renderer.mjs";
+import { renderVercelArrivalQA, renderVercelArrivalBoundPreview } from "./arrival-vercel-renderer.mjs";
 import { SUPABASE_PROD_ROOT_2021_CA } from "./decision-supabase-ca";
 import { arrivalNoticeSettings } from "./arrival-live-release";
 
@@ -95,7 +95,10 @@ export async function recoverVercelArrivalQA(origin:string,token:string){
 async function work(store:ArrivalDelivery,env:NodeJS.ProcessEnv,settings:NonNullable<ReturnType<typeof arrivalNoticeSettings>>,id:string|null){
   await runArrivalPreviewJob({
     jobs:{expire:(now:Date)=>store.expire(now,id),claim:(now:Date)=>store.claim(now,id),complete:store.complete.bind(store)},
-    render:async(claimed:string)=>renderVercelArrivalQA(claimed,{env,trip:await store.readSettledQATrip(claimed)}),
+    render:async(claimed:string)=>{
+      const trip=await store.readSettledQATrip(claimed);
+      return trip?.evidence ? renderVercelArrivalBoundPreview(claimed,{env,bound:trip}) : renderVercelArrivalQA(claimed,{env,trip});
+    },
   });
   await dispatchArrivalPreviewCompletion({jobs:{
     claimCompletionNotice:(now:Date)=>store.claimCompletionNotice(now,id),

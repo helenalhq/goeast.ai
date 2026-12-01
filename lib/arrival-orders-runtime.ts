@@ -12,6 +12,7 @@ import { createClient } from "./supabase/server";
 import { ARRIVAL_PREVIEW_EMAIL, arrivalPreviewAuthOptions, arrivalPreviewRequest, createArrivalPreviewClient } from "./arrival-preview-auth";
 import { checkoutMetadata, isCreemMode, isId, normalizeTrip, OFFER, PRICE_CENTS, providerId, packetTemplate, reportTrip, returnUrl, shanghaiDay, signedEvent, validateQuote, verifyCheckout, verifyFreshEvidence, verifyPacket } from "./arrival-order-binding.mjs";
 import { sql } from "./arrival-order-sql.mjs";
+import { bindPreviewEvidence, currentPreviewEvidenceQuote } from "./arrival-preview-evidence-packet.mjs";
 import { checkPreviewOrderEvidence, previewRealCheckoutBlocked, previewRealOrder } from "./arrival-preview-order-evidence.mjs";
 import airports from "./arrival-airports.json";
 import { ARRIVAL_LIVE_PRODUCT, arrivalIntakeOpen, arrivalNoticeSettings } from "./arrival-live-release";
@@ -19,7 +20,7 @@ import { ARRIVAL_LIVE_PRODUCT, arrivalIntakeOpen, arrivalNoticeSettings } from "
 type Phase = "test" | "live";
 type Config = {mode:Phase;origin:string;product:string;key:string;secret:string;dsn:URL; operatorId:string; operatorToken:string; testBuyer:string};
 type Trip = {date:string;flight:string;hotel:string;airport:keyof typeof airports;preferences:string[]};
-type Verified = {hotel:string;terminal:string;localTime:string};
+type Verified = {hotel:string;terminal:string;localTime:string;arrivalEvidence?:unknown};
 type Row = QueryResultRow & {
   id:string;version:number;state:string;trip:Trip;verified:Verified|null;product:string;subtotal:number;currency:string;
   checkout_started_at:Date|null; checkout_id:string|null;checkout_url:string|null;quote_expires:Date|null;due_at:Date|null;
@@ -246,6 +247,11 @@ function previewFixture(cfg:Config,owner:string,row:Pick<Row,"trip">){
     && row.trip.flight==="ZZ0001" && row.trip.hotel==="GOEAST INTERNAL QA - NOT A CUSTOMER";
 }
 
+async function evidenceSettlementInstalled(c:PoolClient){
+  const row=await one<{present:boolean}>(c,"select to_regprocedure('arrival_auto_preview.enqueue_evidence_settlement(uuid,text)') is not null as present",[]);
+  return row?.present===true;
+}
+
 async function ownerAutomaticStore(c:PoolClient,userId:string){
   await c.query("select pg_catalog.set_config('arrival_auto_preview.owner', $1, true)",[userId]);
   return new ArrivalDelivery(c,"preview");
@@ -313,11 +319,12 @@ export async function arrivalBuyer(req:Request){
         const found=await one<Row>(c,sql.owner,[id,owner]);
         if(!found)return null;
         const fixture=previewFixture(cfg,owner,found);
-        const automatic=fixture&&found.trip.airport==="PVG"&&found.state==="paid"&&process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT==="yes"&&allowAutomaticPreview(process.env)
+        const automatic=(fixture||!!found.verified?.arrivalEvidence)&&found.trip.airport==="PVG"&&found.state==="paid"&&process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT==="yes"&&allowAutomaticPreview(process.env)
           ?await (await ownerAutomaticStore(c,owner)).status(id,owner):null;
         const policy={test:cfg.mode==="test",origin:cfg.origin,fixture};
-        const block=previewRealCheckoutBlocked(policy);
-        return {...found,can_checkout:found.can_checkout&&!block&&arrivalIntakeOpen(cfg.mode,cfg.origin),
+        const block=previewRealCheckoutBlocked(policy)&&!currentPreviewEvidenceQuote(found,cfg,process.env);
+        const visibleVerified=found.verified?{hotel:found.verified.hotel,terminal:found.verified.terminal,localTime:found.verified.localTime}:null;
+        return {...found,verified:visibleVerified,can_checkout:found.can_checkout&&!block&&arrivalIntakeOpen(cfg.mode,cfg.origin),
           ...(block?{checkout_paused:true}:{}),
           ...(previewRealOrder(policy,process.env)&&["submitted","quoted"].includes(found.state)?{qa_evidence_available:true}:{}),
           ...(fixture?{qa_quote_available:found.state==="submitted",qa_report_available:found.state==="paid"&&!automatic}:{}),
@@ -348,7 +355,21 @@ export async function arrivalBuyer(req:Request){
       if(!row||!["submitted","quoted"].includes(row.state)||!previewRealOrder(
         {test:true,origin:cfg.origin,fixture:previewFixture(cfg,owner,row)},process.env))return error(404);
       const {probeVercelFlightByte}=await import("./arrival-auto-vercel-worker");
-      return json(await checkPreviewOrderEvidence(row.trip,{lookup:q=>probeVercelFlightByte(cfg.origin,q)}));
+      const outcome=await checkPreviewOrderEvidence(row.trip,{lookup:q=>probeVercelFlightByte(cfg.origin,q)});
+      if(row.state==="submitted"&&process.env.ARRIVAL_AUTO_PREVIEW_REAL_SETTLEMENT==="yes"){
+        const quote=bindPreviewEvidence(row,outcome,cfg,process.env);
+        if(quote){
+          const saved=await transaction(cfg,async c=>{
+            if(!await evidenceSettlementInstalled(c))return null;
+            const locked=await one<Row>(c,sql.lock,[row.id]);
+            if(!locked||locked.owner_id!==owner||locked.state!=="submitted"||locked.version!==row.version||
+              locked.product!==cfg.product||JSON.stringify(locked.trip)!==JSON.stringify(row.trip))return null;
+            return one(c,sql.quote,[row.id,quote.verified,quote.quoteExpires,quote.dueAt]);
+          });
+          if(saved)return json({...outcome,checkoutAllowed:true});
+        }
+      }
+      return json(outcome);
     }
     if(action==="previewFixtureQuote"){
       if(cfg.mode!=="test"||cfg.origin!=="https://preview.goeast.ai"||Object.keys(input).length!==1||!isId(input.id))return error(404);
@@ -375,7 +396,8 @@ export async function arrivalBuyer(req:Request){
       const row=await transaction(cfg,async c=>{
         const found=await one<Row>(c,sql.lock,[input.id]);
         if(!found||found.owner_id!==owner||found.state!=="quoted"||!found.quote_expires||+found.quote_expires<=Date.now()||found.product!==cfg.product) return null;
-        if(previewRealCheckoutBlocked({test:cfg.mode==="test",origin:cfg.origin,fixture:previewFixture(cfg,owner,found)})) return null;
+        if(previewRealCheckoutBlocked({test:cfg.mode==="test",origin:cfg.origin,fixture:previewFixture(cfg,owner,found)})&&
+          (!currentPreviewEvidenceQuote(found,cfg,process.env)||!await evidenceSettlementInstalled(c)))return null;
         if(found.checkout_id&&found.checkout_url) return found;
         return one<Row>(c,sql.startCheckout,[input.id,owner]);
       });
@@ -387,6 +409,7 @@ export async function arrivalBuyer(req:Request){
       const bound=verifyCheckout(row,reply,cfg);
       if(!bound) return error(503);
       const saved=await transaction(cfg,async c=>{
+        if(row.verified?.arrivalEvidence&&!await armArrivalTestSettlement(c,cfg))throw Error("Preview evidence binding not enabled");
         if(previewFixture(cfg,owner,row)) await armArrivalTestSettlement(c,cfg);
         return one(c,sql.bindCheckout,[row.id,bound.id,bound.url]);
       });
@@ -517,7 +540,7 @@ export async function reconcileArrivalPreviewRefund(id:string,transactionId:stri
   if(!cfg||cfg.mode!=="test"||!allowAutomaticPreview(process.env)||process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT!=="yes"||
     !isId(id)||!providerId(transactionId,"tran_")) return false;
   const matches=(row:Row|null)=>!!row&&["paid","ready"].includes(row.state)&&row.transaction_id===transactionId&&
-    row.product===cfg.product&&previewFixture(cfg,row.owner_id,row);
+    row.product===cfg.product&&row.owner_id===cfg.testBuyer&&(previewFixture(cfg,row.owner_id,row)||!!row.verified?.arrivalEvidence);
   const row=await transaction(cfg,c=>one<Row>(c,sql.byId,[id]));
   if(!matches(row))return false;
   const payment=await provider(cfg,"transactions?transaction_id="+encodeURIComponent(transactionId));
@@ -588,7 +611,8 @@ export async function arrivalWebhook(req:Request){
     if(row.checkout_id!==object.id) return json({ignored:true});
     const callbackUrl=new URL(req.url);
     const previewEligible=allowAutomaticPreview(process.env)&&process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT==="yes"&&
-      row.trip.airport==="PVG"&&previewFixture(cfg,row.owner_id,row)&&callbackUrl.origin===cfg.origin&&callbackUrl.pathname==="/api/webhooks/creem-arrival-test";
+      row.trip.airport==="PVG"&&row.owner_id===cfg.testBuyer&&(previewFixture(cfg,row.owner_id,row)||!!row.verified?.arrivalEvidence)&&
+      callbackUrl.origin===cfg.origin&&callbackUrl.pathname==="/api/webhooks/creem-arrival-test";
     const previewAdvance=async()=>{
       if(!previewEligible)return true;
       const {advanceVercelArrivalQA}=await import("./arrival-auto-vercel-worker");

@@ -17,7 +17,7 @@ export default async function AutomaticArrival({searchParams}:{searchParams:Prom
   return <main className="mx-auto max-w-xl space-y-4 px-4 py-10">
     <p className="font-bold text-[#086457]">GOEAST · PRIVATE PREVIEW</p>
     <h1 className="text-3xl font-bold">Your arrival report</h1>
-    <p>Test order only. The report is fictional. Do not use it for travel.</p>
+    <p>Test order only. This is a rehearsal report. Do not use it for travel.</p>
     {access.buyer?<AutomaticStatus id={id}/>:<PreviewSignIn/>}
   </main>;
 }
