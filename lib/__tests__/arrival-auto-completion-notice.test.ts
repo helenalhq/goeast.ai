@@ -26,3 +26,23 @@ it("never claims or sends outside the canonical Preview project or without a QA 
   expect(jobs.claimCompletionNotice).not.toHaveBeenCalled();
   expect(fetchImpl).not.toHaveBeenCalled();
 });
+it("alerts only QA operations after timeout, retries with the same key and never offers a download",async()=>{
+  const {dispatchArrivalPreviewTimeout}=await import("../arrival-auto-completion-notice.mjs");
+  const fetchImpl=vi.fn().mockResolvedValueOnce(new Response("",{status:503})).mockResolvedValueOnce(Response.json({id:receipt}));
+  const claim={orderId:id,token:"lease",deadline:now.toISOString()};
+  const jobs={claimTimeoutNotice:vi.fn().mockResolvedValue(claim),recordTimeoutNotice:vi.fn().mockResolvedValue(true)};
+  const input={jobs,settings,env,fetchImpl,clock:()=>now};
+  expect(await dispatchArrivalPreviewTimeout({...input,env:{...env,VERCEL_ENV:"production"}})).toBe("disabled");
+  expect(jobs.claimTimeoutNotice).not.toHaveBeenCalled();
+  expect(await dispatchArrivalPreviewTimeout(input)).toBe("retry_pending");
+  expect(await dispatchArrivalPreviewTimeout(input)).toBe("accepted");
+  const [,req]=fetchImpl.mock.calls[0], email=JSON.parse(req.body);
+  expect(req.headers["Idempotency-Key"]).toBe("goeast-arrival-preview-timeout-"+id);
+  expect(req.headers["Idempotency-Key"]).toBe(fetchImpl.mock.calls[1][1].headers["Idempotency-Key"]);
+  expect(email).toMatchObject({to:["qa@example.test"],subject:"[TEST] GoEast report delivery timed out"});
+  expect(email).not.toHaveProperty("attachments");
+  expect(email.text).toContain(id);
+  expect(email.text).toContain("No refund was initiated");
+  expect(email.text).not.toContain("/order/");
+  expect(jobs.recordTimeoutNotice).toHaveBeenLastCalledWith(claim,receipt,now);
+});

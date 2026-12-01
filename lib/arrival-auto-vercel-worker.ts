@@ -1,7 +1,7 @@
 import { Pool } from "pg";
 import { ArrivalDelivery } from "./arrival-auto-delivery.mjs";
 import { previewWorkerConnection } from "./arrival-auto-online-worker.mjs";
-import { dispatchArrivalPreviewCompletion } from "./arrival-auto-completion-notice.mjs";
+import { dispatchArrivalPreviewCompletion, dispatchArrivalPreviewTimeout } from "./arrival-auto-completion-notice.mjs";
 import { runArrivalPreviewJob } from "./arrival-auto-worker.mjs";
 import { renderVercelArrivalQA } from "./arrival-vercel-renderer.mjs";
 import { SUPABASE_PROD_ROOT_2021_CA } from "./decision-supabase-ca";
@@ -67,7 +67,12 @@ export async function recoverVercelArrivalQA(origin:string,token:string){
       await reconcileArrivalPreviewRefund(candidate.order_id,candidate.event_id);
     }
   }catch{console.warn("[arrival-auto-preview] Test refund reconciliation pending");}
-  await work(new ArrivalDelivery(pool,"preview"),env,settings,null);
+  const store=new ArrivalDelivery(pool,"preview");
+  await work(store,env,settings,null);
+  await dispatchArrivalPreviewTimeout({jobs:{
+    claimTimeoutNotice:store.claimTimeoutNotice.bind(store),
+    recordTimeoutNotice:store.recordTimeoutNotice.bind(store),
+  },settings,env});
   return true;
 }
 

@@ -64,6 +64,10 @@ it("only schedules due settled fixtures and sends a single-use credential to the
     await db.exec("UPDATE arrival_auto_preview.jobs SET lease_until=now()-interval '1 second' where event_id='tran_QA_leased'; SELECT arrival_auto_preview.kick_recovery()");
     const {rows:[call]}=await db.query<{url:string;body:object;headers:{Authorization:string}}>("select * from net.test_calls");
     expect(call).toMatchObject({url:path,body:{}});
+    await db.exec("DELETE FROM net.test_calls; UPDATE arrival_auto_preview.jobs SET state='timed_out', deadline=now()-interval '1 sec' WHERE event_id='tran_QA_leased'; SELECT arrival_auto_preview.kick_recovery()");
+    expect((await db.query("select url from net.test_calls")).rows).toEqual([{url:path}]);
+    await db.exec("DELETE FROM net.test_calls; UPDATE arrival_auto_preview.jobs SET notice_receipt='f0000000-0000-4000-8000-000000000003' WHERE event_id='tran_QA_leased'; SELECT arrival_auto_preview.kick_recovery()");
+    expect((await db.query("select url from net.test_calls")).rows).toEqual([]);
     expect(call.headers.Authorization).toMatch(/^Bearer [a-f0-9]{64}$/);
     expect((await db.query("select arrival_auto_preview.consume_recovery_token($1) as allowed",[call.headers.Authorization.slice(7)])).rows).toEqual([{allowed:true}]);
   }finally{await db.close();}

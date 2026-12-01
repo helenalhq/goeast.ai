@@ -6,3 +6,5 @@
 4. Acceptance: transient failure without a further payment webhook; permanent failure does not create files or a completion email; actual Creem Test refund removes access for the same order. Release to production is separate.
 
 On Preview only, the recovery endpoint can also pull the Test provider status for a recently settled fixture, at most once per five minutes per job for 24 hours. It revokes only when the provider reports a full refund for the same transaction, provider order, amount and currency. This is a fallback for missing callbacks and does not request a refund.
+
+A timed-out fictional Preview job sends a separate internal QA alert via the scheduled worker. It contains only the order ID, deadline and the next action. It never offers a download, writes a refund or sends a buyer notice. The alert is deduplicated per order, and recent pending alerts retry with the same provider key. The QA recipient is not a production on-call assignment.

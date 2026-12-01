@@ -58,6 +58,22 @@ it.each(["authorized", "wrong-owner", "production", "wrong-project", "ordinary-t
       expect((await store.download(id,owner,"png"))?.subarray(1,4).toString()).toBe("PNG");
       await db.exec("COMMIT");
 
+      // Same QA queue model: an expired job cannot use the success notice, nor emit twice.
+      const timeoutId="f0000000-0000-4000-8000-000000000003";
+      await db.query(`insert into arrival_auto_preview.jobs(order_id,owner_id,event_id,paid_at,deadline,qa_trip)
+        values($1,$2,'tran_QA_timeout',now()-interval '31 minutes',now()-interval '1 minute','{}')`,[timeoutId,owner]);
+      await db.exec("SET ROLE goeast_arrival_preview_worker");
+      const workerStore=new ArrivalDelivery(db,"preview");
+      const expired=new Date();
+      expect(await workerStore.expire(expired)).toBe(1);
+      expect(await workerStore.claimCompletionNotice(expired,timeoutId)).toBeNull();
+      const alert=await workerStore.claimTimeoutNotice(expired);
+      expect(alert?.orderId).toBe(timeoutId);
+      expect(await workerStore.claimTimeoutNotice(expired)).toBeNull();
+      expect(await workerStore.recordTimeoutNotice(alert,"00000000-0000-4000-8000-000000000099",expired)).toBe(true);
+      expect(await workerStore.claimTimeoutNotice(new Date(expired.getTime()+120000))).toBeNull();
+      await db.exec("RESET ROLE; DELETE FROM arrival_auto_preview.jobs WHERE event_id='tran_QA_timeout';");
+
       await db.exec("BEGIN; SET LOCAL ROLE goeast_arrival_orders_runtime;");
       await db.query("INSERT INTO arrival_orders.blocks(transaction_id,event_id,reason) VALUES ('tran_test','evt_refund_test','refund.created')");
       await db.query("UPDATE arrival_orders.orders SET state='revoked' WHERE transaction_id='tran_test'");

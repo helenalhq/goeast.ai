@@ -15,7 +15,8 @@ BEGIN
              (deadline<=t OR lease_until IS NULL OR lease_until<=t))
         OR (event_id~'^tran_[A-Za-z0-9]+$' AND paid_at>t-interval '24 hours'
           AND (refund_checked_at IS NULL OR refund_checked_at<=t-interval '5 minutes'))
-        OR (state='completed' AND notice_receipt IS NULL
+        OR ((state='completed' OR (state='timed_out' AND deadline<=t AND deadline>t-interval '20 hours'))
+          AND notice_receipt IS NULL
           AND (notice_retry_after IS NULL OR notice_retry_after<=t)
           AND (notice_first_attempt IS NULL OR notice_first_attempt>t-interval '20 hours')))
   ) THEN RETURN; END IF;
