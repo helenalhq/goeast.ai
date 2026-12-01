@@ -3,7 +3,7 @@ import { fetchBoundPreviewPayment } from "./arrival-auto-payment-reconciliation.
 import { verifiedPreviewRefund } from "./arrival-auto-refund-recovery.mjs";
 import { armArrivalTestSettlement } from "./arrival-auto-payment-bridge.mjs";
 import { ArrivalDelivery } from "./arrival-auto-delivery.mjs";
-import { allowAutomaticPreview, automaticPreviewRead } from "./arrival-auto-preview-http.mjs";
+import { allowAutomaticPreview, automaticPreviewRead, automaticPreviewStatus } from "./arrival-auto-preview-http.mjs";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { checkServerIdentity } from "node:tls";
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
@@ -288,7 +288,7 @@ export async function arrivalAutomaticPreview(req:Request){
     const reader=<T>(userId:string,run:(store:ArrivalDelivery)=>Promise<T>)=>
       transaction(cfg,async c=>run(await ownerAutomaticStore(c,userId)));
     return await automaticPreviewRead(req,{origin:cfg.origin,owner,store:{
-      status:(id,uid)=>reader(uid,store=>store.status(id,uid)),
+      status:(id,uid)=>transaction(cfg,async c=>automaticPreviewStatus(c,await ownerAutomaticStore(c,uid),id,uid)),
       download:(id,uid,type)=>reader(uid,store=>store.download(id,uid,type)),
     }});
   }catch{return error(503);}

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { runSettledArrivalPreview } from "../arrival-auto-online-worker.mjs";
+import { automaticPreviewRead, automaticPreviewStatus } from "../arrival-auto-preview-http.mjs";
 import { ArrivalDelivery } from "../arrival-auto-delivery.mjs";
 import { armArrivalTestSettlement } from "../arrival-auto-payment-bridge.mjs";
 
@@ -79,6 +80,30 @@ it.each(["authorized", "wrong-owner", "production", "wrong-project", "ordinary-t
       await db.query("UPDATE arrival_orders.orders SET state='revoked' WHERE transaction_id='tran_test'");
       await db.exec("COMMIT");
       expect(await jobs()).toEqual([]);
+
+      await db.transaction(async tx=>{
+        await tx.exec("SET LOCAL ROLE goeast_arrival_orders_runtime");
+        const origin=env.ARRIVAL_ORDERS_ORIGIN;
+        const store=new ArrivalDelivery(tx,"preview");
+        const read=async (uid:string|null,params="")=>{
+          if(uid)await tx.query("select set_config('arrival_auto_preview.owner',$1,true)",[uid]);
+          return automaticPreviewRead(new Request(origin+"/api/arrival-orders/automatic?id="+id+params),{
+            origin,owner:uid,store:{
+              status:(id,owner)=>automaticPreviewStatus(tx,store,id,owner),
+              download:(id,owner,type)=>store.download(id,owner,type),
+            },
+          });
+        };
+        const refunded=await read(owner);
+        expect(refunded.status).toBe(200);
+        expect(refunded.headers.get("cache-control")).toBe("private, no-store");
+        expect(await refunded.json()).toEqual({state:"refunded"});
+        expect((await read(timeoutId)).status).toBe(404); // Wrong authenticated owner.
+        expect((await read(null)).status).toBe(401);
+        for(const file of ["pdf","png"])expect((await read(owner,"&file="+file)).status).toBe(404);
+      });
+      await db.query("UPDATE arrival_orders.blocks SET reason='dispute.created' WHERE transaction_id='tran_test'");
+      expect(await automaticPreviewStatus(db,store,id,owner)).toEqual({state:"unavailable"});
     }
   }finally{await db.close();}
 },20000);

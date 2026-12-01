@@ -2,8 +2,12 @@
 
 import { useEffect, useState } from "react";
 
-type State="generating"|"completed"|"timed_out";
-const labels={generating:"Generating your report",completed:"Report ready",timed_out:"Generation timed out"};
+const labels={
+  generating:"Generating your report",completed:"Report ready",timed_out:"Generation timed out",
+  refunded:"A refund was issued. This report is no longer available to download.",
+  unavailable:"This report is no longer available to download. Contact GoEast support if this is unexpected.",
+};
+type State=keyof typeof labels;
 export default function AutomaticStatus({id}:{id:string}){
   const url="/api/arrival-orders/automatic?id="+encodeURIComponent(id);
   const [version,refresh]=useState(0);
