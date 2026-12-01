@@ -268,6 +268,10 @@ export async function arrivalAutomaticPreview(req:Request){
   try{
     const owner=await buyer(cfg);
     const requestUrl=new URL(req.url);
+    if(req.method==="GET"&&requestUrl.search==="?flightbyteQA=1"){
+      const {flightBytePreviewConsole}=await import("./arrival-flightbyte-preview-http.mjs");
+      return await flightBytePreviewConsole(req,{env:process.env,buyer:async()=>owner,allowedBuyer:cfg.testBuyer});
+    }
     if(req.method==="GET"&&requestUrl.search==="?probe=1"){
       if(!owner)return error(401);
       if(owner!==cfg.testBuyer||process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT!=="yes")return error(404);

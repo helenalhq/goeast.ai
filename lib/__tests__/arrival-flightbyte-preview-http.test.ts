@@ -24,3 +24,18 @@ it("is QA-only and returns held without creating checkout or exposing the vendor
   expect(await r.json()).toEqual({flight:"SQ810",airport:"PKX",date:"2026-12-02",state:"hold",reason:"terminal_missing"});
   expect(deps.lookup).toHaveBeenCalledWith({flight:"SQ810",airport:"PKX",arrivalDate:"2026-12-02"});
 });
+it("offers native browser POST forms only to the signed-in Preview QA buyer",async()=>{
+  const {flightBytePreviewConsole}=await import("../arrival-flightbyte-preview-http.mjs");
+  const request=new Request(origin+"/api/arrival-orders/automatic?flightbyteQA=1");
+  const valid=await flightBytePreviewConsole(request,deps);
+  expect(valid.status).toBe(200);
+  expect(valid.headers.get("cache-control")).toBe("private, no-store");
+  expect(valid.headers.get("content-security-policy")).toContain("form-action 'self'");
+  const html=await valid.text();
+  expect(html).toContain('method="post" action="?sample=pvg&amp;date=2026-12-02"');
+  expect(html).toContain('method="post" action="?sample=pkx&amp;date=2026-12-02"');
+  expect((await flightBytePreviewConsole(request,{...deps,buyer:async()=>null})).status).toBe(404);
+  expect((await flightBytePreviewConsole(request,{...deps,env:{...env,VERCEL_ENV:"production"}})).status).toBe(404);
+  expect((await flightBytePreviewConsole(request,{...deps,env:{...env,ARRIVAL_FLIGHTBYTE_PREVIEW_PROBE:"no"}})).status).toBe(404);
+  expect((await flightBytePreviewConsole(new Request("https://goeast.ai/api/arrival-orders/automatic?flightbyteQA=1"),deps)).status).toBe(404);
+});
