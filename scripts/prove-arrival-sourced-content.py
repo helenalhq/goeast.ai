@@ -15,7 +15,7 @@ PUDONG_HOTEL=("DoubleTree by Hilton Shanghai - Pudong","889 Yanggao South Road, 
 PEK_HOTEL=("JW Marriott Hotel Beijing Central","18 Xuanwumenwai Street, Xicheng, Beijing 100052",
            "北京市西城区宣武门外大街18号","请带我去北京粤财JW万豪酒店","+86 10 6391 6666")
 CAN_HOTEL=("Hilton Guangzhou Baiyun Airport","18 Yunlv Street, Baiyun, Guangzhou 510470",
-           "广州市白云区云砺街18号","请带我去广州白云机场希尔顿酒店","+86 20 3656 8888")
+           "广州市白云区云旅街18号","请带我去广州白云机场希尔顿酒店","+86 20 3656 8888")
 HILTON_PVG="https://www.hilton.com/zh-hans/hotels/shaspdi-doubletree-shanghai-pudong/"
 HILTON_CAN="https://www.hilton.com/zh-hans/hotels/canyphi-hilton-guangzhou-baiyun-airport/"
 ANA="https://www.ana.co.jp/fs/int/en/result.html?mode=0&flightNumber={}&isArrived=D&requestDate={}&wayToMonth=&wayToDay="
@@ -56,7 +56,7 @@ CASES=[
        src("hotel","Marriott official Beijing Central hotel","https://www.marriott.com/en-us/hotels/bjsjc-jw-marriott-hotel-beijing-central/overview/","Exact Central property, 18 Xuanwumenwai Street and phone."),
        src("hotel","Beijing tourism hotel listing","https://s.visitbeijing.com.cn/index.php/gallery/26479","Chinese hotel name and Xuanwumenwai Street number match the Marriott listing.")],
       "B1"),
-    case("CAN","923","13:50","T3",CAN_HOTEL,"Walk to the airport Hilton through the T3 connection rather than booking a taxi or a metro transfer.",
+    case("CAN","923","13:50","T3",CAN_HOTEL,"The hotel lists a direct T3 connection. Use it if open; ask airport staff if the corridor is closed or unclear.",
       ["After baggage and customs, remain at Guangzhou Baiyun T3. Check airport signs for the hotel connection.",
        "The hotel lists a direct corridor to T3. If the corridor is closed or signs are unclear, ask an airport service desk to contact reception.",
        "Show the card for the airport Hilton at No. 18 on the Chinese card, not the Tianhe Hilton or the airport Hilton Garden Inn. Do not assume a shuttle departure time."],
@@ -64,7 +64,7 @@ CASES=[
        src("flight","ANA Guangzhou arrivals guide","https://www.ana.co.jp/en/jp/guide/prepare/airport-guide/international/can.html","ANA-operated arrivals use Terminal 3."),
        src("transport","Hilton official T3 corridor and location",HILTON_CAN+"hotel-location/","The hotel lists a direct corridor through T3. Corridor hours/accessibility were not separately verified."),
        src("hotel","Hilton official airport property",HILTON_CAN,"Specific property and front-desk phone."),
-       src("hotel","Hilton Simplified Chinese location",HILTON_CAN+"hotel-location/","Street and number appear in the Simplified Chinese location listing.")],
+       src("hotel","Hilton Simplified Chinese location","https://www.hilton.com.cn/zh-CN/hotels/canyphi-hilton-guangzhou-baiyun-airport","The Chinese listing confirms No. 18 Yunlv Street and 3656 8888. The adjacent Garden Inn shares the street address, not the name or phone.")],
       "direct corridor"),
 ]
 def recipe(c,idx):
@@ -95,6 +95,10 @@ def main():
         assert "QA EXAMPLE" in pdf and c["check"] in pdf and ("NH"+c["no"]) in pdf and "("+c["airport"]+")" in pdf
         if c["airport"]=="PVG":assert "Door 25" not in pdf
         if c["airport"]=="SHA":assert "Shanghai Hongqiao (SHA)" in pdf
+        if c["airport"]=="CAN":
+            assert qa["cnAddress"] == "广州市白云区云旅街18号"
+            assert qa["cnPrompt"] == "请带我去广州白云机场希尔顿酒店"
+            assert qa["hotelPhone"] == "+86 20 3656 8888"
         print(c["airport"]+": PDF and offline PNG generated, source and route assertions passed")
 if __name__=="__main__":
     main()
