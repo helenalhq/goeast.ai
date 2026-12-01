@@ -324,7 +324,8 @@ export async function arrivalBuyer(req:Request){
         const policy={test:cfg.mode==="test",origin:cfg.origin,fixture};
         const block=previewRealCheckoutBlocked(policy)&&!currentPreviewEvidenceQuote(found,cfg,process.env);
         const visibleVerified=found.verified?{hotel:found.verified.hotel,terminal:found.verified.terminal,localTime:found.verified.localTime}:null;
-        return {...found,verified:visibleVerified,can_checkout:found.can_checkout&&!block&&arrivalIntakeOpen(cfg.mode,cfg.origin),
+        const {owner_id: _owner,product: _product,...visible}=found;
+        return {...visible,verified:visibleVerified,can_checkout:found.can_checkout&&!block&&arrivalIntakeOpen(cfg.mode,cfg.origin),
           ...(block?{checkout_paused:true}:{}),
           ...(previewRealOrder(policy,process.env)&&["submitted","quoted"].includes(found.state)?{qa_evidence_available:true}:{}),
           ...(fixture?{qa_quote_available:found.state==="submitted",qa_report_available:found.state==="paid"&&!automatic}:{}),
