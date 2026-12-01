@@ -30,6 +30,7 @@ it("offers native browser POST forms only to the signed-in Preview QA buyer",asy
   const valid=await flightBytePreviewConsole(request,deps);
   expect(valid.status).toBe(200);
   expect(valid.headers.get("cache-control")).toBe("private, no-store");
+  expect(valid.headers.get("referrer-policy")).toBe("same-origin");
   expect(valid.headers.get("content-security-policy")).toContain("form-action 'self'");
   const html=await valid.text();
   expect(html).toContain('method="post" action="?sample=pvg&amp;date=2026-12-02"');
