@@ -12,6 +12,7 @@ import { createClient } from "./supabase/server";
 import { ARRIVAL_PREVIEW_EMAIL, arrivalPreviewAuthOptions, arrivalPreviewRequest, createArrivalPreviewClient } from "./arrival-preview-auth";
 import { checkoutMetadata, isCreemMode, isId, normalizeTrip, OFFER, PRICE_CENTS, providerId, packetTemplate, reportTrip, returnUrl, shanghaiDay, signedEvent, validateQuote, verifyCheckout, verifyFreshEvidence, verifyPacket } from "./arrival-order-binding.mjs";
 import { sql } from "./arrival-order-sql.mjs";
+import { checkPreviewOrderEvidence, previewRealCheckoutBlocked, previewRealOrder } from "./arrival-preview-order-evidence.mjs";
 import airports from "./arrival-airports.json";
 import { ARRIVAL_LIVE_PRODUCT, arrivalIntakeOpen, arrivalNoticeSettings } from "./arrival-live-release";
 
@@ -314,7 +315,11 @@ export async function arrivalBuyer(req:Request){
         const fixture=previewFixture(cfg,owner,found);
         const automatic=fixture&&found.trip.airport==="PVG"&&found.state==="paid"&&process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT==="yes"&&allowAutomaticPreview(process.env)
           ?await (await ownerAutomaticStore(c,owner)).status(id,owner):null;
-        return {...found,can_checkout:found.can_checkout&&arrivalIntakeOpen(cfg.mode,cfg.origin),
+        const policy={test:cfg.mode==="test",origin:cfg.origin,fixture};
+        const block=previewRealCheckoutBlocked(policy);
+        return {...found,can_checkout:found.can_checkout&&!block&&arrivalIntakeOpen(cfg.mode,cfg.origin),
+          ...(block?{checkout_paused:true}:{}),
+          ...(previewRealOrder(policy,process.env)&&["submitted","quoted"].includes(found.state)?{qa_evidence_available:true}:{}),
           ...(fixture?{qa_quote_available:found.state==="submitted",qa_report_available:found.state==="paid"&&!automatic}:{}),
           ...(automatic?{qa_automatic_status:automatic.state}:{})};
       });
@@ -336,6 +341,15 @@ export async function arrivalBuyer(req:Request){
       });
     }
     const input=await body(req); if(!input) return error(400);
+    if(action==="previewTripEvidence"){
+      if(!isId(input.id)||Object.keys(input).length!==1||!allowAutomaticPreview(process.env)||
+         cfg.mode!=="test"||owner!==cfg.testBuyer) return error(404);
+      const row=await transaction(cfg,c=>one<Row>(c,sql.owner,[input.id,owner]));
+      if(!row||!["submitted","quoted"].includes(row.state)||!previewRealOrder(
+        {test:true,origin:cfg.origin,fixture:previewFixture(cfg,owner,row)},process.env))return error(404);
+      const {probeVercelFlightByte}=await import("./arrival-auto-vercel-worker");
+      return json(await checkPreviewOrderEvidence(row.trip,{lookup:q=>probeVercelFlightByte(cfg.origin,q)}));
+    }
     if(action==="previewFixtureQuote"){
       if(cfg.mode!=="test"||cfg.origin!=="https://preview.goeast.ai"||Object.keys(input).length!==1||!isId(input.id))return error(404);
       const result=await transaction(cfg,async c=>{
@@ -361,6 +375,7 @@ export async function arrivalBuyer(req:Request){
       const row=await transaction(cfg,async c=>{
         const found=await one<Row>(c,sql.lock,[input.id]);
         if(!found||found.owner_id!==owner||found.state!=="quoted"||!found.quote_expires||+found.quote_expires<=Date.now()||found.product!==cfg.product) return null;
+        if(previewRealCheckoutBlocked({test:cfg.mode==="test",origin:cfg.origin,fixture:previewFixture(cfg,owner,found)})) return null;
         if(found.checkout_id&&found.checkout_url) return found;
         return one<Row>(c,sql.startCheckout,[input.id,owner]);
       });
@@ -395,7 +410,8 @@ export async function arrivalBuyer(req:Request){
       if((cap?.count??5)>=5) return {status:429};
       const saved=await one<{id:string;state:string}>(c,sql.create,[candidate,owner,trip,cfg.product,PRICE_CENTS,TERMS,attempt]);
       if(!saved) throw new Error("Arrival intake not saved");
-      await c.query(sql.enqueueNotice,[candidate,"quote"]);
+      if(!previewRealCheckoutBlocked({test:cfg.mode==="test",origin:cfg.origin,fixture:previewFixture(cfg,owner,{trip})}))
+        await c.query(sql.enqueueNotice,[candidate,"quote"]);
       return {status:201,saved};
     });
     if(!outcome.saved) return error(outcome.status);

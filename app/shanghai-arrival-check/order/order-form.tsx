@@ -17,7 +17,7 @@ const states:Record<string,string>={
   revoked:"This payment is no longer eligible for download. Contact GoEast support if this is unexpected.",
   held:"This payment needs a manual review. Do not pay again; contact GoEast support for help.",
 };
-type Order = { id:string;state:string;trip:{airport?:keyof typeof airports;date:string;flight:string;hotel:string};verified?:{hotel:string;terminal:string;localTime:string};due_at?:string;quote_expires?:string;subtotal:number;currency:string;can_checkout:boolean;qa_quote_available?:boolean;qa_report_available?:boolean;qa_automatic_status?:"generating"|"completed"|"timed_out" };
+type Order = { id:string;state:string;trip:{airport?:keyof typeof airports;date:string;flight:string;hotel:string};verified?:{hotel:string;terminal:string;localTime:string};due_at?:string;quote_expires?:string;subtotal:number;currency:string;can_checkout:boolean;checkout_paused?:boolean;qa_evidence_available?:boolean;qa_quote_available?:boolean;qa_report_available?:boolean;qa_automatic_status?:"generating"|"completed"|"timed_out" };
 type History = Pick<Order,"id"|"state"> & {airport?:keyof typeof airports;date:string;flight:string;hotel:string};
 const box="mt-5 rounded-2xl border border-[#cadcd5] bg-white p-5";
 const input="mt-1 block min-h-11 w-full rounded-lg border border-[#829b93] px-3";
@@ -30,6 +30,7 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
   const [order,setOrder]=useState<Order>();
   const [history,setHistory]=useState<History[]>([]);
   const [failure,setFailure]=useState("");
+  const [evidence,setEvidence]=useState("");
   const [confirm,setConfirm]=useState(false);
   const [busy,setBusy]=useState(false);
   const [intakeConflict,setIntakeConflict]=useState(false);
@@ -95,7 +96,7 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
       if(intake){
         const trip=value as {hotel?:string;flight?:string};
         const internalQa=trip.hotel?.trim()==="GOEAST INTERNAL QA - NOT A CUSTOMER" && trip.flight?.trim().toUpperCase()==="ZZ0001";
-        if(r.status===201&&!internalQa) logEvent("arrival_trip_submitted");
+        if(r.status===201&&!internalQa&&window.location.hostname!=="preview.goeast.ai") logEvent("arrival_trip_submitted");
         clearAttempt();
       }
       window.location.assign(data.url??(base+"?id="+encodeURIComponent(data.id)));
@@ -103,6 +104,22 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
       setFailure(e instanceof Error?e.message:"Something went wrong.");
       if(intake)setRevision(v=>v+1);
     }
+    finally{setBusy(false);}
+  }
+  async function checkTripEvidence(){
+    setBusy(true);setFailure("");setEvidence("");
+    try{
+      const r=await fetch(api+"?action=previewTripEvidence",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id})});
+      const data=await r.json();
+      if(!r.ok)throw new Error(data.error);
+      const reasons:Record<string,string>={airport_unverified:"No reviewed route for this airport.",hotel_unverified:"Hotel branch could not be verified.",
+        route_unverified:"Pickup route could not be verified for the arrival terminal.",terminal_missing:"Arrival terminal was missing.",
+        ground_out_of_date:"Hotel or transport sources need another review.",invalid_trip:"The arrival date is invalid or outside the rehearsal window.",
+        outside_primary_window:"The flight date is outside the lookup window."};
+      setEvidence(data.state==="evidence_verified"
+        ? `Flight: ${data.arrival.terminal} at ${data.arrival.localTime} China time. ${data.hotel.name}: ${data.hotel.cnAddress}. ${data.transport.description}. Room reservation not verified. Checkout is not enabled for this rehearsal.`
+        : `Could not verify this itinerary. ${reasons[data.reason]??"The flight source did not confirm the itinerary."} Checkout remains closed.`);
+    }catch(e){setFailure(e instanceof Error?e.message:"Could not verify the itinerary.");}
     finally{setBusy(false);}
   }
   async function publishFixture(e:FormEvent<HTMLFormElement>){
@@ -136,13 +153,16 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
         <div><dt className="font-bold">Hotel</dt><dd>{order.verified?.hotel??order.trip.hotel}</dd></div>
         {order.due_at&&<div><dt className="font-bold">Delivery by</dt><dd>{formatTime(order.due_at)}</dd></div>}
       </dl>}
+      {order?.qa_evidence_available&&<button type="button" className={button} disabled={busy}
+        onClick={()=>void checkTripEvidence()}>Check itinerary sources (Preview)</button>}
+      {evidence&&<p className="mt-3" role="status">{evidence}</p>}
       {order?.qa_quote_available&&order.state==="submitted"&&<button type="button" className={button} disabled={busy}
         onClick={()=>void post(api+"?action=previewFixtureQuote",{id})}>Create fictional Preview quote</button>}
       {order?.state==="quoted" && (order.quote_expires&&order.can_checkout?<>
         <p className="mb-2">US$ {(order.subtotal/100).toFixed(2)} once. Any applicable tax is shown at checkout. Quote expires {formatTime(order.quote_expires)}.</p>
         <label className="mb-4 flex items-center gap-2"><input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/> I confirm this itinerary and delivery time.</label>
         <button className={button} disabled={!confirm||busy} onClick={()=>void post(api+"?action=checkout",{id,acceptedQuote:true})}>Continue to checkout</button>
-      </>:<p>{intakeOpen?"This quote expired. Contact support for a new quote. Do not reuse a checkout link.":"Checkout is paused. Please do not use a previously opened checkout link."}</p>)}
+      </>:<p>{!order.checkout_paused&&intakeOpen?"This quote expired. Contact support for a new quote. Do not reuse a checkout link.":"Checkout is paused. Please do not use a previously opened checkout link."}</p>)}
       {order?.qa_report_available&&!autoStatus&&order.state==="paid"&&<form className="mb-4" onSubmit={publishFixture}>
         <label className="block">Fictional Preview report bundle
           <input className={input} type="file" name="bundle" accept=".json,application/json" required/>

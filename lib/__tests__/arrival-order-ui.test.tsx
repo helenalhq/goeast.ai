@@ -138,3 +138,19 @@ it("offers the automatic test download from the original order after payment and
   expect(screen.queryByRole("button",{name:"Publish fictional Preview report"})).toBeNull();
   expect(screen.queryByText(/preparing a report/)).toBeNull();
 });
+
+it("checks saved Preview itinerary inputs without opening checkout on incomplete evidence",async()=>{
+  const fetcher=vi.fn(async (_url:string,opts?:RequestInit)=>opts?.method==="POST"
+    ? Response.json({state:"hold",reason:"hotel_unverified",checkoutAllowed:false})
+    : Response.json({order:{id,state:"quoted",trip,can_checkout:false,checkout_paused:true,qa_evidence_available:true}}));
+  vi.stubGlobal("fetch",fetcher);
+  render(<OrderForm id={id}/>);
+  const check=await screen.findByRole("button",{name:"Check itinerary sources (Preview)"});
+  expect(screen.queryByRole("button",{name:"Continue to checkout"})).toBeNull();
+  fireEvent.click(check);
+  await screen.findByText(/Hotel branch could not be verified/);
+  const calls=fetcher.mock.calls.filter(([,opts])=>opts?.method==="POST");
+  expect(calls).toHaveLength(1);
+  expect(calls[0][0]).toBe("/api/arrival-orders/orders?action=previewTripEvidence");
+  expect(JSON.parse(String(calls[0][1]?.body))).toEqual({id});
+});
