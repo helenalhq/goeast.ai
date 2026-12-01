@@ -46,15 +46,21 @@ export async function advanceVercelArrivalQA(id:string,origin:string){
   return !end||end.state==="timed_out"||end.accepted;
 }
 
-/** Independent Preview recovery. The token authorizes one job/notice sweep, not any order mutation. */
+/** Independent Preview recovery. One consumed token gates a bounded Test-only sweep. */
 export async function recoverVercelArrivalQA(origin:string,token:string){
   const runtime=worker(origin);
   if(!runtime) throw new Error("Preview worker unavailable");
   const {pool,env,settings}=runtime;
   const {rows:[row]}=await pool.query("select arrival_auto_preview.consume_recovery_token($1) as allowed",[token]);
   if(row?.allowed!==true)return false;
-  // Only a recently settled real Test charge is polled; synthetic scheduler fixtures are excluded.
+  let recovered=false;
   try{
+    const {reconcileBoundArrivalPreviewPayment}=await import("./arrival-orders-runtime");
+    recovered=await reconcileBoundArrivalPreviewPayment(origin);
+  }catch{console.warn("[arrival-auto-preview] Test payment reconciliation pending");}
+  // Only a recently settled real Test charge is polled; synthetic scheduler fixtures are excluded.
+  // Don't block the rescued buyer's generation on a second provider lookup in this sweep.
+  if(!recovered)try{
     const {rows:[candidate]}=await pool.query(`with next as (
       select order_id from arrival_auto_preview.jobs
       where event_id~'^tran_[A-Za-z0-9]+$' and paid_at>now()-interval '24 hours'

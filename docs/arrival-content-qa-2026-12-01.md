@@ -18,3 +18,33 @@ Reproduce: `node scripts/prove-arrival-automation.mjs <new-dir>` checks eight en
 Sources not embedded in the four reports: Singapore Airlines [CN winter schedule](https://www.singaporeair.com/zh_CN/cn/plan-travel/local-promotions/cn-exCN/) and [EN winter schedule](https://www.singaporeair.com/en_UK/sg/plan-travel/local-promotions/sg-china/); [EVA Shuangliu switch](https://www.evaair.com/it-it/about-eva-air/news/travel-news/2026-07-20-ctu-news.html); [Beijing Daxing curbside](https://zdzqgw.beijing.gov.cn/zqfw/bjdxgjjc/bjdxgjjcjb/202410/t20241012_3917955.html); [Beijing city announcement of CA750](https://www.beijing.gov.cn/ywdt/gqrd/202606/t20260616_4702073.html); [Chongqing satellite terminal](https://www.cq.gov.cn/zwgk/zfxxgkzl/fdzdgknr/zdxm/dtxx/202504/t20250409_14506467.html); [Chengdu operator two-airport guide](https://www.cdairport.com/news_detail.aspx?cid=2507&page=3&t=60); [Shuangliu metro](https://www.cdairport.com/traffic3.aspx?t=36).
 
 Launch: internal evidence review/hold, no five-city automatic paid launch claim. If turning these QA samples into online support, require exact arrival date, origin/departure date context on cross-midnight flights, airport and destination terminal in the confirmed itinerary, exact hotel branch, applicability at actual expected exit time and a usable fallback. Fail closed before payment if the new flow cannot verify the exact itinerary. Maintain separate payment and operator approval.
+
+## Afternoon follow-up: four remaining airports (2026-12-01 Beijing)
+
+These are operational research leads or negative cases, not saleable reports. Rechecking a web page today does not revalidate an old announcement or provide the time, terminal or status of a specific arrival.
+
+| Airport | Verified improvement | Checkout remains held because |
+|---|---|---|
+| PKX | [Beijing's August update](https://english.beijing.gov.cn/latest/news/202608/t20260807_4813112.html) lists Beijing Railway Station Line around the clock; departures are dynamically adjusted. [Beijing's CA750 announcement](https://english.beijing.gov.cn/latest/news/202606/t20260618_4706548.html) establishes Milan–Daxing route identity only. | No exact dated operational CA750 row. Do not promise a bus departure, free voucher, or onward ride to the hotel. |
+| CKG | [SIA Chinese](https://www.singaporeair.com/zh_CN/cn/plan-travel/local-promotions/cn-exCN/) lists winter SQ818 as 20:20–01:15 next day; [SIA English](https://www.singaporeair.com/en_UK/sg/plan-travel/local-promotions/sg-china/) lists 08:15–13:15 for the overlapping season. [Chongqing's K01 announcement](https://cq.gov.cn/ywdt/bmts/202606/t20260618_15764689.html) confirms the city destination and dynamic last departure. | Hold the conflicting flight, do not choose an arrival time from one language or infer K01 availability on a given night. |
+| TFU | SIA Chinese and English pages agree SQ846 is SIN–TFU, 02:10–06:55, not Tuesdays; this is a dated season rule, not a specific flight result. [Sichuan Airlines' winter timetable](https://flights.sichuanair.com/flight-schedule/1.html) explicitly excludes subsequent changes and cancellations; [its separate operational form](https://flights.sichuanair.com/3uair/ibe/common/queryFlightStatus.do) exposes planned and actual values, terminal and status, but access to a repeatable dated feed has not been verified. | Do not use the timetable alone to confirm a journey or a departure/arrival terminal. |
+| CTU | [Airport operator current surface](https://www.cdairport.com/traffic3.aspx?t=32) lists Night 1 from both terminals to Chunxi Road, 21:00–04:30; at T1 follow the listing for arrivals exit 6 south, at T2 use the listing for exit 15 platform 4. | Route listing is not a dated departure or hotel last leg. EVA terminal notice is not an exact operating flight result, and the pickup cannot substitute for TFU. |
+
+Local rule: only explicit date-specific scheduled/estimated evidence can satisfy the flight check. The prior rule incorrectly let a fresh-looking seasonal record, cancellation, diversion, or unknown status pass with an otherwise valid terminal and time. No customer-facing route is enabled by this fix. An actual adapter must return the operating flight and destination arrival row for the correct China-local date and include explicit status; evidence for the exact hotel and the service at the predicted exit time remains mandatory.
+
+### Repeatable flight status source: engineering shortlist (December 1 UTC)
+
+- [VariFlight partner flight status](https://dataworks.variflight.com/about-us/download-zone/flight-status-query-api-docs/):
+  date-specific status and terminal data are documented, with partner credentials
+  and an IP allowlist. Its aviation MCP is a separate product and not a drop-in
+  replacement until actual field coverage is tested. No signup, query or spend.
+- [VariFlight AI terms, sections 4 and 6](https://ai.variflight.com/terms) separate
+  use/display within a product from resale or redistribution. Do not assume
+  permission to include data in downloadable paid reports; clarify this specific
+  use and retention before production. Airport or airline timetable alone is
+  still not a dated operating status.
+- Candidate benchmark: per airport, two upcoming confirmed dates, one codeshare
+  and one historical irregular case where available, including overnight origins
+  and late transport. Score exact local arrival date, operating carrier, IATA,
+  terminal, status and freshness independently. Unknown/conflicting statuses or
+  terminal must decline paid automation instead of filling from the timetable.

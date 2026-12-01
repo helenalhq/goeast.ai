@@ -1,3 +1,5 @@
+import { applyArrivalPayment } from "./arrival-auto-payment-commit.mjs";
+import { fetchBoundPreviewPayment } from "./arrival-auto-payment-reconciliation.mjs";
 import { verifiedPreviewRefund } from "./arrival-auto-refund-recovery.mjs";
 import { armArrivalTestSettlement } from "./arrival-auto-payment-bridge.mjs";
 import { ArrivalDelivery } from "./arrival-auto-delivery.mjs";
@@ -8,7 +10,7 @@ import { Pool, type PoolClient, type QueryResultRow } from "pg";
 import { SUPABASE_PROD_ROOT_2021_CA } from "./decision-supabase-ca";
 import { createClient } from "./supabase/server";
 import { ARRIVAL_PREVIEW_EMAIL, arrivalPreviewAuthOptions, arrivalPreviewRequest, createArrivalPreviewClient } from "./arrival-preview-auth";
-import { checkoutMetadata, isCreemMode, isId, normalizeTrip, OFFER, PRICE_CENTS, providerId, packetTemplate, reportTrip, returnUrl, shanghaiDay, signedEvent, validateQuote, verifyCheckout, verifyFreshEvidence, verifyPacket, verifyPaid } from "./arrival-order-binding.mjs";
+import { checkoutMetadata, isCreemMode, isId, normalizeTrip, OFFER, PRICE_CENTS, providerId, packetTemplate, reportTrip, returnUrl, shanghaiDay, signedEvent, validateQuote, verifyCheckout, verifyFreshEvidence, verifyPacket } from "./arrival-order-binding.mjs";
 import { sql } from "./arrival-order-sql.mjs";
 import airports from "./arrival-airports.json";
 import { ARRIVAL_LIVE_PRODUCT, arrivalIntakeOpen, arrivalNoticeSettings } from "./arrival-live-release";
@@ -354,7 +356,10 @@ export async function arrivalBuyer(req:Request){
         success_url:returnUrl(row,cfg),metadata:checkoutMetadata(row,cfg)});
       const bound=verifyCheckout(row,reply,cfg);
       if(!bound) return error(503);
-      const saved=await transaction(cfg,c=>one(c,sql.bindCheckout,[row.id,bound.id,bound.url]));
+      const saved=await transaction(cfg,async c=>{
+        if(previewFixture(cfg,owner,row)) await armArrivalTestSettlement(c,cfg);
+        return one(c,sql.bindCheckout,[row.id,bound.id,bound.url]);
+      });
       return saved?json({url:bound.url}):error(409);
     }
     const attempt=req.headers.get("idempotency-key");
@@ -496,6 +501,34 @@ export async function reconcileArrivalPreviewRefund(id:string,transactionId:stri
   });
 }
 
+async function commitArrivalPayment(c:PoolClient,cfg:Config,id:string,txn:string,checkout:any,tx:any,previewEligible:boolean,recovery:boolean){
+  // Shared lock orders settlement against refunds/disputes and competing recovery calls.
+  await c.query(sql.lockPayment,[txn]);
+  const latest=await one<Row>(c,sql.lock,[id]);
+  if(!latest||latest.state!=="quoted")return false;
+  const blocked=await one(c,sql.getBlock,[txn]);
+  return applyArrivalPayment(c,cfg,latest,txn,checkout,tx,previewEligible,recovery,!!blocked);
+}
+
+export async function reconcileBoundArrivalPreviewPayment(origin:string){
+  const cfg=config();
+  if(!cfg||origin!==cfg.origin||cfg.mode!=="test"||!allowAutomaticPreview(process.env)||
+     process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT!=="yes")return false;
+  const row=await transaction(cfg,async c=>{
+    // A code-first Preview rollout safely does nothing until the narrow migration is installed.
+    const installed=await one<{present:boolean}>(c,"select to_regprocedure('arrival_auto_preview.claim_checkout_probe(uuid)') is not null as present",[]);
+    if(!installed?.present)return null;
+    const claim=await one<{id:string|null}>(c,"select arrival_auto_preview.claim_checkout_probe($1) as id",[cfg.testBuyer]);
+    return claim?.id?one<Row>(c,sql.byId,[claim.id]):null;
+  });
+  if(!row)return false;
+  const result=await fetchBoundPreviewPayment(row,cfg,(path:string)=>provider(cfg,path));
+  if(result.kind!=="candidate"||!result.txn)return false;
+  const committed=await transaction(cfg,c=>commitArrivalPayment(c,cfg,row.id,result.txn!,result.checkout,result.tx,true,true));
+  if(committed)await tryNotice(cfg,row.id,"paid");
+  return committed;
+}
+
 export async function arrivalWebhook(req:Request){
   const cfg=config();if(!cfg)return error(404);
   try {
@@ -541,24 +574,7 @@ export async function arrivalWebhook(req:Request){
     const txn=checkout?.order?.transaction;
     if(!providerId(txn,"tran_")||txn!==object.order?.transaction||checkout.order.id!==object.order?.id) return error(503);
     const tx=await provider(cfg,"transactions?transaction_id="+encodeURIComponent(txn));
-    const shouldNotify=await transaction(cfg,async c=>{
-      // Serializes paid transitions with a refund/dispute arriving before, during or after payment.
-      await c.query(sql.lockPayment,[txn]);
-      const latest=await one<Row>(c,sql.lock,[row.id]);
-      if(!latest||latest.state!=="quoted") return;
-      const paid=verifyPaid(latest,checkout,tx,cfg);
-      if(!paid){
-        if(checkout.status!=="completed"||tx.id!==txn||tx.status==="pending") throw new Error("Arrival payment is not settled");
-        await c.query(sql.hold,[row.id]);
-        return;
-      }
-      const blocked=await one(c,sql.getBlock,[txn]);
-      if(!blocked&&previewEligible&&previewFixture(cfg,latest.owner_id,latest)) await armArrivalTestSettlement(c,cfg);
-      const changed=await one(c,sql.markPaid,[row.id,paid.order,paid.transaction,paid.paidAt,paid.gross,blocked?"revoked":"paid"]);
-      if(!changed||blocked) return false;
-      await c.query(sql.enqueueNotice,[row.id,"paid"]);
-      return true;
-    });
+    const shouldNotify=await transaction(cfg,c=>commitArrivalPayment(c,cfg,row.id,txn,checkout,tx,previewEligible,false));
     if(shouldNotify){
       await tryNotice(cfg,row.id,"paid");
       if(!await previewAdvance())return error(503);
