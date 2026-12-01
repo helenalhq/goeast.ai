@@ -250,6 +250,17 @@ async function ownerAutomaticStore(c:PoolClient,userId:string){
   return new ArrivalDelivery(c,"preview");
 }
 
+export async function arrivalFlightBytePreview(req:Request){
+  if(!allowAutomaticPreview(process.env)||process.env.ARRIVAL_FLIGHTBYTE_PREVIEW_PROBE!=="yes")return error(404);
+  const cfg=config();
+  if(!cfg||cfg.mode!=="test"||!arrivalPreviewRequest(req,cfg.origin))return error(404);
+  try{
+    const {flightBytePreviewProbe}=await import("./arrival-flightbyte-preview-http.mjs");
+    return await flightBytePreviewProbe(req,{env:process.env,buyer:()=>buyer(cfg),allowedBuyer:cfg.testBuyer,
+      lookup:async q=>(await import("./arrival-auto-vercel-worker")).probeVercelFlightByte(cfg.origin,q)});
+  }catch{return error(503);}
+}
+
 export async function arrivalAutomaticPreview(req:Request){
   if(!allowAutomaticPreview(process.env)) return error(404);
   const cfg=config();

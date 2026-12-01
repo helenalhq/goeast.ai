@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import {createFlightByteLookup} from "./arrival-flightbyte-adapter.mjs";
 import { ArrivalDelivery } from "./arrival-auto-delivery.mjs";
 import { previewWorkerConnection } from "./arrival-auto-online-worker.mjs";
 import { dispatchArrivalPreviewCompletion, dispatchArrivalPreviewTimeout } from "./arrival-auto-completion-notice.mjs";
@@ -19,6 +20,15 @@ function worker(origin:string){
     pool.on("error",()=>console.warn("[arrival-auto-preview] idle worker connection"));
   }
   return {pool,env,settings};
+}
+
+export async function probeVercelFlightByte(origin:string,q:{flight:string;airport:string;arrivalDate:string}){
+  const runtime=worker(origin);
+  if(!runtime)return {kind:"hold",reason:"source_unavailable"};
+  return createFlightByteLookup({key:runtime.env.ARRIVAL_FLIGHTBYTE_PREVIEW_KEY,reserve:async()=>{
+    const {rows:[r]}=await runtime.pool.query("select arrival_auto_preview.reserve_flightbyte_probe() as allowed");
+    return r?.allowed===true;
+  }})(q);
 }
 
 /** Read-only connectivity and renderer probe, only for the configured QA account. */
