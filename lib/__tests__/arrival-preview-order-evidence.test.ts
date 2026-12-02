@@ -1,10 +1,10 @@
 import { expect,it,vi } from "vitest";
 import { checkPreviewOrderEvidence, previewRealOrder, previewRealCheckoutBlocked } from "../arrival-preview-order-evidence.mjs";
-const checkedAt="2026-12-01T12:39:00Z", clock=()=>new Date("2026-12-01T12:40:00Z");
-const trip={airport:"PVG",hotel:"上海国际旅游度假区万怡酒店",flight:"NH967",date:"2026-12-02",preferences:[]};
+const checkedAt="2026-12-02T07:19:00Z", clock=()=>new Date("2026-12-02T07:20:00Z");
+const trip={airport:"PVG",hotel:"上海国际旅游度假区万怡酒店",flight:"NH967",date:"2026-12-04",preferences:[]};
 const lookup=vi.fn(async()=>({kind:"verified",flight:{kind:"date_specific",status:"estimated",flight:"NH967",
-  operatingFlight:"NH967",origin:"HND",airport:"PVG",date:"2026-12-02",localTime:"00:36",terminal:"T2",
-  source:{name:"FlightByte",url:"https://flightbyte.dev",checkedAt,validThrough:"2026-12-02"}}}));
+  operatingFlight:"NH967",origin:"HND",airport:"PVG",date:"2026-12-04",localTime:"01:15",terminal:"T2",
+  source:{name:"FlightByte",url:"https://flightbyte.dev",checkedAt,validThrough:"2026-12-04"}}}));
 const env={VERCEL_ENV:"preview",ARRIVAL_ORDERS_MODE:"test",ARRIVAL_ORDERS_DB_PROJECT:"prmwojrejszfdmoqebxb",
   ARRIVAL_ORDERS_ORIGIN:"https://preview.goeast.ai",ARRIVAL_FLIGHTBYTE_PREVIEW_PROBE:"yes"};
 it("keeps the canonical Preview intake payment fail-closed; leaves production and the existing fictional run alone",()=>{
@@ -17,7 +17,7 @@ it("keeps the canonical Preview intake payment fail-closed; leaves production an
 });
 it("binds source evidence to the exact hotel, arrival date and terminal, but does not enable test checkout",async()=>{
   expect(await checkPreviewOrderEvidence(trip,{clock,lookup})).toMatchObject({state:"evidence_verified",checkoutAllowed:false,
-    arrival:{terminal:"T2",localTime:"00:36"},hotel:{branchId:"marriott-shatr"},transport:{pickupId:"pvg-t2-door-26"}});
+    arrival:{terminal:"T2",localTime:"01:15"},hotel:{branchId:"marriott-shatr",desk:"Confirm late check-in with the hotel; your booking and room hold are not verified"},transport:{pickupId:"pvg-t2-door-26"}});
 });
 it("holds ambiguous hotels and expired ground facts before consuming scarce aviation quota",async()=>{
   lookup.mockClear();
@@ -45,3 +45,4 @@ it("distinguishes the two CAN T3 Hilton properties and refuses an address-only m
   }
   expect(probe).not.toHaveBeenCalled();
 });
+
