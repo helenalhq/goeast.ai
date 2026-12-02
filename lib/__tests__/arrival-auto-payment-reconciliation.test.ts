@@ -29,10 +29,19 @@ it("never admits another checkout, trip, buyer, product or live configuration",(
     [row,checkout,{...cfg,mode:"live"}],[{...row,state:"paid"},checkout,cfg],
   ] as const) expect(classifyBoundPreviewPayment(r,c,tx,e)).toEqual({kind:"ignore"});
 });
-it("puts a correlated paid transaction on hold for a refund, amount mismatch or expiry rather than generating",()=>{
-  for(const bad of [{...tx,status:"refunded",refunded_amount:1290},{...tx,status:"partially_refunded",refunded_amount:1},{...tx,status:"chargeback"},{...tx,amount_paid:1000},
-    {...tx,created_at:"2026-12-01T06:31:00Z"}])
+it("puts a correlated paid transaction on hold for a refund or amount mismatch rather than generating",()=>{
+  for(const bad of [{...tx,status:"refunded",refunded_amount:1290},{...tx,status:"partially_refunded",refunded_amount:1},{...tx,status:"chargeback"},{...tx,amount_paid:1000}])
     expect(classifyBoundPreviewPayment(row,checkout,bad,cfg)).toEqual({kind:"hold"});
+});
+
+it("distinguishes provider charge time from callback arrival and preserves the cutoff boundary",()=>{
+  const end=new Date(row.quote_expires).getTime();
+  for(const [offset,kind] of [[-1000,"settled"],[0,"settled"],[1000,"late"]] as const){
+    expect(classifyBoundPreviewPayment(row,checkout,{...tx,created_at:new Date(end+offset).toISOString()},cfg))
+      .toMatchObject({kind,transaction:tx.id});
+  }
+  expect(classifyBoundPreviewPayment(row,checkout,{...tx,created_at:new Date(row.due_at).toISOString()},cfg))
+    .toMatchObject({kind:"late",transaction:tx.id});
 });
 
 it("uses two bounded read-only lookups and never tries to settle a pending checkout",async()=>{

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 const labels={
   generating:"Generating your report",completed:"Report ready",timed_out:"Generation timed out",
   refunded:"A refund was issued. This report is no longer available to download.",
+  payment_review:"This payment is under review. No report is available. Please do not pay again; contact GoEast support if you need help.",
   unavailable:"This report is no longer available to download. Contact GoEast support if this is unexpected.",
 };
 type State=keyof typeof labels;

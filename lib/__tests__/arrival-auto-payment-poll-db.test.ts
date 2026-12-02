@@ -5,6 +5,7 @@ import {expect,it} from "vitest";
 import {armArrivalTestSettlement} from "../arrival-auto-payment-bridge.mjs";
 import {applyArrivalPayment} from "../arrival-auto-payment-commit.mjs";
 import {checkoutMetadata} from "../arrival-order-binding.mjs";
+import {automaticPreviewStatus} from "../arrival-auto-preview-http.mjs";
 import {ArrivalDelivery} from "../arrival-auto-delivery.mjs";
 import {sql} from "../arrival-order-sql.mjs";
 
@@ -63,10 +64,12 @@ it.each([
     await db.exec("RESET ROLE; update arrival_auto_preview.checkout_probes set next_check=now()-interval '1 second', stop_at=now(); SET ROLE goeast_arrival_orders_runtime");
     expect((await claim()).rows).toEqual([{id:null}]);
     await db.exec("RESET ROLE");
-    for(const n of [5,6,7,8]){
+    for(const n of [5,6,7,8,9,10]){
       await bind(n,cfg.testBuyer,marker,true);
       await db.query("update arrival_orders.orders set checkout_started_at=now()-interval '45 minutes' where id=$1",[id(n)]);
     }
+    for(const n of [9,10])await db.query(
+      "update arrival_orders.orders set quote_expires=now()-interval '5 minutes' where id=$1",[id(n)]);
     const apply=async(n:number,age:number,reason:"paid"|"pending"|"blocked"|"expired"|"duplicate")=>{
       await db.exec("BEGIN; SET LOCAL ROLE goeast_arrival_orders_runtime;");
       const txn="tran_Test"+n, ord="ord_Test"+n;
@@ -90,6 +93,26 @@ it.each([
     const late=await apply(7,35,"paid");
     expect(late.result).toBe(true);
     expect((await apply(8,60,"expired")).result).toBe(false); // timestamp predates checkout
+    const latePoll=await apply(9,3,"paid");
+    const lateWebhook=await apply(10,3,"duplicate");
+    expect(latePoll.result).toBe(false);
+    expect(lateWebhook.result).toBe(false);
+    expect((await apply(9,3,"duplicate")).result).toBe(false);
+    expect((await db.query("select id,state,transaction_id,paid_at from arrival_orders.orders where id in ($1,$2) order by id",[id(9),id(10)])).rows)
+      .toEqual([{id:id(9),state:"held",transaction_id:"tran_Test9",paid_at:latePoll.at},
+        {id:id(10),state:"held",transaction_id:"tran_Test10",paid_at:lateWebhook.at}]);
+    expect((await db.query(sql.queue)).rows).toContainEqual(expect.objectContaining({id:id(9),payment_exception:"late_charge_pending_resolution"}));
+    await db.exec("BEGIN; SET LOCAL ROLE goeast_arrival_orders_runtime;");
+    const missing={status:async()=>null};
+    expect(await automaticPreviewStatus(db,missing,id(9),cfg.testBuyer)).toEqual({state:"payment_review"});
+    expect(await automaticPreviewStatus(db,missing,id(9),id(98))).toBeNull();
+    await db.query(sql.lockPayment,["tran_Test9"]);
+    await db.query(sql.block,["tran_Test9","evt_Refund9","refund.created"]);
+    await db.query(sql.revoke,["tran_Test9"]);
+    // A refund event blocks delivery; it is not proof that the late charge was refunded in full.
+    expect(await automaticPreviewStatus(db,missing,id(9),cfg.testBuyer)).toEqual({state:"payment_review"});
+    await db.exec("COMMIT;");
+    expect((await db.query("select state from arrival_orders.orders where id=$1",[id(9)])).rows).toEqual([{state:"revoked"}]);
     expect((await db.query("select order_id,state,paid_at,deadline from arrival_auto_preview.jobs order by order_id")).rows).toEqual([
       {order_id:id(5),state:"generating",paid_at:paid.at,deadline:new Date(+paid.at+30*60000)},
       {order_id:id(7),state:"generating",paid_at:late.at,deadline:new Date(+late.at+30*60000)},
