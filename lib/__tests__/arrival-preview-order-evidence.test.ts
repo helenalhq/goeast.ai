@@ -31,3 +31,17 @@ it("never substitutes a different terminal, guesses a missing one, or uses anoth
   for(const result of [{kind:"verified",flight:{...f,terminal:"T1"}},{kind:"hold",reason:"terminal_missing"}])
     expect(await checkPreviewOrderEvidence(trip,{clock,lookup:async()=>result})).toMatchObject({state:"hold",checkoutAllowed:false});
 });
+
+it("distinguishes the two CAN T3 Hilton properties and refuses an address-only match or a missing late-route fallback before calling the flight feed",async()=>{
+  const can={...trip,airport:"CAN",flight:"NH923"};
+  const probe=vi.fn(async()=>{throw new Error("flight lookup must not run");});
+  for(const hotel of ["18 Yunlv Street","广州市白云区云旅街18号","Hilton","Hilton Baiyun"]){
+    expect(await checkPreviewOrderEvidence({...can,hotel},{clock,lookup:probe})).toEqual(
+      {state:"hold",reason:"hotel_unverified",checkoutAllowed:false});
+  }
+  for(const hotel of ["Hilton Guangzhou Baiyun Airport","Hilton Garden Inn Guangzhou Baiyun Airport","广州白云机场希尔顿酒店","广州白云机场希尔顿花园酒店"]){
+    expect(await checkPreviewOrderEvidence({...can,hotel},{clock,lookup:probe})).toEqual(
+      {state:"hold",reason:"route_unverified",checkoutAllowed:false});
+  }
+  expect(probe).not.toHaveBeenCalled();
+});

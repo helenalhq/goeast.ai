@@ -35,11 +35,15 @@ it("binds the exact server order evidence to Creem Test and the generated payloa
     cnAddress:"上海市浦东新区秀浦路3999弄17号",pickupId:"pvg-t2-door-26"});
   expect(payload.digest).toBe(checkout.metadata.arrival_evidence_sha256);
 });
-it("rejects a wrong digest, modified trip or facts, expired and refunded payments and production",async()=>{
+it("rejects a wrong digest, modified trip or facts and refund; never renders a verified late charge",async()=>{
   const {row,checkout,tx}=await rehearsal();
   expect(checkPreviewEvidenceSettlement(row,{...checkout,metadata:{...checkout.metadata,arrival_evidence_sha256:"0".repeat(64)}},tx,cfg,env)).toBeNull();
   expect(checkPreviewEvidenceSettlement({...row,trip:{...row.trip,flight:"NH999"}},checkout,tx,cfg,env)).toBeNull();
-  expect(checkPreviewEvidenceSettlement(row,checkout,{...tx,created_at:"2026-12-01T13:01:00Z"},cfg,env)).toBeNull();
+  // Settlement recognition preserves authoritative late payment for a hold;
+  // the receipt is not usable by the renderer because the quote had expired.
+  const late=checkPreviewEvidenceSettlement(row,checkout,{...tx,created_at:"2026-12-01T13:01:00Z"},cfg,env);
+  expect(late?.payment.paidAt).toBe("2026-12-01T13:01:00.000Z");
+  expect(readPreviewEvidencePacket(id,late,env)).toBeNull();
   expect(checkPreviewEvidenceSettlement(row,checkout,{...tx,refunded_amount:1290},cfg,env)).toBeNull();
   expect(checkPreviewEvidenceSettlement(row,checkout,tx,cfg,{...env,VERCEL_ENV:"production"})).toBeNull();
   const settled=checkPreviewEvidenceSettlement(row,checkout,tx,cfg,env)!;
@@ -89,3 +93,15 @@ it("queues exactly one immutable evidence job under the existing runtime role an
     expect(acl.rows).toEqual([{auth:false}]);
   }finally{await db.close();}
 },20000);
+
+it("cannot seal an identified CAN property without a qualified route and renderer",()=>{
+  const canTrip={...trip,airport:"CAN",hotel:"Hilton Guangzhou Baiyun Airport",flight:"NH923"};
+  const row={id,owner_id:buyer,version:1,state:"submitted",trip:canTrip,product,subtotal:1290,currency:"USD"};
+  const unqualifiedEvidence={state:"evidence_verified",
+    arrival:{terminal:"T3",localTime:"13:50",checkedAt:checked},
+    hotel:{branchId:"hilton-canyphi",name:"广州白云机场希尔顿酒店",cnAddress:"广州市白云区云旅街18号"},
+    transport:{pickupId:"can-t3-door-75"},
+    sources:{hotel:"https://www.hilton.com/en/hotels/canyphi-hilton-guangzhou-baiyun-airport/hotel-location/",
+      transport:"https://guangzhoubaiyun.gz-cmc.com/pages/2026/01/26/7b315e2a91734beb942729eefb9173d0.html"}};
+  expect(bindPreviewEvidence(row,unqualifiedEvidence,cfg,env,now)).toBeNull();
+});
