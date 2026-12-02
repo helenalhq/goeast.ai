@@ -5,11 +5,11 @@ import {checkPreviewOrderEvidence} from "../arrival-preview-order-evidence.mjs";
 import {bindPreviewEvidence,checkPreviewEvidenceSettlement,currentPreviewEvidenceQuote,readPreviewEvidencePacket} from "../arrival-preview-evidence-packet.mjs";
 import {checkoutMetadata} from "../arrival-order-binding.mjs";
 const id="10000000-0000-4000-8000-000000000001", buyer="10000000-0000-4000-8000-000000000002";
-const product="prod_6mUIh9LkfcmjyuSLmfByO", checked="2026-12-01T12:39:12Z";
-const now=new Date("2026-12-01T12:40:00Z"), paymentTime=new Date("2026-12-01T12:41:00Z");
+const product="prod_6mUIh9LkfcmjyuSLmfByO", checked="2026-12-02T07:19:12Z";
+const now=new Date("2026-12-02T07:20:00Z"), paymentTime=new Date("2026-12-02T07:21:00Z");
 const env={...process.env,VERCEL_ENV:"preview",ARRIVAL_ORDERS_MODE:"test",ARRIVAL_ORDERS_ORIGIN:"https://preview.goeast.ai",ARRIVAL_ORDERS_DB_PROJECT:"prmwojrejszfdmoqebxb",ARRIVAL_AUTO_PREVIEW_SETTLEMENT:"yes"};
 const cfg={mode:"test",origin:env.ARRIVAL_ORDERS_ORIGIN,product,testBuyer:buyer};
-const trip={airport:"PVG",hotel:"上海国际旅游度假区万怡酒店",flight:"NH967",date:"2026-12-02",preferences:["no_mobile_data"]};
+const trip={airport:"PVG",hotel:"上海国际旅游度假区万怡酒店",flight:"NH967",date:"2026-12-03",preferences:["no_mobile_data"]};
 async function rehearsal(){
   const evidence=await checkPreviewOrderEvidence(trip,{clock:()=>now,lookup:async()=>({kind:"verified",flight:{
     kind:"date_specific",status:"estimated",flight:trip.flight,operatingFlight:trip.flight,origin:"HND",airport:trip.airport,date:trip.date,
@@ -41,8 +41,8 @@ it("rejects a wrong digest, modified trip or facts and refund; never renders a v
   expect(checkPreviewEvidenceSettlement({...row,trip:{...row.trip,flight:"NH999"}},checkout,tx,cfg,env)).toBeNull();
   // Settlement recognition preserves authoritative late payment for a hold;
   // the receipt is not usable by the renderer because the quote had expired.
-  const late=checkPreviewEvidenceSettlement(row,checkout,{...tx,created_at:"2026-12-01T13:01:00Z"},cfg,env);
-  expect(late?.payment.paidAt).toBe("2026-12-01T13:01:00.000Z");
+  const late=checkPreviewEvidenceSettlement(row,checkout,{...tx,created_at:"2026-12-02T07:41:00Z"},cfg,env);
+  expect(late?.payment.paidAt).toBe("2026-12-02T07:41:00.000Z");
   expect(readPreviewEvidencePacket(id,late,env)).toBeNull();
   expect(checkPreviewEvidenceSettlement(row,checkout,{...tx,refunded_amount:1290},cfg,env)).toBeNull();
   expect(checkPreviewEvidenceSettlement(row,checkout,tx,cfg,{...env,VERCEL_ENV:"production"})).toBeNull();
@@ -104,4 +104,15 @@ it("cannot seal an identified CAN property without a qualified route and rendere
     sources:{hotel:"https://www.hilton.com/en/hotels/canyphi-hilton-guangzhou-baiyun-airport/hotel-location/",
       transport:"https://guangzhoubaiyun.gz-cmc.com/pages/2026/01/26/7b315e2a91734beb942729eefb9173d0.html"}};
   expect(bindPreviewEvidence(row,unqualifiedEvidence,cfg,env,now)).toBeNull();
+});
+
+it("holds the daytime Beijing route for Preview evidence only, including with settlement enabled",async()=>{
+  const at=new Date("2026-12-02T13:53:00Z");
+  const trip={airport:"PEK",hotel:"Hilton Beijing Capital Airport",flight:"NH961",date:"2026-12-04",preferences:[]};
+  const outcome=await checkPreviewOrderEvidence(trip,{clock:()=>at,lookup:async()=>({kind:"verified",flight:{
+    kind:"date_specific",status:"estimated",flight:"NH961",operatingFlight:"NH961",origin:"HND",airport:"PEK",
+    date:trip.date,localTime:"12:15",terminal:"T3",source:{name:"FlightByte",url:"https://flightbyte.dev/docs/flights",checkedAt:at.toISOString(),validThrough:trip.date}
+  }})});
+  expect(outcome.state).toBe("evidence_verified");
+  expect(bindPreviewEvidence({id,owner_id:buyer,version:1,state:"submitted",trip,product},outcome,cfg,{...env,ARRIVAL_AUTO_PREVIEW_REAL_SETTLEMENT:"yes"},at)).toBeNull();
 });

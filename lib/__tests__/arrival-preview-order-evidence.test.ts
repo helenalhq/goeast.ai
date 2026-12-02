@@ -46,3 +46,23 @@ it("distinguishes the two CAN T3 Hilton properties and refuses an address-only m
   expect(probe).not.toHaveBeenCalled();
 });
 
+it("accepts only daytime PEK T3 and Hilton Capital Airport evidence without enabling payment",async()=>{
+  const day="2026-12-04";
+  const now=()=>new Date("2026-12-02T13:53:00Z");
+  const trip={airport:"PEK",hotel:"Hilton Beijing Capital Airport",flight:"NH961",date:day,preferences:[]};
+  const flight={kind:"date_specific",status:"estimated",flight:trip.flight,operatingFlight:trip.flight,origin:"HND",
+    airport:"PEK",date:day,localTime:"12:15",terminal:"T3",
+    source:{name:"FlightByte",url:"https://flightbyte.dev",checkedAt:"2026-12-02T13:52:30Z",validThrough:day}};
+  const source=vi.fn(async()=>({kind:"verified",flight}));
+  expect(await checkPreviewOrderEvidence(trip,{clock:now,lookup:source})).toMatchObject({state:"evidence_verified",checkoutAllowed:false,
+    arrival:{terminal:"T3",localTime:"12:15"},hotel:{branchId:"hilton-bjscahi",cnAddress:"北京市首都机场三号航站楼三经路1号"},
+    transport:{pickupId:"pek-t3-b1-taxi"}});
+  for(const f of [{...flight,localTime:"17:00"},{...flight,localTime:"23:45"},{...flight,terminal:"T2"}]){
+    expect(await checkPreviewOrderEvidence(trip,{clock:now,lookup:async()=>({kind:"verified",flight:f})}))
+      .toMatchObject({state:"hold",reason:"route_unverified",checkoutAllowed:false});
+  }
+  source.mockClear();
+  expect(await checkPreviewOrderEvidence({...trip,hotel:"Hilton Beijing"},{clock:now,lookup:source}))
+    .toMatchObject({state:"hold",reason:"hotel_unverified",checkoutAllowed:false});
+  expect(source).not.toHaveBeenCalled();
+});
