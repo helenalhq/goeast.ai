@@ -13,7 +13,7 @@ import { createClient } from "./supabase/server";
 import { ARRIVAL_PREVIEW_EMAIL, arrivalPreviewAuthOptions, arrivalPreviewRequest, createArrivalPreviewClient } from "./arrival-preview-auth";
 import { checkoutMetadata, isCreemMode, isId, normalizeTrip, OFFER, PRICE_CENTS, providerId, packetTemplate, reportTrip, returnUrl, shanghaiDay, signedEvent, validateQuote, verifyCheckout, verifyFreshEvidence, verifyPacket } from "./arrival-order-binding.mjs";
 import { sql } from "./arrival-order-sql.mjs";
-import { bindPreviewEvidence, currentPreviewEvidenceQuote } from "./arrival-preview-evidence-packet.mjs";
+import { bindPreviewEvidence, currentPreviewEvidenceQuote, hasBoundPreviewOrderEvidence } from "./arrival-preview-evidence-packet.mjs";
 import { checkPreviewOrderEvidence, previewRealCheckoutBlocked, previewRealOrder } from "./arrival-preview-order-evidence.mjs";
 import airports from "./arrival-airports.json";
 import { ARRIVAL_LIVE_PRODUCT, arrivalIntakeOpen, arrivalNoticeSettings } from "./arrival-live-release";
@@ -254,9 +254,16 @@ async function daxingTestSettlementInstalled(c:PoolClient,cfg:Config){
   return row?.present===true;
 }
 
-async function evidenceSettlementInstalled(c:PoolClient){
-  const row=await one<{present:boolean}>(c,"select to_regprocedure('arrival_auto_preview.enqueue_evidence_settlement(uuid,text)') is not null as present",[]);
-  return row?.present===true;
+async function evidenceSettlementInstalled(c:PoolClient,trip:Row["trip"],verified:Row["verified"]){
+  const airport=trip.airport;
+  if(airport!=="PVG"&&airport!=="PEK")return false;
+  const row=await one<{present:boolean}>(c,airport==="PEK"
+    ?"select to_regprocedure('arrival_auto_preview.enqueue_evidence_settlement(uuid,text)') is not null and to_regprocedure('arrival_auto_preview.evidence_route_supported(jsonb,jsonb)') is not null as present"
+    :"select to_regprocedure('arrival_auto_preview.enqueue_evidence_settlement(uuid,text)') is not null as present",[]);
+  if(row?.present!==true)return false;
+  if(airport==="PVG")return true;
+  const result=await one<{supported:boolean}>(c,"select arrival_auto_preview.evidence_route_supported($1::jsonb,$2::jsonb) as supported",[trip,verified]);
+  return result?.supported===true;
 }
 
 async function ownerAutomaticStore(c:PoolClient,userId:string){
@@ -329,12 +336,12 @@ export async function arrivalBuyer(req:Request){
         const fixture=previewFixture(cfg,owner,found);
         const awaiting=found.state==="quoted"&&allowAutomaticPreview(process.env)&&process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT==="yes"
           ?await previewConfirmationStatus(c,id,owner):null;
-        const automatic=((fixture&&isSyntheticArrivalTestTrip(found.trip,found.verified?.terminal))||(found.trip.airport==="PVG"&&!!found.verified?.arrivalEvidence))&&found.state==="paid"&&process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT==="yes"&&allowAutomaticPreview(process.env)
+        const automatic=((fixture&&isSyntheticArrivalTestTrip(found.trip,found.verified?.terminal))||hasBoundPreviewOrderEvidence(found))&&found.state==="paid"&&process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT==="yes"&&allowAutomaticPreview(process.env)
           ?await (await ownerAutomaticStore(c,owner)).status(id,owner):null;
         const progress=automatic??awaiting;
         const policy={test:cfg.mode==="test",origin:cfg.origin,fixture};
         const daxingBlocked=fixture&&isDaxingTestTrip(found.trip)&&!await daxingTestSettlementInstalled(c,cfg);
-        const block=daxingBlocked||(previewRealCheckoutBlocked(policy)&&!currentPreviewEvidenceQuote(found,cfg,process.env));
+        const block=daxingBlocked||(previewRealCheckoutBlocked(policy)&&(!currentPreviewEvidenceQuote(found,cfg,process.env)||!await evidenceSettlementInstalled(c,found.trip,found.verified)));
         const visibleVerified=found.verified?{hotel:found.verified.hotel,terminal:found.verified.terminal,localTime:found.verified.localTime}:null;
         const {owner_id: _owner,product: _product,...visible}=found;
         return {...visible,verified:visibleVerified,can_checkout:found.can_checkout&&!block&&arrivalIntakeOpen(cfg.mode,cfg.origin),
@@ -373,7 +380,7 @@ export async function arrivalBuyer(req:Request){
         const quote=bindPreviewEvidence(row,outcome,cfg,process.env);
         if(quote){
           const saved=await transaction(cfg,async c=>{
-            if(!await evidenceSettlementInstalled(c))return null;
+            if(!await evidenceSettlementInstalled(c,row.trip,quote.verified))return null;
             const locked=await one<Row>(c,sql.lock,[row.id]);
             if(!locked||locked.owner_id!==owner||locked.state!=="submitted"||locked.version!==row.version||
               locked.product!==cfg.product||JSON.stringify(locked.trip)!==JSON.stringify(row.trip))return null;
@@ -412,7 +419,7 @@ export async function arrivalBuyer(req:Request){
         if(previewFixture(cfg,owner,found)&&isDaxingTestTrip(found.trip)&&
           (!isSyntheticArrivalTestTrip(found.trip,found.verified?.terminal)||!await daxingTestSettlementInstalled(c,cfg)))return null;
         if(previewRealCheckoutBlocked({test:cfg.mode==="test",origin:cfg.origin,fixture:previewFixture(cfg,owner,found)})&&
-          (!currentPreviewEvidenceQuote(found,cfg,process.env)||!await evidenceSettlementInstalled(c)))return null;
+          (!currentPreviewEvidenceQuote(found,cfg,process.env)||!await evidenceSettlementInstalled(c,found.trip,found.verified)))return null;
         if(found.checkout_id&&found.checkout_url) return found;
         return one<Row>(c,sql.startCheckout,[input.id,owner]);
       });
@@ -631,7 +638,7 @@ export async function arrivalWebhook(req:Request){
     const previewEligible=allowAutomaticPreview(process.env)&&process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT==="yes"&&
       row.owner_id===cfg.testBuyer&&
        ((previewFixture(cfg,row.owner_id,row)&&isSyntheticArrivalTestTrip(row.trip,row.verified?.terminal))||
-        (row.trip.airport==="PVG"&&!!row.verified?.arrivalEvidence))&&
+        hasBoundPreviewOrderEvidence(row))&&
       callbackUrl.origin===cfg.origin&&callbackUrl.pathname==="/api/webhooks/creem-arrival-test";
     const previewAdvance=async()=>{
       if(!previewEligible)return true;

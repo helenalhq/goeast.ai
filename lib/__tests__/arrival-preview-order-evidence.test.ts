@@ -66,3 +66,35 @@ it("accepts only daytime PEK T3 and Hilton Capital Airport evidence without enab
     .toMatchObject({state:"hold",reason:"hotel_unverified",checkoutAllowed:false});
   expect(source).not.toHaveBeenCalled();
 });
+
+it("qualifies only the checked CAN T3 international route and gives the precise conditional hotel shuttle",async()=>{
+  const {bindPreviewEvidence}=await import("../arrival-preview-evidence-packet.mjs");
+  const date="2026-12-04", now=()=>new Date("2026-12-02T15:05:00Z");
+  const trip={airport:"CAN",hotel:"Crowne Plaza Guangzhou Huadu",flight:"NH923",date,preferences:[]};
+  const flight={kind:"date_specific",status:"estimated",flight:"NH923",operatingFlight:"NH923",origin:"HND",
+    airport:"CAN",date,localTime:"13:50",terminal:"T3",
+    source:{name:"FlightByte",url:"https://flightbyte.dev/docs/flights",checkedAt:now().toISOString(),validThrough:date}};
+  const get=(f:unknown)=>async()=>({kind:"verified",flight:f});
+  const result=await checkPreviewOrderEvidence(trip,{clock:now,lookup:get(flight)});
+  expect(result).toMatchObject({state:"evidence_verified",checkoutAllowed:false,
+    hotel:{branchId:"ihg-guhgh",cnAddress:"广东省广州市花都区迎宾大道189号"},
+    transport:{pickupId:"can-t3-intl-door-75-short-taxi",description:expect.stringContaining("75"),
+      alternative:{pickup:"T3 departures, Door 63",firstDeparture:"12:15",lastDeparture:"22:30",
+        contact:"+86 20 3690 0888",eligibility:"registered hotel guests; confirm the departure with the hotel"}}});
+  const product="prod_6mUIh9LkfcmjyuSLmfByO", owner="10000000-0000-4000-8000-000000000002";
+  const row={id:"10000000-0000-4000-8000-000000000001",owner_id:owner,version:1,state:"submitted",trip,product};
+  expect(bindPreviewEvidence(row,result,{mode:"test",origin:env.ARRIVAL_ORDERS_ORIGIN,product,testBuyer:owner},
+    {...env,ARRIVAL_AUTO_PREVIEW_SETTLEMENT:"yes",ARRIVAL_AUTO_PREVIEW_REAL_SETTLEMENT:"yes"},now())).toBeNull();
+  for(const changes of [{terminal:"T2"},{origin:"PEK"},{origin:"NRT"},{operatingFlight:"CA123"},{localTime:"10:44"},{localTime:"20:00"},{localTime:"23:30"}]){
+    expect(await checkPreviewOrderEvidence(trip,{clock:now,lookup:get({...flight,...changes})}))
+      .toEqual({state:"hold",reason:"route_unverified",checkoutAllowed:false});
+  }
+  const unused=vi.fn(async()=>{throw Error("provider must not be called")});
+  expect(await checkPreviewOrderEvidence({...trip,flight:"CZ1234"},{clock:now,lookup:unused}))
+    .toEqual({state:"hold",reason:"route_unverified",checkoutAllowed:false});
+  expect(await checkPreviewOrderEvidence({...trip,date:"2026-12-05"},{clock:now,lookup:unused}))
+    .toEqual({state:"hold",reason:"ground_out_of_date",checkoutAllowed:false});
+  expect(await checkPreviewOrderEvidence(trip,{clock:()=>new Date("2026-12-03T15:00:01Z"),lookup:unused}))
+    .toEqual({state:"hold",reason:"ground_out_of_date",checkoutAllowed:false});
+  expect(unused).not.toHaveBeenCalled();
+});

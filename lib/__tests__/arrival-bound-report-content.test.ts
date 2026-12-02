@@ -37,6 +37,15 @@ it("keeps current physical report coverage restricted to reviewed profiles",()=>
   const pg=previewArrivalProfiles["marriott-shatr"];
   expect(pg.report).toMatchObject({hotelName:"Courtyard Shanghai International Tourism and Resorts Zone",font:"noto-shatr"});
   for(const [id,row] of Object.entries(previewArrivalProfiles)){
-    if(id!==pg.id)expect("report" in row).toBe(false);
+    if(![pg.id,"hilton-bjscahi"].includes(id))expect("report" in row).toBe(false);
   }
+});
+
+it("does not seal a Beijing route beyond its reviewed date or daytime exit window",()=>{
+  const p=previewArrivalProfiles["hilton-bjscahi"];
+  const f={airport:"PEK",terminal:"T3",hotelBranchId:p.id,cnName:p.cnName,cnAddress:p.cnAddress,pickupId:p.route.pickupId,
+    hotelSource:p.hotelSource.url,transportSource:p.route.source.url,checkedAt:"2026-12-02T13:53:00Z",date:"2026-12-04",localTime:"12:15"};
+  expect(buildBoundPreviewReport(f,p)).not.toBeNull();
+  for(const change of [{localTime:"07:29"},{localTime:"16:30"},{date:"2026-12-05"},{checkedAt:"2026-12-03T13:51:00Z"}])
+    expect(buildBoundPreviewReport({...f,...change},p)).toBeNull();
 });

@@ -28,10 +28,10 @@ it("never infers an arrival terminal, exact hotel or current operations from a d
   expect(checkCanShuttlePlanning({...trip,hotel:"Crowne Plaza"},observed,now)).toMatchObject({state:"hold",reason:"hotel_unverified"});
   expect(checkCanShuttlePlanning(trip,observed,new Date("2026-12-05T03:45:00Z"))).toMatchObject({state:"hold"});
 });
-it("holds the real Preview pre-check for the exact hotel until a route and a fallback are independently qualified",async()=>{
+it("does not retroactively verify an old planning example with newly reviewed ground evidence",async()=>{
   const lookup=vi.fn();
-  expect(await checkPreviewOrderEvidence(trip,{lookup,clock:()=>now})).toEqual(
-    {state:"hold",reason:"route_unverified",checkoutAllowed:false});
+  expect(await checkPreviewOrderEvidence({...trip,date:"2026-12-04"},{lookup,clock:()=>now})).toEqual(
+    {state:"hold",reason:"ground_out_of_date",checkoutAllowed:false});
   expect(lookup).not.toHaveBeenCalled();
 });
 
