@@ -4,7 +4,7 @@ import { Pool, type PoolClient, type QueryResultRow } from "pg";
 import { SUPABASE_PROD_ROOT_2021_CA } from "./decision-supabase-ca";
 import { createClient } from "./supabase/server";
 import { ARRIVAL_PREVIEW_EMAIL, arrivalPreviewAuthOptions, arrivalPreviewRequest, createArrivalPreviewClient } from "./arrival-preview-auth";
-import { checkoutMetadata, isCreemMode, isId, normalizeTrip, OFFER, PRICE_CENTS, providerId, packetTemplate, reportTrip, returnUrl, shanghaiDay, signedEvent, validateQuote, verifyCheckout, verifyFreshEvidence, verifyPacket, verifyPaid } from "./arrival-order-binding.mjs";
+import { checkoutMetadata, classifyVerifiedCharge, isCreemMode, isId, normalizeTrip, OFFER, PRICE_CENTS, providerId, packetTemplate, reportTrip, returnUrl, shanghaiDay, signedEvent, validateQuote, verifyCheckout, verifyFreshEvidence, verifyPacket } from "./arrival-order-binding.mjs";
 import { sql } from "./arrival-order-sql.mjs";
 import airports from "./arrival-airports.json";
 import { ARRIVAL_LIVE_PRODUCT, arrivalIntakeOpen, arrivalNoticeSettings } from "./arrival-live-release";
@@ -428,15 +428,17 @@ export async function arrivalWebhook(req:Request){
       await c.query(sql.lockPayment,[txn]);
       const latest=await one<Row>(c,sql.lock,[row.id]);
       if(!latest||latest.state!=="quoted") return;
-      const paid=verifyPaid(latest,checkout,tx,cfg);
-      if(!paid){
+      const charge=classifyVerifiedCharge(latest,checkout,tx,cfg);
+      if(!charge){
         if(checkout.status!=="completed"||tx.id!==txn||tx.status==="pending") throw new Error("Arrival payment is not settled");
         await c.query(sql.hold,[row.id]);
         return;
       }
       const blocked=await one(c,sql.getBlock,[txn]);
-      const changed=await one(c,sql.markPaid,[row.id,paid.order,paid.transaction,paid.paidAt,paid.gross,blocked?"revoked":"paid"]);
-      if(!changed||blocked) return false;
+      const {payment:paid,disposition}=charge;
+      const next=blocked?"revoked":disposition==="late"?"held":"paid";
+      const changed=await one(c,sql.markPaid,[row.id,paid.order,paid.transaction,paid.paidAt,paid.gross,next]);
+      if(!changed||next!=="paid") return false;
       await c.query(sql.enqueueNotice,[row.id,"paid"]);
       return true;
     });
