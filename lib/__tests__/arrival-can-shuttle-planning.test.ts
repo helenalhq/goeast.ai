@@ -34,3 +34,19 @@ it("holds the real Preview pre-check for the exact hotel until a route and a fal
     {state:"hold",reason:"route_unverified",checkoutAllowed:false});
   expect(lookup).not.toHaveBeenCalled();
 });
+
+it("builds an independent daytime public-route candidate to the same exact booking",()=>{
+  expect(checkCanShuttlePlanning(trip,observed,now)).toHaveProperty("alternative",expect.objectContaining({
+    state:"candidate_only",serviceDateConfirmed:false,
+    boarding:"CAN T3 East Bus Terminal, Level 1 transport centre",
+    bus:"Airport Line 2 branch to Gaozeng (free)",
+    metro:"Line 9 toward Fei’eling, one stop to Qingtang, Exit D",
+    destination:"Crowne Plaza Guangzhou Huadu, 189 Yingbin Avenue",
+    publishedBusWindowLocal:{first:"06:35",last:"22:40"},
+  }));
+});
+it("never offers the daytime alternate as verified late-night coverage",()=>{
+  const result=checkCanShuttlePlanning(trip,{...observed,localTime:"20:30"},now);
+  expect(result).toMatchObject({state:"planning_only",checkoutAllowed:false});
+  expect(result).not.toHaveProperty("alternative");
+});
