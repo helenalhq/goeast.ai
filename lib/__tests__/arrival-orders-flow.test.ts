@@ -362,3 +362,73 @@ it("routes a live quote only to the verified order owner, never the operator or 
     vi.unstubAllGlobals();
   }
 });
+
+it("records an exact late charge without granting delivery and reconciles its refund only once",async()=>{
+  const lastOwner=state.userId;
+  const buyer=randomUUID();
+  for(const [k,v] of Object.entries({VERCEL_ENV:"preview",ARRIVAL_ORDERS_MODE:"test",ARRIVAL_ORDERS_ORIGIN:origin,
+    ARRIVAL_ORDERS_PRODUCT:product,ARRIVAL_ORDERS_CREEM_KEY:"creem_test_local_fixture",ARRIVAL_ORDERS_TEST_BUYER:buyer,
+    ARRIVAL_ORDERS_DB_PROJECT:"prmwojrejszfdmoqebxb",ARRIVAL_ORDERS_DB_URL:"postgresql://goeast_arrival_orders_runtime.prmwojrejszfdmoqebxb:fake@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres"}))vi.stubEnv(k,v);
+  state.userId=buyer;
+  const now=Date.now(), quoteExpires=now-60_000;
+  const checkoutStarted=now-120_000;
+  const dueAt=now-30_000;
+  const read=async(id:string)=>(await state.db.query<{state:string;transaction_id:string|null;provider_order:string|null;gross:number|null;paid_at:Date|null}>(
+    "SELECT state,transaction_id,provider_order,gross,paid_at FROM arrival_orders.orders WHERE id=$1",[id])).rows[0];
+  try{
+    for(const [label,paymentTime,expected] of [
+      ["before",quoteExpires-1000,"paid"],["exact",quoteExpires,"paid"],["late",quoteExpires+1000,"held"],
+      ["due",dueAt,"held"],["invalid",checkoutStarted-1,"held"],["wrong",quoteExpires+1000,"held"],["blocked",quoteExpires+1000,"revoked"],
+    ] as const){
+      const id=randomUUID(), key="late_"+label;
+      const metadata={offer_id:"shanghai_arrival_check",order_id:id,trip_version:"1",arrival_environment:"test"};
+      const order={id:"ord_"+key,transaction:"tran_"+key,product,type:"onetime",currency:"USD",amount:1290,status:"paid"};
+      const payment={id:"ch_"+key,mode:"test",product,status:"completed",request_id:id,metadata,order};
+      const transaction={id:order.transaction,order:order.id,mode:"test",type:"payment",status:"paid",amount:1290,
+        amount_paid:label==="wrong"?1291:1290,currency:"USD",created_at:new Date(paymentTime).toISOString()};
+      const event={id:"evt_"+key,eventType:"checkout.completed",object:payment};
+      const refund={id:"evt_refund_"+key,eventType:"refund.created",object:{mode:"test",transaction:{id:order.transaction,mode:"test"}}};
+      let paidNotices=0;
+      vi.stubGlobal("fetch",vi.fn(async(url:string,opts:RequestInit)=>{
+        if(url.includes("/checkouts?"))return Response.json(payment);
+        if(url.includes("/transactions?"))return Response.json(transaction);
+        if(url==="https://api.resend.com/emails"){
+          if(JSON.parse(String(opts.body)).subject.includes(" Paid "))paidNotices++;
+          return Response.json({id:randomUUID()});
+        }
+        throw new Error("Unexpected outgoing call: "+url);
+      }));
+      await state.db.query("INSERT INTO arrival_orders.orders(id,owner_id,trip,product,subtotal,currency,terms_version,intake_attempt) VALUES($1,$2,$3,$4,1290,'USD','qa',$5)",
+        [id,buyer,{airport:"PVG",flight:"ZZ123",date:day(11),hotel:"QA fictional hotel",preferences:[]},product,randomUUID()]);
+      expect((await state.db.query("UPDATE arrival_orders.orders SET state='quoted',verified=$2,quote_expires=$3,due_at=$4,checkout_started_at=$5,checkout_id=$6,checkout_url=$7 WHERE id=$1",
+        [id,{airport:"PVG",hotel:"QA fictional hotel",terminal:"T1",localTime:"10:00"},new Date(quoteExpires),new Date(dueAt),new Date(checkoutStarted),payment.id,"https://checkout.creem.io/"+payment.id])).affectedRows).toBe(1);
+      if(label==="blocked")expect((await webhook(refund)).status).toBe(200);
+      expect((await webhook(event)).status,label).toBe(200);
+      expect((await webhook(event)).status,label).toBe(200);
+      const record=await read(id);
+      const linked=label!=="invalid"&&label!=="wrong";
+      expect(record,label).toEqual({state:expected,transaction_id:linked?order.transaction:null,provider_order:linked?order.id:null,
+        gross:linked?1290:null,paid_at:linked?new Date(paymentTime):null});
+      if(expected!=="paid"){
+        expect(paidNotices,label).toBe(0);
+        expect((await state.db.query("SELECT stage FROM arrival_orders.notices WHERE order_id=$1 AND stage='paid'",[id])).rows).toEqual([]);
+        expect((await arrivalBuyer(make("orders?id="+id+"&file=pdf"))).status).toBe(404);
+        expect((await arrivalBuyer(make("orders?id="+id+"&file=png"))).status).toBe(404);
+        expect((await arrivalBuyer(make("orders?action=checkout",{id,acceptedQuote:true}))).status).toBe(409);
+        const visible=await (await arrivalBuyer(make("orders?id="+id))).json();
+        expect(visible.order.transaction_id).toBeUndefined();
+      }
+      if(expected==="held"&&linked){
+        const queue=await (await arrivalOperator(make("operator",undefined,auth))).json();
+        expect(queue.orders).toContainEqual(expect.objectContaining({id,payment_exception:"late_charge_pending_resolution"}));
+        expect((await webhook(refund)).status).toBe(200);
+        expect((await webhook(refund)).status).toBe(200);
+        expect((await read(id)).state).toBe("revoked");
+      }
+    }
+  }finally{
+    state.userId=lastOwner;
+    vi.stubEnv("ARRIVAL_ORDERS_TEST_BUYER",owner);
+    vi.unstubAllGlobals();
+  }
+});
