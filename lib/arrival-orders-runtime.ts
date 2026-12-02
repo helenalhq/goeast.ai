@@ -1,3 +1,4 @@
+import { holdPreviewPaymentCallback } from "./arrival-preview-callback-rehearsal.mjs";
 import { isDaxingTestTrip, isSyntheticArrivalTestTrip } from "./arrival-auto-test-fixture.mjs";
 import { applyArrivalPayment } from "./arrival-auto-payment-commit.mjs";
 import { fetchBoundPreviewPayment } from "./arrival-auto-payment-reconciliation.mjs";
@@ -624,6 +625,10 @@ export async function arrivalWebhook(req:Request){
     if(!row.checkout_id) return error(503);
     if(row.checkout_id!==object.id) return json({ignored:true});
     const callbackUrl=new URL(req.url);
+    if(holdPreviewPaymentCallback({cfg,row,url:callbackUrl,env:process.env,checkoutId:object.id})){
+      console.info("[arrival-orders] signed Test callback deferred for isolated recovery rehearsal");
+      return error(503);
+    }
     const previewEligible=allowAutomaticPreview(process.env)&&process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT==="yes"&&
       row.owner_id===cfg.testBuyer&&
        ((previewFixture(cfg,row.owner_id,row)&&isSyntheticArrivalTestTrip(row.trip,row.verified?.terminal))||
