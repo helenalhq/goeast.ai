@@ -49,6 +49,15 @@ it.each([
     await bind(4,cfg.testBuyer,marker,false);
     expect((await db.query("select order_id from arrival_auto_preview.checkout_probes")).rows).toEqual([{order_id:id(1)}]);
     await db.exec("SET ROLE goeast_arrival_orders_runtime");
+    const absent={status:async()=>null};
+    expect(await automaticPreviewStatus(db,absent,id(1),cfg.testBuyer,true)).toEqual({state:"awaiting_payment_confirmation"});
+    expect(await automaticPreviewStatus(db,absent,id(1),cfg.testBuyer,false)).toBeNull();
+    expect(await automaticPreviewStatus(db,absent,id(1),id(98),true)).toBeNull();
+    expect(await automaticPreviewStatus(db,absent,id(3),cfg.testBuyer,true)).toBeNull();
+    await db.query("update arrival_orders.orders set quote_expires=now()-interval '2 hours' where id=$1",[id(4)]);
+    expect(await automaticPreviewStatus(db,absent,id(4),cfg.testBuyer,true)).toBeNull();
+    await db.query("update arrival_orders.orders set checkout_started_at=null where id=$1",[id(4)]);
+    expect(await automaticPreviewStatus(db,absent,id(4),cfg.testBuyer,true)).toBeNull();
     const claim=()=>db.query("select arrival_auto_preview.claim_checkout_probe($1) as id",[cfg.testBuyer]);
     expect((await claim()).rows).toEqual([{id:null}]);
     await expect(db.query("select * from arrival_auto_preview.checkout_probes")).rejects.toThrow(/permission denied/);

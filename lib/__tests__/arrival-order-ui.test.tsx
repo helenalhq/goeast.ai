@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import OrderForm from "../../app/shanghai-arrival-check/order/order-form";
+import AutomaticStatus from "../../app/shanghai-arrival-check/order/automatic/status";
 
 const id="a3797201-764b-4fae-902e-0267d22cd96c";
 const trip={date:"2026-12-09",flight:"DX118",hotel:"Park Hyatt Shanghai"};
@@ -153,4 +154,34 @@ it("checks saved Preview itinerary inputs without opening checkout on incomplete
   expect(calls).toHaveLength(1);
   expect(calls[0][0]).toBe("/api/arrival-orders/orders?action=previewTripEvidence");
   expect(JSON.parse(String(calls[0][1]?.body))).toEqual({id});
+});
+
+it("shows confirmation in progress instead of asking a buyer who returned to pay again",async()=>{
+  const waiting=Response.json({order:{id,state:"quoted",trip,verified,subtotal:1290,currency:"USD",
+    quote_expires:"2026-12-01T10:00:00Z",can_checkout:true,qa_automatic_status:"awaiting_payment_confirmation"}});
+  const fetcher=vi.fn().mockResolvedValueOnce(waiting).mockResolvedValueOnce(result("paid"));
+  vi.stubGlobal("fetch",fetcher);
+  render(<OrderForm id={id}/>);
+  await screen.findByText(/checking whether your payment went through/i);
+  expect(screen.queryByRole("button",{name:"Continue to checkout"})).toBeNull();
+  expect(screen.getByText("I left checkout before paying").closest("details")?.open).toBe(false);
+  expect(screen.getByRole("link",{name:"Check payment and report status"}).getAttribute("href"))
+    .toBe("/shanghai-arrival-check/order/automatic?id="+id);
+  expect(screen.queryByRole("link",{name:/download your pdf/i})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Refresh status"}));
+  await screen.findByText(/Payment confirmed/);
+  expect(fetcher.mock.calls.every(([,opts])=>opts?.method!=="POST")).toBe(true);
+});
+
+it("the private report page shows awaiting confirmation without files, then refreshes to ready",async()=>{
+  const fetcher=vi.fn().mockResolvedValueOnce(Response.json({state:"awaiting_payment_confirmation"}))
+    .mockResolvedValueOnce(Response.json({state:"completed"}));
+  vi.stubGlobal("fetch",fetcher);
+  render(<AutomaticStatus id={id}/>);
+  await screen.findByText(/please do not pay again/i);
+  expect(screen.queryByText("Report not found.")).toBeNull();
+  expect(screen.queryByRole("link",{name:/download/i})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Refresh status"}));
+  await screen.findByText("Report ready");
+  expect(screen.getAllByRole("link",{name:/download/i})).toHaveLength(2);
 });

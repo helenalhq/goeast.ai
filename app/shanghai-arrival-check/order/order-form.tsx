@@ -17,7 +17,7 @@ const states:Record<string,string>={
   revoked:"This payment is no longer eligible for download. Contact GoEast support if this is unexpected.",
   held:"This payment needs a manual review. Do not pay again; contact GoEast support for help.",
 };
-type Order = { id:string;state:string;trip:{airport?:keyof typeof airports;date:string;flight:string;hotel:string};verified?:{hotel:string;terminal:string;localTime:string};due_at?:string;quote_expires?:string;subtotal:number;currency:string;can_checkout:boolean;checkout_paused?:boolean;qa_evidence_available?:boolean;qa_quote_available?:boolean;qa_report_available?:boolean;qa_automatic_status?:"generating"|"completed"|"timed_out" };
+type Order = { id:string;state:string;trip:{airport?:keyof typeof airports;date:string;flight:string;hotel:string};verified?:{hotel:string;terminal:string;localTime:string};due_at?:string;quote_expires?:string;subtotal:number;currency:string;can_checkout:boolean;checkout_paused?:boolean;qa_evidence_available?:boolean;qa_quote_available?:boolean;qa_report_available?:boolean;qa_automatic_status?:"awaiting_payment_confirmation"|"generating"|"completed"|"timed_out" };
 type History = Pick<Order,"id"|"state"> & {airport?:keyof typeof airports;date:string;flight:string;hotel:string};
 const box="mt-5 rounded-2xl border border-[#cadcd5] bg-white p-5";
 const input="mt-1 block min-h-11 w-full rounded-lg border border-[#829b93] px-3";
@@ -46,7 +46,8 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
     return ()=>ctl.abort();
   },[id,revision]);
   const autoStatus=order?.qa_automatic_status;
-  const pending=order?.state==="submitted" || (order?.state==="paid"&&autoStatus!=="completed"&&autoStatus!=="timed_out");
+  const confirmingPayment=autoStatus==="awaiting_payment_confirmation";
+  const pending=confirmingPayment || order?.state==="submitted" || (order?.state==="paid"&&autoStatus!=="completed"&&autoStatus!=="timed_out");
   useEffect(()=>{
     if(!id||!pending||busy) return;
     let polls=0;
@@ -142,11 +143,11 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
     {id ? <section className={box}>
       <a href={base} className="underline">Back to my orders</a>
       <p className="mt-3 font-semibold" aria-live="polite">{autoStatus==="completed"?"Your automatic test report is ready.":
-        autoStatus==="timed_out"?"Test report generation timed out. Do not pay again.":order?states[order.state]:"Loading order…"}</p>
-      {autoStatus&&<a className="mt-3 inline-block underline" href={base+"/automatic?id="+encodeURIComponent(id)}>Open automatic test report</a>}
+        autoStatus==="timed_out"?"Test report generation timed out. Do not pay again.":confirmingPayment?"We’re checking whether your payment went through. If you already paid, please do not pay again.":order?states[order.state]:"Loading order…"}</p>
+      {autoStatus&&<a className="mt-3 inline-block underline" href={base+"/automatic?id="+encodeURIComponent(id)}>{confirmingPayment?"Check payment and report status":"Open automatic test report"}</a>}
       {pending&&<p className="mt-2 text-sm text-[#38594e]">
         Bookmark this <a className="underline" href={base+"?id="+encodeURIComponent(id)}>Order link</a> and sign in with
-        the same account to {order?.state==="submitted"?"check your quote":"download your report"}.
+        the same account to {order?.state==="submitted"?"check your quote":confirmingPayment?"check payment status":"download your report"}.
         {" "}<a className="underline" href="mailto:help@goeast.ai">Contact support</a> if you need help.
       </p>}
       {order&&<dl className="my-4 grid gap-2">
@@ -154,12 +155,17 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
         <div><dt className="font-bold">Hotel</dt><dd>{order.verified?.hotel??order.trip.hotel}</dd></div>
         {order.due_at&&<div><dt className="font-bold">Delivery by</dt><dd>{formatTime(order.due_at)}</dd></div>}
       </dl>}
-      {order?.qa_evidence_available&&<button type="button" className={button} disabled={busy}
+      {!confirmingPayment&&order?.qa_evidence_available&&<button type="button" className={button} disabled={busy}
         onClick={()=>void checkTripEvidence()}>Check itinerary sources (Preview)</button>}
       {evidence&&<p className="mt-3" role="status">{evidence}</p>}
       {order?.qa_quote_available&&order.state==="submitted"&&<button type="button" className={button} disabled={busy}
         onClick={()=>void post(api+"?action=previewFixtureQuote",{id})}>Create fictional Preview quote</button>}
-      {order?.state==="quoted" && (order.quote_expires&&order.can_checkout?<>
+      {confirmingPayment&&order?.can_checkout&&<details className="mt-4">
+        <summary className="cursor-pointer underline">I left checkout before paying</summary>
+        <p className="my-2 text-sm">Only continue if you did not submit a payment. This reopens the same checkout.</p>
+        <button type="button" className={button} disabled={busy} onClick={()=>void post(api+"?action=checkout",{id,acceptedQuote:true})}>Resume original checkout</button>
+      </details>}
+      {!confirmingPayment&&order?.state==="quoted" && (order.quote_expires&&order.can_checkout?<>
         <p className="mb-2">US$ {(order.subtotal/100).toFixed(2)} once. Any applicable tax is shown at checkout. Quote expires {formatTime(order.quote_expires)}.</p>
         <label className="mb-4 flex items-center gap-2"><input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/> I confirm this itinerary and delivery time.</label>
         <button className={button} disabled={!confirm||busy} onClick={()=>void post(api+"?action=checkout",{id,acceptedQuote:true})}>Continue to checkout</button>

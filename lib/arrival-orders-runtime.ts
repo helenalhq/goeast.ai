@@ -4,7 +4,7 @@ import { fetchBoundPreviewPayment } from "./arrival-auto-payment-reconciliation.
 import { verifiedPreviewRefund } from "./arrival-auto-refund-recovery.mjs";
 import { armArrivalTestSettlement, PREVIEW_CREEM_TEST_SKU } from "./arrival-auto-payment-bridge.mjs";
 import { ArrivalDelivery } from "./arrival-auto-delivery.mjs";
-import { allowAutomaticPreview, automaticPreviewRead, automaticPreviewStatus } from "./arrival-auto-preview-http.mjs";
+import { allowAutomaticPreview, automaticPreviewRead, automaticPreviewStatus, previewConfirmationStatus } from "./arrival-auto-preview-http.mjs";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { checkServerIdentity } from "node:tls";
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
@@ -295,7 +295,8 @@ export async function arrivalAutomaticPreview(req:Request){
     const reader=<T>(userId:string,run:(store:ArrivalDelivery)=>Promise<T>)=>
       transaction(cfg,async c=>run(await ownerAutomaticStore(c,userId)));
     return await automaticPreviewRead(req,{origin:cfg.origin,owner,store:{
-      status:(id,uid)=>transaction(cfg,async c=>automaticPreviewStatus(c,await ownerAutomaticStore(c,uid),id,uid)),
+      status:(id,uid)=>transaction(cfg,async c=>automaticPreviewStatus(c,await ownerAutomaticStore(c,uid),id,uid,
+        process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT==="yes")),
       download:(id,uid,type)=>reader(uid,store=>store.download(id,uid,type)),
     }});
   }catch{return error(503);}
@@ -326,8 +327,11 @@ export async function arrivalBuyer(req:Request){
         const found=await one<Row>(c,sql.owner,[id,owner]);
         if(!found)return null;
         const fixture=previewFixture(cfg,owner,found);
+        const awaiting=found.state==="quoted"&&allowAutomaticPreview(process.env)&&process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT==="yes"
+          ?await previewConfirmationStatus(c,id,owner):null;
         const automatic=((fixture&&isSyntheticArrivalTestTrip(found.trip,found.verified?.terminal))||(found.trip.airport==="PVG"&&!!found.verified?.arrivalEvidence))&&found.state==="paid"&&process.env.ARRIVAL_AUTO_PREVIEW_SETTLEMENT==="yes"&&allowAutomaticPreview(process.env)
           ?await (await ownerAutomaticStore(c,owner)).status(id,owner):null;
+        const progress=automatic??awaiting;
         const policy={test:cfg.mode==="test",origin:cfg.origin,fixture};
         const daxingBlocked=fixture&&isDaxingTestTrip(found.trip)&&!await daxingTestSettlementInstalled(c,cfg);
         const block=daxingBlocked||(previewRealCheckoutBlocked(policy)&&!currentPreviewEvidenceQuote(found,cfg,process.env));
@@ -337,7 +341,7 @@ export async function arrivalBuyer(req:Request){
           ...(block?{checkout_paused:true}:{}),
           ...(previewRealOrder(policy,process.env)&&["submitted","quoted"].includes(found.state)?{qa_evidence_available:true}:{}),
           ...(fixture?{qa_quote_available:found.state==="submitted",qa_report_available:found.state==="paid"&&!automatic&&!isDaxingTestTrip(found.trip)}:{}),
-          ...(automatic?{qa_automatic_status:automatic.state}:{})};
+          ...(progress?{qa_automatic_status:progress.state}:{})};
       });
       return order?json({order}):error(404);
     }
