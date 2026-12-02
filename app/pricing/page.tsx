@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Pricing — GoEast.ai",
   description:
-    "Compare GoEast.ai pricing: A personalized arrival report is US$12.90 per trip with no subscription. Free guides and optional philosophy plans are separate.",
+    "Compare GoEast.ai pricing: free airport guides, an arrival report priced at US$12.90 per trip (orders not open), and separate philosophy plans.",
   alternates: { canonical: "/pricing" },
 };
 
@@ -52,7 +52,7 @@ export default function PricingPage() {
           name: "Pricing",
           url: "https://www.goeast.ai/pricing",
           description:
-            "Compare GoEast.ai pricing: A personalized arrival report is US$12.90 per trip with no subscription. Free guides and optional philosophy plans are separate.",
+            "Compare GoEast.ai pricing: free airport guides, an arrival report priced at US$12.90 per trip (orders not open), and separate philosophy plans.",
         }}
       />
 
@@ -61,11 +61,11 @@ export default function PricingPage() {
           Simple, transparent pricing
         </h1>
         <p className="text-warm max-w-xl mx-auto">
-          {fiveCity?"The personalized airport report covers five cities. The city airport guides are free.":"The personalized report is for Shanghai Pudong (PVG) only. The five-city airport guides are free."}
+          The airport guides for five cities are free. The personalized report is not available to order.
         </p>
       </div>
 
-      <ArrivalOfferCard placement="pricing" fiveCity={fiveCity} />
+      <ArrivalOfferCard placement="pricing" fiveCity={fiveCity} orderingClosed />
 
       <h2 className="mb-5 text-2xl font-bold text-ink">Chinese philosophy plans</h2>
       <div className="grid md:grid-cols-2 gap-6 mb-12">

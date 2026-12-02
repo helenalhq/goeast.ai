@@ -63,14 +63,12 @@ export const arrivalOrdersVisible=()=>config()!==null;
 function multiAirportIntake(mode:Phase){
   return mode==="test" || process.env.ARRIVAL_ORDERS_FIVE_CITY==="yes";
 }
-export function arrivalFiveCityVisible(){
-  const cfg=config();
-  return !!cfg&&multiAirportIntake(cfg.mode)&&arrivalIntakeOpen(cfg.mode,cfg.origin);
-}
-export function arrivalLiveIntakeVisible(){
-  const cfg=config();
-  return cfg?.mode==="live"&&arrivalIntakeOpen(cfg.mode,cfg.origin);
-}
+// Discovery describes the free guides, not availability of paid reports.
+export function arrivalFiveCityVisible(){ return true; }
+
+// The legacy manual flow is test-only. Keep production credentials usable for
+// existing orders, signed payment/refund events and their fulfillment.
+function legacyNewOrdersOpen(cfg:Config){ return cfg.mode==="test"; }
 
 let pool:{key:string;value:Pool}|undefined;
 function db(cfg:Config){
@@ -123,7 +121,7 @@ async function tryNotice(cfg:Config,id:string,stage:NoticeStage){
   const delivery=noticeConfig(cfg);
   if(!delivery) return false;
   try {
-    if(stage==="buyer_quote"&&!arrivalIntakeOpen(cfg.mode,cfg.origin)) return false;
+    if(stage==="buyer_quote"&&!legacyNewOrdersOpen(cfg)) return false;
     const claim=await transaction(cfg,async c=>{
       const row=await one<{attempts:number}>(c,sql.claimNotice,[id,stage]);
       if(!row) return null;
@@ -183,7 +181,7 @@ async function buyer(cfg:Config,writable=false){
 export async function arrivalPageAccess(host:string|null){
   const cfg=config();
   if(!cfg||host!==new URL(cfg.origin).host) return null;
-  return {test:cfg.mode==="test",intakeOpen:arrivalIntakeOpen(cfg.mode,cfg.origin),buyer:await buyer(cfg),fiveCity:multiAirportIntake(cfg.mode)};
+  return {test:cfg.mode==="test",intakeOpen:legacyNewOrdersOpen(cfg),buyer:await buyer(cfg),fiveCity:multiAirportIntake(cfg.mode)};
 }
 async function signInTestBuyer(cfg:Config,req:Request){
   const input=await body(req,2048);
@@ -221,6 +219,7 @@ export async function arrivalBuyer(req:Request){
     if(new URL(req.url).origin!==cfg.origin||(cfg.mode==="test"&&!arrivalPreviewRequest(req,cfg.origin))) return error(404);
     if(req.method==="POST"&&url.searchParams.get("action")==="testSignIn")
       return cfg.mode==="test"?await signInTestBuyer(cfg,req):error(404);
+    if(req.method==="POST"&&!legacyNewOrdersOpen(cfg)) return error(503);
     const owner=await buyer(cfg,true); if(!owner) return error(401);
     if(req.method==="GET"){
       const id=url.searchParams.get("id");
@@ -235,9 +234,8 @@ export async function arrivalBuyer(req:Request){
           "content-disposition":'attachment; filename="'+(artifact==="pdf"?"GoEast-Arrival-Plan.pdf":"GoEast-Offline-Address.png")+'"'}});
       }
       const order=await transaction(cfg,c=>one(c,sql.owner,[id,owner]));
-      return order?json({order:{...order,can_checkout:order.can_checkout&&arrivalIntakeOpen(cfg.mode,cfg.origin)}}):error(404);
+      return order?json({order:{...order,can_checkout:order.can_checkout&&legacyNewOrdersOpen(cfg)}}):error(404);
     }
-    if(!arrivalIntakeOpen(cfg.mode,cfg.origin)) return error(503);
     const input=await body(req); if(!input) return error(400);
     if(url.searchParams.get("action")==="checkout"){
       if(!isId(input.id)|| input.acceptedQuote!==true) return error(400);
@@ -300,7 +298,7 @@ async function liveReadiness(req:Request){
   ]);
   const ready=database&&creemProduct;
   return json({ready,database,creemProduct,notificationsConfigured:noticeConfig(cfg)!==null,
-    intakeOpen:arrivalIntakeOpen(cfg.mode,cfg.origin)},ready?200:503);
+    intakeOpen:legacyNewOrdersOpen(cfg)},ready?200:503);
 }
 
 export async function arrivalOperator(req:Request){
@@ -312,22 +310,11 @@ export async function arrivalOperator(req:Request){
     const params=new URL(req.url).searchParams, id=params.get("id");
     if(req.method==="GET"&&id===null&&params.get("view")==="health"){
       const health=await transaction(cfg,c=>one(c,sql.queueHealth,[]));
-      return json({mode:cfg.mode,intakeOpen:arrivalIntakeOpen(cfg.mode,cfg.origin),...health});
+      return json({mode:cfg.mode,intakeOpen:legacyNewOrdersOpen(cfg),...health});
     }
     if(req.method==="GET"&&id===null) return json({orders:await transaction(cfg,async c=>(await c.query(sql.queue)).rows)});
     if(req.method==="POST"&&id===null){
       const input=await body(req);
-      if(input?.action==="probeCheckout"){
-        const milliseconds=Date.parse(process.env.ARRIVAL_ORDERS_LIVE_CHECKOUT_PROBE_UNTIL??"")-Date.now();
-        const id=process.env.ARRIVAL_ORDERS_LIVE_CHECKOUT_PROBE_ID??"";
-        if(Object.keys(input).length!==1||cfg.mode!=="live"||!(milliseconds>0&&milliseconds<=25*60_000)||
-          !isId(id)||arrivalIntakeOpen(cfg.mode,cfg.origin)) return error(404);
-        // Do not create a local order or expose a usable payment URL to anyone.
-        const fixture={id,version:1,product:cfg.product};
-        const pending=await provider(cfg,"checkouts",{product_id:cfg.product,request_id:id,units:1,
-          success_url:returnUrl(fixture,cfg),metadata:checkoutMetadata(fixture,cfg)});
-        return verifyCheckout(fixture,pending,cfg)?json({verified:true}):json({verified:false},503);
-      }
       if(input?.action==="probeNotice"){
         const delivery=noticeConfig(cfg);
         const probeMs=Date.parse(process.env.ARRIVAL_ORDERS_LIVE_NOTICE_PROBE_UNTIL??"")-Date.now();
@@ -354,6 +341,7 @@ export async function arrivalOperator(req:Request){
     const result=await transaction(cfg,async c=>{
       const row=await one<Row>(c,sql.lock,[id]); if(!row) return error(404);
       if(input.action==="quote"){
+        if(!legacyNewOrdersOpen(cfg)) return error(503);
         if(row.state!=="submitted") return error(409);
         const quote=validateQuote(row,input,new Date());
         if(!quote) return error(400);

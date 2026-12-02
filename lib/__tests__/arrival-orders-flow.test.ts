@@ -303,7 +303,7 @@ it.each([
   }finally{rmSync(directory,{recursive:true,force:true});}
 },25_000);
 
-it("routes a live quote only to the verified order owner, never the operator or a QA buyer",async()=>{
+it("refuses new live intake and quote creation while keeping existing orders private and readable",async()=>{
   vi.resetModules();
   const {arrivalBuyer:liveBuyer,arrivalOperator:liveOperator}=await import("../arrival-orders-runtime");
   const liveOrigin="https://www.goeast.ai";
@@ -337,25 +337,19 @@ it("routes a live quote only to the verified order owner, never the operator or 
     await expect(state.db.query("SELECT email FROM auth.users")).rejects.toThrow(/permission denied/);
     const req=(path:string,payload:object,extra:Record<string,string>={})=>new Request(liveOrigin+"/api/arrival-orders/"+path,
       {method:"POST",headers:{origin:liveOrigin,"content-type":"application/json",...extra},body:JSON.stringify(payload)});
-    const create=async (buyer:string,hotel:string)=>{
-      state.userId=buyer;
-      const res=await liveBuyer(req("orders",{date:day(11),flight:"ZZ0001",hotel,airport:"PVG",preferences:[],termsAccepted:true},
-        {"idempotency-key":randomUUID()}));
-      expect(res.status).toBe(201);
-      const {id}=await res.json();
-      expect((await state.db.query("SELECT arrival_orders.claimed_quote_recipient($1,1) AS email",[id])).rows[0]).toEqual({email:null});
-      const quoted=await liveOperator(req("operator?id="+id,{action:"quote",hotel,terminal:"T1",localTime:"13:10",quoteExpires:iso(1800000),dueAt:iso(7200000)},auth));
-      expect(quoted.status).toBe(200);
-      return id;
-    };
-    const id=await create(verifiedOwner,"Fictional live-shaped hotel");
-    await create(unverifiedOwner,"Second fictional hotel");
-    await create(fakeQA,"GOEAST INTERNAL QA - NOT A CUSTOMER");
-    const buyerMail=calls.filter(mail=>mail.subject==="Your GoEast Arrival Check quote is ready");
-    expect(buyerMail).toHaveLength(1);
-    expect(buyerMail[0].to).toEqual([ownerMailbox]);
-    expect(buyerMail[0].text).toContain(liveOrigin+"/shanghai-arrival-check/order?id="+id);
-    expect(buyerMail[0].text).not.toMatch(/ZZ0001|hotel|operations@/i);
+    state.userId=verifiedOwner;
+    const trip={date:day(11),flight:"ZZ0001",hotel:"Fictional live-shaped hotel",airport:"PVG",preferences:[]};
+    const id=randomUUID();
+    expect((await liveBuyer(req("orders",{...trip,termsAccepted:true},{"idempotency-key":id}))).status).toBe(503);
+    // Seed a historical order via the isolated database, not the now-closed route.
+    await state.db.query("INSERT INTO arrival_orders.orders(id,owner_id,trip,product,subtotal,currency,terms_version) VALUES($1,$2,$3,'prod_CQaW8e0RVmSiDN67vbxh6',1290,'USD','arrival-terms-v1')",[id,verifiedOwner,JSON.stringify(trip)]);
+    const url=liveOrigin+"/api/arrival-orders/orders?id="+id;
+    expect((await (await liveBuyer(new Request(url))).json()).order).toMatchObject({id,state:"submitted",can_checkout:false});
+    state.userId=unverifiedOwner;
+    expect((await liveBuyer(new Request(url))).status).toBe(404);
+    const quoted=await liveOperator(req("operator?id="+id,{action:"quote",hotel:trip.hotel,terminal:"T1",localTime:"13:10",quoteExpires:iso(1800000),dueAt:iso(7200000)},auth));
+    expect(quoted.status).toBe(503);
+    expect(calls).toEqual([]);
     expect((await state.db.query("SELECT arrival_orders.claimed_quote_recipient($1,1) AS email",[id])).rows[0]).toEqual({email:null});
   } finally {
     state.userId="";

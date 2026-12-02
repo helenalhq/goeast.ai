@@ -24,3 +24,11 @@ it("keeps all five city guides free and points each link to its matching guide",
   }
   expect(within(guides).getByRole("link", { name: "Compare all airports" }).getAttribute("href")).toBe("/china-arrival-guide");
 });
+
+it("shows free five-city coverage and a sample-first CTA without implying orders are open",()=>{
+  render(<ArrivalHomeHero fiveCity orderingClosed />);
+  expect(screen.getByText("Free guides · five cities")).toBeTruthy();
+  expect(screen.getByText(/one-time price · orders not open/)).toBeTruthy();
+  expect(screen.getByRole("link",{name:"Explore the arrival report"}).getAttribute("href")).toBe("/shanghai-arrival-check");
+  expect(screen.queryByRole("link",{name:/get my .*plan/i})).toBeNull();
+});

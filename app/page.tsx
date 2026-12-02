@@ -213,7 +213,7 @@ export default function HomePage() {
           sameAs: ["https://github.com/helenalhq/goeast.ai"],
         }}
       />
-      <ArrivalHomeHero fiveCity={arrivalFiveCityVisible()} />
+      <ArrivalHomeHero fiveCity={arrivalFiveCityVisible()} orderingClosed />
       <section aria-labelledby="home-readings-title" className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sand bg-white px-4 py-4 sm:px-5">
           <div>
