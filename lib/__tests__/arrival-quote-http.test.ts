@@ -33,3 +33,24 @@ it("issues and confirms a no-payment draft from a single lookup, rejecting a cha
   expect(lookup).toHaveBeenCalledTimes(1);
   expect(opts.claim).toHaveBeenCalledTimes(1);
 });
+it("reads a valid confirmed receipt after quote expiry, with no lookup, and isolates download by buyer and ID",async()=>{
+  const {readPreviewQuoteReceipt}=await import("../arrival-quote-receipt.mjs");
+  const issued=(await runPreviewDraftAction("draftQuote",{trip},opts)).body as {preview:{quoteId:string;expiresAt:string;evidence:object}};
+  expect(issued).toBeTruthy();
+  lookup.mockClear();
+  const row={quote_id:issued.preview.quoteId,claimed_at:now().toISOString(),expires_at:issued.preview.expiresAt,evidence:issued.preview.evidence};
+  const read=vi.fn(async()=>row);
+  const cfg={scope:opts.scope,read,now:()=>new Date("2026-12-03T08:00:00Z")};
+  const list=new URLSearchParams("view=test-quote-receipt");
+  const file=new URLSearchParams({view:"test-quote-receipt",quote:row.quote_id,file:"pdf"});
+  expect(await readPreviewQuoteReceipt(list,cfg)).toMatchObject({status:200,receipt:{terminal:"T2",flight:"SQ850"}});
+  expect(await readPreviewQuoteReceipt(file,cfg)).toMatchObject({status:200,artifact:{file:"pdf",bytes:expect.any(Uint8Array)}});
+  expect(await readPreviewQuoteReceipt(file,{...cfg,read:async()=>null})).toEqual({status:404});
+  expect(await readPreviewQuoteReceipt(file,{...cfg,now:()=>new Date("2026-12-04T07:31:00Z")})).toEqual({status:404});
+  expect(await readPreviewQuoteReceipt(file,{...cfg,read:async()=>({...row,evidence:{...row.evidence,terminal:"T3"}})})).toEqual({status:404});
+  read.mockClear();
+  expect(await readPreviewQuoteReceipt(file,{...cfg,scope:{...cfg.scope,buyer:"00000000-0000-4000-8000-000000000006"}})).toEqual({status:404});
+  expect(await readPreviewQuoteReceipt(file,{...cfg,scope:{...cfg.scope,env:{...env,VERCEL_ENV:"production"}}})).toEqual({status:404});
+  expect(read).not.toHaveBeenCalled();
+  expect(lookup).not.toHaveBeenCalled();
+});

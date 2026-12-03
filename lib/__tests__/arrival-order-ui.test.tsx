@@ -243,3 +243,13 @@ it("can confirm a time-limited draft in Preview without exposing checkout",async
   expect(fetcher.mock.calls.filter(([,opts])=>opts?.method==="POST").map(([u])=>u.split("=")[1]))
     .toEqual(["draftQuote","claimDraftQuote"]);
 });
+
+it("shows the saved Preview receipt after reopening and links the exact artifacts",async()=>{
+  const quoteId="a3797201-764b-4fae-902e-0267d22cd96c";
+  vi.stubGlobal("fetch",vi.fn(async (url:string)=>url.endsWith("=test-quote-receipt")
+    ? Response.json({receipt:{quoteId,flight:"SQ850",date:"2026-12-05",airport:"CAN",terminal:"T2"}})
+    : Response.json({orders:[]})));
+  render(<OrderForm id="" intakeOpen={false} fiveCity preflight draftPreview/>);
+  for(const [label,ext] of [[/download test report/i,"pdf"],[/download test address card/i,"png"]])
+    expect((await screen.findByRole("link",{name:label})).getAttribute("href")).toBe("/api/arrival-orders/orders?view=test-quote-receipt&quote="+quoteId+"&file="+ext);
+});

@@ -67,6 +67,17 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false,preflight=f
     }).catch(e=>{if(!ctl.signal.aborted)setFailure(e.message);});
     return ()=>ctl.abort();
   },[id,revision]);
+  const [receipt,setReceipt]=useState<{quoteId:string;flight:string;date:string;airport:string;terminal:string}>();
+  const [receiptFailed,setReceiptFailed]=useState(false);
+  useEffect(()=>{
+    if(id||!draftPreview)return;
+    const ctl=new AbortController();
+    void fetch(api+"?view=test-quote-receipt",{cache:"no-store",signal:ctl.signal}).then(async r=>{
+      const next=r.ok?(await r.json()).receipt:undefined;
+      if(!ctl.signal.aborted){setReceipt(next);setReceiptFailed(r.status>=500);}
+    }).catch(()=>{if(!ctl.signal.aborted)setReceiptFailed(true);});
+    return ()=>ctl.abort();
+  },[id,draftPreview,revision]);
   const autoStatus=order?.qa_automatic_status;
   const confirmingPayment=autoStatus==="awaiting_payment_confirmation";
   const pending=confirmingPayment || order?.state==="submitted" || (order?.state==="paid"&&autoStatus!=="completed"&&autoStatus!=="timed_out");
@@ -162,7 +173,7 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false,preflight=f
       const r=await fetch(api+"?action=claimDraftQuote",{method:"POST",headers:{"content-type":"application/json"},
         body:JSON.stringify({quoteId:draft.quoteId,token:draft.token,trip:draft.trip})});
       if(!r.ok||(await r.json()).state!=="draft_confirmed")throw Error("Could not confirm quote");
-      setDraftConfirmed(true);
+      setDraftConfirmed(true);setRevision(v=>v+1);
     }catch{
       setDraft(undefined);setAvailability(undefined);
       setFailure("This quote could not be confirmed. Check the itinerary again for a fresh quote. You were not charged.");
@@ -285,6 +296,16 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false,preflight=f
           <a className="mt-2 inline-block underline" href="/china-arrival-guide">Open the free arrival guide</a>
         </div>}
       </form> : <p role="status">New orders and checkout are paused. You can still open and download existing reports below.</p>}
+      {draftPreview&&receipt&&<section className={box}>
+        <h2 className="text-xl font-bold">Latest confirmed test quote</h2>
+        <p>{receipt.flight} · {receipt.date} · {receipt.airport} {receipt.terminal}</p>
+        <p>Preview only, not for travel. Available for 24 hours after confirmation.</p>
+        <div className="mt-2 flex flex-wrap gap-4">
+          <a className="underline" href={api+"?view=test-quote-receipt&quote="+receipt.quoteId+"&file=pdf"}>Download test report (PDF)</a>
+          <a className="underline" href={api+"?view=test-quote-receipt&quote="+receipt.quoteId+"&file=png"}>Download test address card (PNG)</a>
+        </div>
+      </section>}
+      {draftPreview&&receiptFailed&&<p role="status">Test downloads are temporarily unavailable. Refresh to retry. Do not submit another trip.</p>}
       {history.length>0&&<section className={box}>
         <h2 className="text-xl font-bold">My orders</h2>
         <ul>{history.map(o=><li key={o.id} className="mt-3 border-t border-[#cadcd5] pt-2"><a className="underline" href={base+"?id="+o.id}>{o.flight} · {o.date} · {o.airport??"PVG"} · {o.hotel}</a><p className="text-sm">{states[o.state]}</p></li>)}</ul>

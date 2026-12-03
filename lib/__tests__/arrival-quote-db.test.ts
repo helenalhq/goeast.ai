@@ -66,3 +66,21 @@ it("connects an independently verified trip to a durable claim without accepting
   const result=await db.query("select evidence->>'cnAddress' as address from arrival_auto_preview.draft_quote_claims where quote_id=$1",[ctx.quoteId]);
   expect(result.rows).toEqual([{address:"广东省广州市花都区迎宾大道189号"}]);
 });
+it("reopens only the recent exact buyer receipt, including after the quote expires",async()=>{
+  await db.exec(readFileSync("supabase/arrival-autodelivery-preview/draft-quote-receipt.sql","utf8"));
+  await db.exec("update arrival_auto_preview.draft_quote_claims set claimed_at=now()-interval '2 minutes',expires_at=now()-interval '1 minute' where quote_id='00000000-0000-4000-8000-000000000001'");
+  const read=(buyer:string,quote:string|null)=>db.query("select quote_id from arrival_auto_preview.read_draft_quote_receipt($1,$2)",[buyer,quote]);
+  await db.exec("set role authenticated");
+  await expect(read(owner,id)).rejects.toThrow(/permission denied/);
+  await db.exec("reset role; set role goeast_arrival_orders_runtime");
+  await db.query("select set_config('arrival_auto_preview.owner',$1,false)",[other]);
+  expect((await read(owner,id)).rows).toEqual([]);
+  expect((await read(other,id)).rows).toEqual([]);
+  await db.query("select set_config('arrival_auto_preview.owner',$1,false)",[owner]);
+  expect((await read(owner,id)).rows).toEqual([{quote_id:id}]);
+  expect((await read(owner,null)).rows).toHaveLength(1);
+  expect((await read(owner,other)).rows).toEqual([]);
+  await db.exec("reset role; update arrival_auto_preview.draft_quote_claims set claimed_at=now()-interval '25 hours' where quote_id='00000000-0000-4000-8000-000000000001'; set role goeast_arrival_orders_runtime");
+  expect((await read(owner,id)).rows).toEqual([]);
+  await db.exec("reset role");
+});

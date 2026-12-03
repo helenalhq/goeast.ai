@@ -1,3 +1,4 @@
+import {readPreviewQuoteReceipt} from "./arrival-quote-receipt.mjs";
 import {arrivalPreviewDraftEnabled,runPreviewDraftAction} from "./arrival-quote-preview-http.mjs";
 import {allowArrivalPreflight,checkArrivalPreviewTrip} from "./arrival-live-eligibility-preview.mjs";
 import { isDaxingTestTrip, isSyntheticArrivalTestTrip } from "./arrival-auto-test-fixture.mjs";
@@ -333,6 +334,21 @@ export async function arrivalBuyer(req:Request){
     const owner=await buyer(cfg,true); if(!owner) return error(401);
     if(req.method==="GET"){
       const id=url.searchParams.get("id");
+      if(url.searchParams.get("view")==="test-quote-receipt"){
+        if(cfg.mode!=="test")return error(404);
+        const result=await readPreviewQuoteReceipt(url.searchParams,{scope:{env:process.env,origin:cfg.origin,buyer:owner,testBuyer:cfg.testBuyer},
+          read:(uid:string,quote:string|null)=>transaction(cfg,async c=>{
+            await c.query("select pg_catalog.set_config('arrival_auto_preview.owner',$1,true)",[owner]);
+            return one<{quote_id:string;claimed_at:Date;expires_at:Date;evidence:object}>(c,
+              "select * from arrival_auto_preview.read_draft_quote_receipt($1,$2)",[uid,quote]);
+          })});
+        if("receipt" in result&&result.receipt)return json({receipt:result.receipt});
+        if(!("artifact" in result)||!result.artifact)return error(result.status);
+        const {bytes,file}=result.artifact;
+        return new Response(new Uint8Array(bytes),{headers:{...headers,
+          "content-type":file==="pdf"?"application/pdf":"image/png",
+          "content-disposition":'attachment; filename="GoEast-Preview-Test-'+(file==="pdf"?'Report.pdf':'Address.png')+'"'}});
+      }
       if(url.searchParams.get("view")==="settlement-check"){
         if(cfg.mode!=="test"||cfg.product!==PREVIEW_CREEM_TEST_SKU||owner!==cfg.testBuyer||
            !allowAutomaticPreview(process.env)||!isId(id)||url.searchParams.has("file")) return error(404);
