@@ -185,3 +185,38 @@ it("the private report page shows awaiting confirmation without files, then refr
   await screen.findByText("Report ready");
   expect(screen.getAllByRole("link",{name:/download/i})).toHaveLength(2);
 });
+
+it("checks availability before any order or payment in the no-pay Preview form",async()=>{
+  const fetcher=vi.fn(async (_url:string,opts?:RequestInit)=>opts?.method==="POST"
+    ?Response.json({state:"hold",reason:"hotel_unverified",checkoutAllowed:false})
+    :Response.json({orders:[]}));
+  vi.stubGlobal("fetch",fetcher);
+  render(<OrderForm id="" intakeOpen={false} fiveCity preflight/>);
+  fireEvent.change(screen.getByLabelText(/arrival airport/i),{target:{value:"CAN"}});
+  fireEvent.change(screen.getByLabelText(/arrival date/i),{target:{value:"2026-12-05"}});
+  fireEvent.change(screen.getByLabelText(/flight number/i),{target:{value:"SQ850"}});
+  fireEvent.change(screen.getByLabelText(/full hotel name/i),{target:{value:"Crowne Plaza"}});
+  fireEvent.click(screen.getByRole("button",{name:"Check my itinerary"}));
+  expect(await screen.findByText(/exact hotel branch/i)).toBeTruthy();
+  expect(screen.getByRole("link",{name:"Open the free arrival guide"}).getAttribute("href")).toBe("/china-arrival-guide");
+  expect(fetcher.mock.calls.filter(([,opts])=>opts?.method==="POST").map(([url,opts])=>[url,JSON.parse(String(opts?.body))]))
+    .toEqual([["/api/arrival-orders/orders?action=preflight",{airport:"CAN",date:"2026-12-05",flight:"SQ850",hotel:"Crowne Plaza"}]]);
+  expect(screen.queryByRole("button",{name:/checkout/i})).toBeNull();
+});
+
+it("shows the matched itinerary, does not offer to pay, and clears stale details when the inputs change",async()=>{
+  const fetcher=vi.fn(async (_url:string,opts?:RequestInit)=>opts?.method==="POST"
+    ?Response.json({state:"eligible",checkoutAllowed:false,snapshot:{airport:"CAN",date:"2026-12-05",flight:"SQ850",
+      terminal:"T2",localTime:"12:10",cnAddress:"广州市花都区迎宾大道189号",expiresAt:new Date(Date.now()+120_000).toISOString()}})
+    :Response.json({orders:[]}));
+  vi.stubGlobal("fetch",fetcher);
+  render(<OrderForm id="" intakeOpen={false} fiveCity preflight/>);
+  for(const [label,value] of [[/arrival airport/i,"CAN"],[/arrival date/i,"2026-12-05"],[/flight number/i,"SQ850"],[/full hotel name/i,"Crowne Plaza Guangzhou Huadu"]] as const){
+    fireEvent.change(screen.getByLabelText(label),{target:{value}});
+  }
+  fireEvent.click(screen.getByRole("button",{name:"Check my itinerary"}));
+  expect(await screen.findByText(/CAN T2/)).toBeTruthy();
+  expect(screen.queryByRole("button",{name:/checkout/i})).toBeNull();
+  fireEvent.change(screen.getByLabelText(/full hotel name/i),{target:{value:"Crowne Plaza"}});
+  expect(screen.queryByText(/CAN T2/)).toBeNull();
+});

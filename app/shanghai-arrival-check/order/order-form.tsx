@@ -18,6 +18,17 @@ const states:Record<string,string>={
   held:"This payment needs a manual review. Do not pay again; contact GoEast support for help.",
 };
 type Order = { id:string;state:string;trip:{airport?:keyof typeof airports;date:string;flight:string;hotel:string};verified?:{hotel:string;terminal:string;localTime:string};due_at?:string;quote_expires?:string;subtotal:number;currency:string;can_checkout:boolean;checkout_paused?:boolean;qa_evidence_available?:boolean;qa_quote_available?:boolean;qa_report_available?:boolean;qa_automatic_status?:"awaiting_payment_confirmation"|"generating"|"completed"|"timed_out" };
+type Availability = {state:"hold";reason:string}|{state:"eligible";snapshot:{date:string;flight:string;airport:string;terminal:string;localTime:string;cnAddress:string;expiresAt:string}};
+const holds:Record<string,string>={
+  invalid_trip:"Enter the airport, China-local arrival date, flight number and hotel name as shown on your bookings.",
+  outside_window:"Checks are available for arrivals tomorrow or the following day, in China local time. Check again closer to arrival.",
+  hotel_unverified:"We couldn’t verify the exact hotel branch. Enter the full name from your booking, including the branch.",
+  hotel_ambiguous:"More than one branch matches. Enter the exact hotel branch from your booking.",
+  route_unverified:"We couldn’t verify a route from this terminal to your hotel at that time.",
+  ground_stale:"We don’t have a current airport-to-hotel route for this date.",
+  cancelled:"The flight source lists this flight as cancelled. Check with your airline.",
+  diverted:"The flight source lists this flight as diverted. Check with your airline.",
+};
 type History = Pick<Order,"id"|"state"> & {airport?:keyof typeof airports;date:string;flight:string;hotel:string};
 const box="mt-5 rounded-2xl border border-[#cadcd5] bg-white p-5";
 const input="mt-1 block min-h-11 w-full rounded-lg border border-[#829b93] px-3";
@@ -26,11 +37,18 @@ const button="min-h-11 rounded-lg bg-[#086457] px-4 py-2 font-bold text-white di
 function formatTime(value:string){
   return new Intl.DateTimeFormat("en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Shanghai"}).format(new Date(value))+" China local time";
 }
-export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string;intakeOpen?:boolean;fiveCity?:boolean}){
+export default function OrderForm({id,intakeOpen=true,fiveCity=false,preflight=false}:{id:string;intakeOpen?:boolean;fiveCity?:boolean;preflight?:boolean}){
   const [order,setOrder]=useState<Order>();
   const [history,setHistory]=useState<History[]>([]);
   const [failure,setFailure]=useState("");
   const [evidence,setEvidence]=useState("");
+  const [availability,setAvailability]=useState<Availability>();
+  const [expired,setExpired]=useState(false);
+  useEffect(()=>{
+    if(availability?.state!=="eligible")return;
+    const timer=window.setTimeout(()=>setExpired(true),Math.max(0,Date.parse(availability.snapshot.expiresAt)-Date.now()));
+    return ()=>window.clearTimeout(timer);
+  },[availability]);
   const [confirm,setConfirm]=useState(false);
   const [busy,setBusy]=useState(false);
   const [intakeConflict,setIntakeConflict]=useState(false);
@@ -136,7 +154,18 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
   function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     const form=new FormData(e.currentTarget);
-    void post(api,{date:form.get("date"),flight:form.get("flight"),hotel:form.get("hotel"),airport:fiveCity?form.get("airport"):"PVG",preferences:form.getAll("preferences"),termsAccepted:form.get("terms")==="on"});
+    const itinerary={date:form.get("date"),flight:form.get("flight"),hotel:form.get("hotel"),airport:fiveCity?form.get("airport"):"PVG"};
+    if(preflight){
+      setBusy(true);setFailure("");setAvailability(undefined);setExpired(false);
+      void fetch(api+"?action=preflight",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(itinerary)})
+        .then(async r=>{
+          if(!r.ok)throw Error("We couldn’t check this itinerary right now. Try again or use the free arrival guide.");
+          setAvailability(await r.json());
+        }).catch(()=>setAvailability({state:"hold",reason:"source_unavailable"}))
+        .finally(()=>setBusy(false));
+      return;
+    }
+    void post(api,{...itinerary,preferences:form.getAll("preferences"),termsAccepted:form.get("terms")==="on"});
   }
   return <>
     {failure&&<p role="alert" className="mt-4 text-red-800">{failure}</p>}
@@ -182,9 +211,10 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
       </div>}
       {order?.state!=="ready"&&<button type="button" className="mt-3 block min-h-11 underline" onClick={()=>{setFailure("");setRevision(v=>v+1);}}>Refresh status</button>}
     </section>:<>
-      {intakeOpen ? <form className={box} onSubmit={submit}>
-        <h2 className="text-xl font-bold">{fiveCity?"Submit your airport-to-hotel itinerary":"Submit your Pudong (PVG) itinerary"}</h2>
-        <p className="mt-2">No payment now. We check the flight and hotel before offering a quote.</p>
+      {(intakeOpen||preflight) ? <form className={box} onSubmit={submit} onChange={()=>{if(preflight)setAvailability(undefined);}}>
+        <fieldset disabled={preflight&&busy}>
+        <h2 className="text-xl font-bold">{preflight?"Check your airport-to-hotel itinerary":fiveCity?"Submit your airport-to-hotel itinerary":"Submit your Pudong (PVG) itinerary"}</h2>
+        <p className="mt-2">{preflight?"We check the dated flight, terminal and hotel route. No order is created and no payment is taken.":"No payment now. We check the flight and hotel before offering a quote."}</p>
         {fiveCity&&<label className="mt-4 block">Arrival airport
           <select className={input} name="airport" defaultValue="" required>
             <option value="" disabled>Choose the airport on your ticket</option>
@@ -204,16 +234,26 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
         <label className="mt-4 block">Flight number <input className={input} name="flight" required maxLength={12} autoCapitalize="characters" placeholder="e.g. CX368"/></label>
         <label className="mt-4 block">Full hotel name or address <input className={input} name="hotel" required maxLength={120}/></label>
         <p className="mt-1 text-sm">Do not include passport numbers, booking codes, or payment details.</p>
-        <fieldset className="my-5">
+        {!preflight&&<><fieldset className="my-5">
           <legend className="font-bold">What should we plan around? (optional)</legend>
           {([["no_mobile_data","No mobile data"],["no_mobile_payments","No mobile payments"],["extra_luggage","Extra luggage"]] as const).map(([value,label])=>
             <label key={value} className="flex min-h-10 items-center gap-2"><input type="checkbox" name="preferences" value={value}/>{label}</label>)}
         </fieldset>
-        <div className="my-5 flex items-start gap-2"><input id="arrival-terms" type="checkbox" name="terms" required/><div><label htmlFor="arrival-terms">I agree that GoEast may use these details to prepare my quote and report.</label>{" "}<a href="/privacy" className="underline">Privacy</a>{" · "}<a href="/terms" className="underline">Terms</a></div></div>
-        <button className={button} disabled={busy||intakeConflict}>Submit trip for review</button>
+        <div className="my-5 flex items-start gap-2"><input id="arrival-terms" type="checkbox" name="terms" required/><div><label htmlFor="arrival-terms">I agree that GoEast may use these details to prepare my quote and report.</label>{" "}<a href="/privacy" className="underline">Privacy</a>{" · "}<a href="/terms" className="underline">Terms</a></div></div></>}
+        <button className={button+" mt-4"} disabled={busy||intakeConflict}>{preflight?(busy?"Checking…":"Check my itinerary"):"Submit trip for review"}</button>
         {intakeConflict&&<button type="button" className="mt-3 block min-h-11 underline" onClick={()=>{
           clearAttempt();setIntakeConflict(false);setFailure("Ready for a separate order. Review the new itinerary before submitting.");
         }}>Start a separate submission</button>}
+        </fieldset>
+        {preflight&&availability&&<div role="status" className="mt-4 rounded-xl bg-[#ebf5f1] p-4">
+          {availability.state==="eligible"&&!expired?<>
+            <p className="font-bold">Flight, terminal and hotel route verified</p>
+            <p>{availability.snapshot.flight} · {availability.snapshot.date} · {availability.snapshot.airport} {availability.snapshot.terminal} · {availability.snapshot.localTime} China local time</p>
+            <p lang="zh">{availability.snapshot.cnAddress}</p>
+            <p>No booking was verified. Checkout is not available.</p>
+          </>:<p>{availability.state==="eligible"?"The check has expired. Check again for current information.":holds[availability.reason]??"We couldn’t verify this itinerary from current sources. Check the airline details or try again closer to arrival."}</p>}
+          <a className="mt-2 inline-block underline" href="/china-arrival-guide">Open the free arrival guide</a>
+        </div>}
       </form> : <p role="status">New orders and checkout are paused. You can still open and download existing reports below.</p>}
       {history.length>0&&<section className={box}>
         <h2 className="text-xl font-bold">My orders</h2>

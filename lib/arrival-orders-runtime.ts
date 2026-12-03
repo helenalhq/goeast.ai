@@ -1,3 +1,4 @@
+import {allowArrivalPreflight,checkArrivalPreviewTrip} from "./arrival-live-eligibility-preview.mjs";
 import { isDaxingTestTrip, isSyntheticArrivalTestTrip } from "./arrival-auto-test-fixture.mjs";
 import { applyArrivalPayment } from "./arrival-auto-payment-commit.mjs";
 import { fetchBoundPreviewPayment } from "./arrival-auto-payment-reconciliation.mjs";
@@ -192,7 +193,8 @@ async function buyer(cfg:Config,writable=false){
 export async function arrivalPageAccess(host:string|null){
   const cfg=config();
   if(!cfg||host!==new URL(cfg.origin).host) return null;
-  return {test:cfg.mode==="test",intakeOpen:arrivalIntakeOpen(cfg.mode,cfg.origin),buyer:await buyer(cfg),fiveCity:multiAirportIntake(cfg.mode)};
+  return {test:cfg.mode==="test",intakeOpen:arrivalIntakeOpen(cfg.mode,cfg.origin),buyer:await buyer(cfg),fiveCity:multiAirportIntake(cfg.mode),
+    preflight:cfg.mode==="test"&&allowArrivalPreflight(process.env)};
 }
 async function signInTestBuyer(cfg:Config,req:Request){
   const input=await body(req,2048);
@@ -375,16 +377,24 @@ export async function arrivalBuyer(req:Request){
         const block=daxingBlocked||(previewRealCheckoutBlocked(policy)&&(!currentPreviewEvidenceQuote(found,cfg,process.env)||!await evidenceSettlementInstalled(c,found.trip,found.verified)));
         const visibleVerified=found.verified?{hotel:found.verified.hotel,terminal:found.verified.terminal,localTime:found.verified.localTime}:null;
         const {owner_id: _owner,product: _product,...visible}=found;
-        return {...visible,verified:visibleVerified,can_checkout:found.can_checkout&&!block&&arrivalIntakeOpen(cfg.mode,cfg.origin),
-          ...(block?{checkout_paused:true}:{}),
-          ...(previewRealOrder(policy,process.env)&&["submitted","quoted"].includes(found.state)?{qa_evidence_available:true}:{}),
-          ...(fixture?{qa_quote_available:found.state==="submitted",qa_report_available:found.state==="paid"&&!automatic&&!isDaxingTestTrip(found.trip)}:{}),
+        return {...visible,verified:visibleVerified,can_checkout:found.can_checkout&&!block&&!(cfg.mode==="test"&&allowArrivalPreflight(process.env))&&arrivalIntakeOpen(cfg.mode,cfg.origin),
+          ...(block||(cfg.mode==="test"&&allowArrivalPreflight(process.env))?{checkout_paused:true}:{}),
+          ...(!allowArrivalPreflight(process.env)&&previewRealOrder(policy,process.env)&&["submitted","quoted"].includes(found.state)?{qa_evidence_available:true}:{}),
+          ...(fixture&&!allowArrivalPreflight(process.env)?{qa_quote_available:found.state==="submitted",qa_report_available:found.state==="paid"&&!automatic&&!isDaxingTestTrip(found.trip)}:{}),
           ...(progress?{qa_automatic_status:progress.state}:{})};
       });
       return order?json({order}):error(404);
     }
-    if(!arrivalIntakeOpen(cfg.mode,cfg.origin)) return error(503);
     const action=url.searchParams.get("action");
+    const preflight=cfg.mode==="test"&&allowArrivalPreflight(process.env);
+    if(action==="preflight"){
+      if(!preflight||owner!==cfg.testBuyer||url.searchParams.size!==1)return error(404);
+      const input=await body(req,2048); if(!input)return error(400);
+      return json(await checkArrivalPreviewTrip(input,{lookup:async (q:{flight:string;airport:string;arrivalDate:string})=>
+        (await import("./arrival-auto-vercel-worker")).probeVercelFlightByte(cfg.origin,q)}));
+    }
+    if(preflight)return error(503);
+    if(!arrivalIntakeOpen(cfg.mode,cfg.origin)) return error(503);
     if(action==="previewFixtureReport"){
       if(cfg.mode!=="test"||cfg.origin!=="https://preview.goeast.ai")return error(404);
       const input=await body(req,bodyMax);
