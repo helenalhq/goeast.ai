@@ -51,7 +51,7 @@ export const arrivalCities: City[] = [
     slug: "chongqing", name: "Chongqing",
     summary: "At Jiangbei (CKG), distinguish the airside T3B satellite from the landside transport you need after collecting your baggage. Save the Chinese address and entrance for your hotel before you fly.",
     airports: [
-      { code: "CKG", name: "Chongqing Jiangbei International Airport", chinese: "重庆江北国际机场", option: "For Terminal 3, check Line 10 as a rail option and verify your onward route. If you arrive at T2, follow that terminal’s local signs and check the station from there instead of going to T3 just to start the journey.", source: "https://www.cq.gov.cn/ywdt/bmts/202504/t20250409_14506325.html" },
+      { code: "CKG", name: "Chongqing Jiangbei International Airport", chinese: "重庆江北国际机场", option: "Confirm your arrival terminal with your airline. In December 2025, four airlines moved their remaining domestic passenger flights from T2 to T3. After collecting your bags at T3, check whether Metro Line 10 suits your route. The station named Jiangbei Airport T2 Terminal is a different stop; do not use it as your default pickup point.", source: "https://www.cq.gov.cn/ywdt/bmts/202512/t20251222_15262188.html" },
     ],
     late: "If a metro transfer or a steep walk with luggage is impractical, use the signed taxi queue. Save the lobby entrance or street level as well as the hotel name; a map pin alone may not describe how to reach the lobby.",
     question: "Is T3B a separate airport or city pickup point?",
