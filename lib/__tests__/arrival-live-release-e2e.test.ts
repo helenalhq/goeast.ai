@@ -97,11 +97,18 @@ it("uses one scoped order for quote, checkout, verified payment, actual download
   expect((await (await buyer()).json()).order).toMatchObject({state:"quoted",can_checkout:false});
   expect((await buyer("&file=pdf")).status).toBe(404);
   const taskSecret="isolated-cron-secret-with-at-least-32-characters";
-  const tick=(secret?:string)=>scheduledTick(new Request(root+"/api/internal/arrival-fulfillment",
+  const deploymentHost="go-east-cron-fixture-pclius-projects-c305da2a.vercel.app";
+  const tick=(secret?:string, origin="https://"+deploymentHost)=>scheduledTick(new Request(origin+"/api/internal/arrival-fulfillment",
     {headers:secret?{authorization:"Bearer "+secret}:{}}));
   expect((await tick()).status).toBe(404);
   vi.stubEnv("CRON_SECRET",taskSecret);
+  vi.stubEnv("VERCEL_URL",deploymentHost);
   expect((await tick("invalid")).status).toBe(404);
+  expect((await tick(taskSecret,"https://another-project.vercel.app")).status).toBe(404);
+  expect((await tick(taskSecret,"http://"+deploymentHost)).status).toBe(404);
+  vi.stubEnv("VERCEL_ENV","preview");
+  expect((await tick(taskSecret)).status).toBe(404);
+  vi.stubEnv("VERCEL_ENV","production");
   const firstTick=await tick(taskSecret);
   expect(firstTick.status).toBe(503);
   expect(await firstTick.json()).toMatchObject({paymentRecovered:1,ready:1,notificationsAttempted:1,notificationsAccepted:0,expired:0,healthy:false});

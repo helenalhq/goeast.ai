@@ -426,7 +426,11 @@ async function recoverAutomaticPayment(cfg:Config){
 // Valid scheduler credentials do not authorize checkout, product changes, or refunds.
 export async function arrivalFulfillmentTick(req:Request){
   const url=new URL(req.url), secret=process.env.CRON_SECRET??"";
-  if(req.method!=="GET"||url.origin!== "https://www.goeast.ai"||
+  const deploymentHost=process.env.VERCEL_URL??"";
+  // Native Vercel Cron targets this deployment URL, not necessarily the public alias.
+  const deploymentOrigin=process.env.VERCEL_ENV==="production"&&/^[a-z0-9-]+\.vercel\.app$/.test(deploymentHost)
+    ?"https://"+deploymentHost:null;
+  if(req.method!=="GET"||(url.origin!=="https://www.goeast.ai"&&url.origin!==deploymentOrigin)||
     url.pathname!=="/api/internal/arrival-fulfillment"||url.search||secret.length<32||!operator(req,secret))return error(404);
   const cfg=config();
   if(cfg?.mode!=="live")return error(404);
