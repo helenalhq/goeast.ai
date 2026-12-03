@@ -2,6 +2,7 @@ import {readFileSync} from "node:fs";
 import {PGlite} from "@electric-sql/pglite";
 import {afterAll,beforeAll,expect,it} from "vitest";
 import {sql} from "../arrival-order-sql.mjs";
+import {liveAutomaticQuoteStore} from "../arrival-live-quote-store.mjs";
 import {PDFDocument} from "pdf-lib";
 import {liveAutomaticDeliveryStore} from "../arrival-live-automatic-store.mjs";
 import {buildLiveDeliveryBinding,runLiveAutomaticDelivery} from "../arrival-live-automatic-worker.mjs";
@@ -93,4 +94,20 @@ it("runs the actual renderer against a paid, sealed order, and the original down
   expect(await rows("select stage from arrival_orders.notices where order_id=$1",[id(6)])).toEqual([{stage:"buyer_ready"}]);
   await refund(6);
   expect(await rows(sql.report,[id(6),buyer])).toEqual([]);
+});
+
+it("stores only the approved product under the authenticated owner's idempotency key",async()=>{
+  const create=liveAutomaticQuoteStore(async (fn:(c:PGlite)=>Promise<any>)=>fn(db));
+  const trip={airport:"CAN",date:"2030-08-01",flight:"SQ850",hotel:"Exact hotel",preferences:[]};
+  const verified={hotel:"Exact hotel",terminal:"T2",localTime:"12:10",automaticDelivery:{version:1,evidenceDigest:"a".repeat(64),
+    evidence:{airport:"CAN",date:trip.date,flight:"SQ850",terminal:"T2",localTime:"12:10"}}};
+  const q={owner:worker,attempt:id(15),trip,verified,quoteExpires:new Date(Date.now()+150_000).toISOString(),
+    dueAt:new Date(Date.now()+400_000).toISOString()};
+  const result=await create(q);
+  expect(result).toMatchObject({state:"quoted"});
+  expect(await create(q)).toEqual(result);
+  expect(await create({...q,trip:{...trip,hotel:"Different branch"}})).toBeNull();
+  expect(await create({...q,attempt:id(16),verified:{...verified,terminal:"T3"}})).toBeNull();
+  expect(await rows("select product,currency,state,checkout_id from arrival_orders.orders where id=$1",[result.id]))
+    .toEqual([{product:offer,currency:"USD",state:"quoted",checkout_id:null}]);
 });

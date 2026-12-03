@@ -356,3 +356,68 @@ it("refuses new live intake and quote creation while keeping existing orders pri
     vi.unstubAllGlobals();
   }
 });
+
+it("separates new approved-product callbacks from legacy, with one job and shared refund revocation",async()=>{
+  vi.resetModules();
+  const {arrivalWebhook:liveWebhook}=await import("../arrival-orders-runtime");
+  const site="https://www.goeast.ai", project="vdmpcrgpvjeuozbalbpt";
+  const oldProduct="prod_CQaW8e0RVmSiDN67vbxh6",newProduct="prod_NewAutomaticFixture";
+  const legacyTag="shanghai_arrival_check",newTag="china_arrival_auto_v1";
+  const signup=async(prod:string)=>{
+    const order=randomUUID(), suffix=order.replaceAll("-","");
+    const paidAt=iso(0), meta={order_id:order,trip_version:"1",arrival_environment:"live",offer_id:prod===oldProduct?legacyTag:newTag};
+    const checkout={id:"ch_"+suffix,mode:"prod",status:"completed",product:prod,metadata:meta,order:{
+      id:"ord_"+suffix,status:"paid",product:prod,transaction:"tran_"+suffix,type:"onetime",currency:"USD",amount:1290}};
+    const txn={id:checkout.order.transaction,mode:"prod",type:"payment",status:"paid",order:checkout.order.id,product:prod,
+      amount:1290,amount_paid:1290,currency:"USD",created_at:paidAt};
+    await state.db.query(`INSERT INTO arrival_orders.orders(id,owner_id,trip,product,subtotal,currency,terms_version,state,verified,
+      quote_expires,due_at,checkout_started_at,checkout_id,checkout_url) VALUES($1,$2,$3,$4,1290,'USD','arrival-terms-v1','quoted',$5,$6,$7,$8,$9,$10)`,
+      [order,owner,JSON.stringify({airport:"CAN",flight:"SQ850",date:day(2),hotel:"Isolated route",preferences:[]}),prod,
+        JSON.stringify({hotel:"Isolated route",terminal:"T2",localTime:"12:10",...(prod===newProduct?{automaticDelivery:{version:1,evidenceDigest:"a".repeat(64)}}:{})}),
+        iso(60_000),iso(900_000),iso(-60_000),checkout.id,"https://checkout.creem.io/"+checkout.id]);
+    return {order,checkout,txn};
+  };
+  const callback=(eventType:string,object:object)=>{
+    const body=JSON.stringify({id:"evt_local_"+randomUUID().replaceAll("-",""),eventType,object});
+    return liveWebhook(new Request(site+"/api/arrival-orders/webhook",{method:"POST",body,headers:{
+      "creem-signature":createHmac("sha256",secret).update(body).digest("hex")}}));
+  };
+  try {
+    const settings={VERCEL_ENV:"production",ARRIVAL_ORDERS_MODE:"live",ARRIVAL_ORDERS_LIVE_APPROVED:"yes",ARRIVAL_ORDERS_ORIGIN:site,
+      ARRIVAL_ORDERS_PRODUCT:oldProduct,ARRIVAL_ORDERS_CREEM_KEY:"creem_local_no_network",ARRIVAL_ORDERS_CREEM_SIGNING_SECRET:secret,
+      ARRIVAL_ORDERS_LIVE_NOTICES:"disabled",ARRIVAL_ORDERS_DB_PROJECT:project,
+      ARRIVAL_ORDERS_DB_URL:"postgresql://goeast_arrival_orders_runtime."+project+":fake@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres"};
+    for(const [k,v] of Object.entries(settings))vi.stubEnv(k,v);
+    await state.db.exec("RESET ROLE");
+    await state.db.exec(readFileSync("supabase/arrival-orders/live-automatic-delivery.sql","utf8"));
+    const legacy=await signup(oldProduct);
+    await state.db.query("insert into arrival_orders.live_automatic_offer(product,enabled_at) values($1,now()-interval '1 minute')",[newProduct]);
+    const fresh=await signup(newProduct);
+    const get=vi.fn(async (url:string)=>{
+      for(const o of [legacy,fresh]){
+        if(url==="https://api.creem.io/v1/checkouts?checkout_id="+o.checkout.id)return Response.json(o.checkout);
+        if(url==="https://api.creem.io/v1/transactions?transaction_id="+o.txn.id)return Response.json(o.txn);
+      }
+      throw Error("Unexpected request");
+    });
+    vi.stubGlobal("fetch",get);
+    await state.db.exec("SET ROLE goeast_arrival_orders_runtime");
+    expect(await (await callback("checkout.completed",{...fresh.checkout,metadata:{...fresh.checkout.metadata,offer_id:legacyTag}})).json()).toEqual({ignored:true});
+    expect(await (await callback("checkout.completed",{...fresh.checkout,product:oldProduct,metadata:{...fresh.checkout.metadata,offer_id:legacyTag}})).json()).toEqual({ignored:true});
+    expect(get).not.toHaveBeenCalled();
+    expect(await (await callback("checkout.completed",legacy.checkout)).json()).toEqual({received:true});
+    expect(await (await callback("checkout.completed",fresh.checkout)).json()).toEqual({received:true});
+    expect(await (await callback("checkout.completed",fresh.checkout)).json()).toEqual({received:true});
+    expect(get).toHaveBeenCalledTimes(4);
+    await state.db.exec("RESET ROLE");
+    expect((await state.db.query("select order_id from arrival_orders.live_automatic_jobs")).rows).toEqual([{order_id:fresh.order}]);
+    await state.db.exec("SET ROLE goeast_arrival_orders_runtime");
+    expect((await callback("refund.created",{mode:"prod",transaction:{id:fresh.txn.id}})).status).toBe(200);
+    expect((await callback("refund.created",{mode:"prod",transaction:{id:legacy.txn.id}})).status).toBe(200);
+    for(const o of [legacy,fresh]){
+      expect((await state.db.query("select state from arrival_orders.orders where id=$1",[o.order])).rows).toEqual([{state:"revoked"}]);
+    }
+  }finally{
+    await state.db.exec("RESET ROLE");vi.unstubAllGlobals();
+  }
+},25_000);

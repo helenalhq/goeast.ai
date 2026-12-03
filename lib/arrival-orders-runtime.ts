@@ -4,7 +4,7 @@ import { Pool, type PoolClient, type QueryResultRow } from "pg";
 import { SUPABASE_PROD_ROOT_2021_CA } from "./decision-supabase-ca";
 import { createClient } from "./supabase/server";
 import { ARRIVAL_PREVIEW_EMAIL, arrivalPreviewAuthOptions, arrivalPreviewRequest, createArrivalPreviewClient } from "./arrival-preview-auth";
-import { checkoutMetadata, isCreemMode, isId, normalizeTrip, OFFER, PRICE_CENTS, providerId, packetTemplate, reportTrip, returnUrl, shanghaiDay, signedEvent, validateQuote, verifyCheckout, verifyFreshEvidence, verifyPacket, verifyPaid } from "./arrival-order-binding.mjs";
+import { checkoutMetadata, isCreemMode, isId, normalizeTrip, OFFER, LIVE_AUTOMATIC_OFFER, PRICE_CENTS, providerId, packetTemplate, reportTrip, returnUrl, shanghaiDay, signedEvent, validateQuote, verifyCheckout, verifyFreshEvidence, verifyPacket, verifyPaid } from "./arrival-order-binding.mjs";
 import { sql } from "./arrival-order-sql.mjs";
 import airports from "./arrival-airports.json";
 import { ARRIVAL_LIVE_PRODUCT, arrivalIntakeOpen, arrivalNoticeSettings } from "./arrival-live-release";
@@ -417,18 +417,27 @@ export async function arrivalWebhook(req:Request){
       return json({received:true});
     }
     if(event.eventType!=="checkout.completed"||!isId(object?.metadata?.order_id)||
-      !isCreemMode(object.mode,cfg.mode)||object.metadata.offer_id!==OFFER||
-      (typeof object.product==="string"?object.product:object.product?.id)!==cfg.product||
-      !providerId(object.id,"ch_")) return json({ignored:true});
+      !isCreemMode(object.mode,cfg.mode)||!providerId(object.id,"ch_"))return json({ignored:true});
+    const product=typeof object.product==="string"?object.product:object.product?.id;
+    const isAutomatic=cfg.mode==="live"&&product!==cfg.product&&providerId(product,"prod_")&&
+      object.metadata.offer_id===LIVE_AUTOMATIC_OFFER;
+    if(!isAutomatic&&(product!==cfg.product||object.metadata.offer_id!==OFFER))return json({ignored:true});
     const row=await transaction(cfg,c=>one<Row>(c,sql.byId,[object.metadata.order_id]));
-    if(!row||row.state==="submitted"||row.product!==cfg.product||String(row.version)!==object.metadata.trip_version||
-      object.metadata.arrival_environment!==cfg.mode) return json({ignored:true});
+    if(!row||row.state==="submitted"||row.product!==product||String(row.version)!==object.metadata.trip_version||
+      object.metadata.arrival_environment!==cfg.mode)return json({ignored:true});
+    const paymentScope=isAutomatic?{...cfg,product,offer:LIVE_AUTOMATIC_OFFER}:cfg;
+    const autoAuthorized=async(c:PoolClient)=>{
+      if(!isAutomatic)return true;
+      return (await one<{allowed:boolean}>(c,
+        "select arrival_orders.live_automatic_payment_allowed($1,$2) as allowed",[row.id,product]))?.allowed===true;
+    };
     if(!row.checkout_id) return error(503);
     if(row.checkout_id!==object.id) return json({ignored:true});
     if(row.state!=="quoted"){
       if(row.state==="paid") await tryNotice(cfg,row.id,"paid");
       return json({received:true});
     }
+    if(isAutomatic&&!await transaction(cfg,autoAuthorized))return json({ignored:true});
     const checkout=await provider(cfg,"checkouts?checkout_id="+encodeURIComponent(row.checkout_id));
     const txn=checkout?.order?.transaction;
     if(!providerId(txn,"tran_")||txn!==object.order?.transaction||checkout.order.id!==object.order?.id) return error(503);
@@ -438,7 +447,8 @@ export async function arrivalWebhook(req:Request){
       await c.query(sql.lockPayment,[txn]);
       const latest=await one<Row>(c,sql.lock,[row.id]);
       if(!latest||latest.state!=="quoted") return;
-      const paid=verifyPaid(latest,checkout,tx,cfg);
+      if(!await autoAuthorized(c))throw new Error("Automatic payment route changed");
+      const paid=verifyPaid(latest,checkout,tx,paymentScope);
       if(!paid){
         if(checkout.status!=="completed"||tx.id!==txn||tx.status==="pending") throw new Error("Arrival payment is not settled");
         await c.query(sql.hold,[row.id]);

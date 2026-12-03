@@ -49,6 +49,63 @@ REVOKE ALL ON FUNCTION arrival_orders.enqueue_live_automatic_delivery() FROM PUB
 CREATE TRIGGER enqueue_live_automatic_delivery AFTER UPDATE OF state ON arrival_orders.orders
 FOR EACH ROW WHEN (OLD.state='quoted' AND NEW.state='paid') EXECUTE FUNCTION arrival_orders.enqueue_live_automatic_delivery();
 
+-- Consult a single durable product installation; no general read of the allowlist.
+CREATE FUNCTION arrival_orders.live_automatic_payment_allowed(target uuid, selected_product text)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+  SELECT EXISTS(
+    SELECT 1 FROM arrival_orders.orders o
+    JOIN arrival_orders.live_automatic_offer a ON a.product=o.product
+    WHERE o.id=target AND o.product=selected_product AND a.enabled_at<=statement_timestamp()
+      AND o.state='quoted' AND o.checkout_id IS NOT NULL
+      AND o.verified#>'{automaticDelivery,version}'='1'::jsonb
+      AND o.verified#>>'{automaticDelivery,evidenceDigest}' ~ '^[0-9a-f]{64}$'
+  )
+$$;
+REVOKE ALL ON FUNCTION arrival_orders.live_automatic_payment_allowed(uuid,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION arrival_orders.live_automatic_payment_allowed(uuid,text) TO goeast_arrival_orders_runtime;
+
+CREATE FUNCTION arrival_orders.issue_live_automatic_quote(
+  quote_id uuid, buyer uuid, attempt uuid, travel jsonb, proof jsonb, cutoff timestamptz, deadline timestamptz
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE merchant text; existing arrival_orders.orders%ROWTYPE; moment timestamptz;
+BEGIN
+  IF quote_id IS NULL OR buyer IS NULL OR attempt IS NULL OR travel IS NULL OR proof IS NULL
+     OR jsonb_typeof(travel)<>'object' OR jsonb_typeof(proof)<>'object'
+     OR octet_length(travel::text)>2500 OR octet_length(proof::text)>9000
+     OR NOT ((proof#>'{automaticDelivery,version}'='1'::jsonb
+         AND proof#>>'{automaticDelivery,evidenceDigest}' ~ '^[0-9a-f]{64}$'
+         AND proof#>>'{automaticDelivery,evidence,airport}'=travel->>'airport'
+         AND proof#>>'{automaticDelivery,evidence,date}'=travel->>'date'
+         AND proof#>>'{automaticDelivery,evidence,flight}'=travel->>'flight'
+         AND proof#>>'{automaticDelivery,evidence,terminal}'=proof->>'terminal'
+         AND proof#>>'{automaticDelivery,evidence,localTime}'=proof->>'localTime') IS TRUE)
+  THEN RETURN NULL; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('arrival-owner:'||buyer::text,0));
+  moment:=clock_timestamp();
+  IF NOT ((cutoff>moment AND cutoff<=moment+interval '3 minutes' AND deadline>=cutoff+interval '2 minutes'
+    AND deadline<=moment+interval '10 minutes') IS TRUE) THEN RETURN NULL; END IF;
+  SELECT a.product INTO merchant FROM arrival_orders.live_automatic_offer a
+    WHERE a.enabled_at<=moment FOR KEY SHARE;
+  IF merchant IS NULL THEN RETURN NULL; END IF;
+  SELECT * INTO existing FROM arrival_orders.orders o WHERE o.owner_id=buyer AND o.intake_attempt=attempt;
+  IF FOUND THEN
+    IF existing.product=merchant AND existing.trip=travel AND existing.state='quoted' AND existing.quote_expires>moment
+    THEN RETURN existing.id; END IF;
+    RETURN NULL;
+  END IF;
+  IF (SELECT count(*) FROM arrival_orders.orders o WHERE o.owner_id=buyer AND o.created_at>moment-interval '24 hours')>=5
+  THEN RETURN NULL; END IF;
+  INSERT INTO arrival_orders.orders(id,owner_id,trip,product,subtotal,currency,terms_version,intake_attempt,
+    state,verified,quote_expires,due_at)
+  VALUES(quote_id,buyer,travel,merchant,1290,'USD','arrival-terms-v1',attempt,'quoted',proof,cutoff,deadline);
+  RETURN quote_id;
+END
+$$;
+REVOKE ALL ON FUNCTION arrival_orders.issue_live_automatic_quote(uuid,uuid,uuid,jsonb,jsonb,timestamptz,timestamptz)
+  FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION arrival_orders.issue_live_automatic_quote(uuid,uuid,uuid,jsonb,jsonb,timestamptz,timestamptz)
+  TO goeast_arrival_orders_runtime;
+
 CREATE FUNCTION arrival_orders.claim_live_automatic_delivery()
 RETURNS TABLE(order_id uuid, lease uuid, job jsonb)
 LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
