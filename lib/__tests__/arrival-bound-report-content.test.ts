@@ -37,7 +37,7 @@ it("keeps current physical report coverage restricted to reviewed profiles",()=>
   const pg=previewArrivalProfiles["marriott-shatr"];
   expect(pg.report).toMatchObject({hotelName:"Courtyard Shanghai International Tourism and Resorts Zone",font:"noto-shatr"});
   for(const [id,row] of Object.entries(previewArrivalProfiles)){
-    if(![pg.id,"hilton-bjscahi","ihg-guhgh"].includes(id))expect("report" in row).toBe(false);
+    if(![pg.id,"hilton-bjscahi","ihg-guhgh","accor-b7l0"].includes(id))expect("report" in row).toBe(false);
   }
 });
 

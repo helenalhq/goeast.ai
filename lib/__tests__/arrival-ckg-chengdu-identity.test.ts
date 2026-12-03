@@ -13,15 +13,36 @@ it("does not use the city, a bare name or the wrong airport to pick a Joyhub Air
     expect(findPreviewArrivalProfile(airport,hotel)).toBeNull();
   }
 });
-it("recognizes the exact CKG ibis but never substitutes another location or treats recognition as a route",()=>{
-  expect(findPreviewArrivalProfile("CKG",ibis)).toMatchObject({id:"accor-b7l0",route:null});
+it("recognizes the exact CKG ibis but never substitutes another location or a generic property name",()=>{
+  expect(findPreviewArrivalProfile("CKG",ibis)).toMatchObject({id:"accor-b7l0",cnAddress:"重庆市渝北区双龙大道60号1幢"});
   expect(findPreviewArrivalProfile("CKG","ibis Chongqing Airport")).toBeNull();
   expect(findPreviewArrivalProfile("CKG","全季酒店（重庆中央公园店）")).toBeNull();
 });
-it.each([["CKG",ibis,"SQ818"],["CTU",shuangliu,"CX986"],["TFU",tianfu,"SQ846"]])(
+it.each([["CTU",shuangliu,"CX986"],["TFU",tianfu,"SQ846"]])(
   "does not consume a flight lookup or open checkout before ground evidence for %s",async(airport,hotel,flight)=>{
     const lookup=vi.fn();
     expect(await checkPreviewOrderEvidence({airport,hotel,flight,date:"2026-12-03"},{lookup}))
       .toEqual({state:"hold",reason:"route_unverified",checkoutAllowed:false});
     expect(lookup).not.toHaveBeenCalled();
   });
+
+it("binds the checked CKG daylight route and rejects a different operating flight, terminal or ibis",async()=>{
+  const date="2026-12-04", now=()=>new Date("2026-12-03T06:20:00Z");
+  const trip={airport:"CKG",hotel:ibis,flight:"SQ818",date,preferences:[]};
+  const flight={kind:"date_specific",status:"scheduled",flight:"SQ818",operatingFlight:"SQ818",origin:"SIN",
+    airport:"CKG",date,localTime:"13:15",terminal:"T3",
+    source:{name:"FlightByte",url:"https://flightbyte.dev/docs/flights",checkedAt:now().toISOString(),validThrough:date}};
+  const observed=(data:unknown)=>async()=>({kind:"verified",flight:data});
+  expect(await checkPreviewOrderEvidence(trip,{clock:now,lookup:observed(flight)})).toMatchObject({
+    state:"evidence_verified",checkoutAllowed:false, transport:{pickupId:"ckg-t3a-gtc-l1-taxi",
+    description:expect.stringContaining("Exit 6 or 7")},
+    hotel:{branchId:"accor-b7l0",cnAddress:"重庆市渝北区双龙大道60号1幢"}});
+  for(const bad of [{terminal:"T2"},{origin:"HND"},{operatingFlight:"CA123"},{localTime:"18:00"}]){
+    expect(await checkPreviewOrderEvidence(trip,{clock:now,lookup:observed({...flight,...bad})})).toMatchObject({state:"hold",checkoutAllowed:false});
+  }
+  const noLookup=vi.fn();
+  for(const bad of [{hotel:"宜必思重庆江北国际机场酒店"},{hotel:"兰馨大道77号"},{flight:"SQ819"},{date:"2026-12-05"}]){
+    expect(await checkPreviewOrderEvidence({...trip,...bad},{clock:now,lookup:noLookup})).toMatchObject({state:"hold",checkoutAllowed:false});
+  }
+  expect(noLookup).not.toHaveBeenCalled();
+});

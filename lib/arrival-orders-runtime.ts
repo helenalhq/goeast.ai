@@ -256,7 +256,7 @@ async function daxingTestSettlementInstalled(c:PoolClient,cfg:Config){
 
 async function evidenceSettlementInstalled(c:PoolClient,trip:Row["trip"],verified:Row["verified"]){
   const airport=trip.airport;
-  if(airport!=="PVG"&&airport!=="PEK"&&airport!=="CAN")return false;
+  if(airport!=="PVG"&&airport!=="PEK"&&airport!=="CAN"&&airport!=="CKG")return false;
   const row=await one<{present:boolean}>(c,airport!=="PVG"
     ?"select to_regprocedure('arrival_auto_preview.enqueue_evidence_settlement(uuid,text)') is not null and to_regprocedure('arrival_auto_preview.evidence_route_supported(jsonb,jsonb)') is not null as present"
     :"select to_regprocedure('arrival_auto_preview.enqueue_evidence_settlement(uuid,text)') is not null as present",[]);
