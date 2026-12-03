@@ -84,12 +84,17 @@ it("qualifies only the checked CAN T3 international route and gives the precise 
   const product="prod_6mUIh9LkfcmjyuSLmfByO", owner="10000000-0000-4000-8000-000000000002";
   const row={id:"10000000-0000-4000-8000-000000000001",owner_id:owner,version:1,state:"submitted",trip,product};
   expect(bindPreviewEvidence(row,result,{mode:"test",origin:env.ARRIVAL_ORDERS_ORIGIN,product,testBuyer:owner},
-    {...env,ARRIVAL_AUTO_PREVIEW_SETTLEMENT:"yes",ARRIVAL_AUTO_PREVIEW_REAL_SETTLEMENT:"yes"},now())).toBeNull();
+    {...env,ARRIVAL_AUTO_PREVIEW_SETTLEMENT:"yes",ARRIVAL_AUTO_PREVIEW_REAL_SETTLEMENT:"yes"},now())?.verified.arrivalEvidence.facts)
+    .toMatchObject({flight:"NH923",hotelBranchId:"ihg-guhgh",pickupId:"can-t3-intl-door-75-short-taxi"});
+  expect(await checkPreviewOrderEvidence(trip,{clock:now,lookup:get({...flight,terminal:null})}))
+    .toEqual(expect.objectContaining({state:"hold",checkoutAllowed:false}));
   for(const changes of [{terminal:"T2"},{origin:"PEK"},{origin:"NRT"},{operatingFlight:"CA123"},{localTime:"10:44"},{localTime:"20:00"},{localTime:"23:30"}]){
     expect(await checkPreviewOrderEvidence(trip,{clock:now,lookup:get({...flight,...changes})}))
       .toEqual({state:"hold",reason:"route_unverified",checkoutAllowed:false});
   }
   const unused=vi.fn(async()=>{throw Error("provider must not be called")});
+  expect(await checkPreviewOrderEvidence({...trip,date:"2026-12-03"},{clock:now,lookup:unused}))
+    .toEqual({state:"hold",reason:"route_unverified",checkoutAllowed:false});
   expect(await checkPreviewOrderEvidence({...trip,flight:"CZ1234"},{clock:now,lookup:unused}))
     .toEqual({state:"hold",reason:"route_unverified",checkoutAllowed:false});
   expect(await checkPreviewOrderEvidence({...trip,date:"2026-12-05"},{clock:now,lookup:unused}))

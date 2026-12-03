@@ -13,14 +13,16 @@ const cfg={mode:"test",origin:env.ARRIVAL_ORDERS_ORIGIN,product,testBuyer:buyer}
 const trip={airport:"PVG",hotel:"上海国际旅游度假区万怡酒店",flight:"NH967",date:"2026-12-03",preferences:["no_mobile_data"]};
 const pekTrip={airport:"PEK",hotel:"Hilton Beijing Capital Airport",flight:"NH961",date:"2026-12-04",preferences:[]};
 const baseNow=now, baseTrip=trip, baseChecked=checked;
-async function rehearsal(beijing=false){
-  const trip=beijing?pekTrip:baseTrip;
-  const now=beijing?new Date("2026-12-02T13:53:00Z"):baseNow;
-  const checked=beijing?now.toISOString():baseChecked;
+const canTrip={airport:"CAN",hotel:"Crowne Plaza Guangzhou Huadu",flight:"NH923",date:"2026-12-04",preferences:[]};
+async function rehearsal(city: boolean | "CAN" = false){
+  const can=city==="CAN", beijing=city===true;
+  const trip=can?canTrip:beijing?pekTrip:baseTrip;
+  const now=can?new Date("2026-12-03T05:31:00Z"):beijing?new Date("2026-12-02T13:53:00Z"):baseNow;
+  const checked=can||beijing?now.toISOString():baseChecked;
   const paymentTime=new Date(+now+60_000);
   const evidence=await checkPreviewOrderEvidence(trip,{clock:()=>now,lookup:async()=>({kind:"verified",flight:{
     kind:"date_specific",status:"estimated",flight:trip.flight,operatingFlight:trip.flight,origin:"HND",airport:trip.airport,date:trip.date,
-    localTime:beijing?"12:15":"00:36",terminal:beijing?"T3":"T2",source:{name:"FlightByte",url:"https://flightbyte.dev/docs/flights",checkedAt:checked,validThrough:trip.date}}})});
+    localTime:can?"13:50":beijing?"12:15":"00:36",terminal:can||beijing?"T3":"T2",source:{name:"FlightByte",url:"https://flightbyte.dev/docs/flights",checkedAt:checked,validThrough:trip.date}}})});
   const submitted={id,owner_id:buyer,version:1,state:"submitted",trip,product,subtotal:1290,currency:"USD"};
   const sealed=bindPreviewEvidence(submitted,evidence,cfg,env,now)!;
   expect(sealed).not.toBeNull();
@@ -75,19 +77,34 @@ it("renders a real PDF and legible PNG only after the exact Test settlement matc
   await expect(renderVercelArrivalBoundPreview(id,{env,bound:null})).rejects.toThrow();
 });
 
-it.each([false,true])("queues only one immutable evidence job, and revokes it (Beijing=%s)",async(beijing)=>{
+it.each([[false,false],[true,true],["CAN",false],["CAN",true]] as const)(
+  "queues only one immutable evidence job and revokes it (case %s; physical render %s)",async(city,physicalRender)=>{
+  const can=city==="CAN", beijing=city===true;
   const {PGlite}=await import("@electric-sql/pglite");
   const {readFileSync}=await import("node:fs");
   const {applyArrivalPayment}=await import("../arrival-auto-payment-commit.mjs");
-  const {row,checkout,tx}=await rehearsal(beijing);
+  const {row,checkout,tx}=await rehearsal(city);
   const db=new PGlite();
   try{
     await db.exec("CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE ROLE goeast_arrival_orders_runtime;");
     for(const file of ["arrival-orders/install.sql","arrival-orders/five-city-airports.sql","arrival-autodelivery-preview/install.sql","arrival-autodelivery-preview/reader.sql","arrival-autodelivery-preview/payment-bridge.sql","arrival-autodelivery-preview/worker.sql","arrival-autodelivery-preview/payment-poll.sql","arrival-autodelivery-preview/evidence-settlement.sql"])
       await db.exec(readFileSync("supabase/"+file,"utf8"));
-    if(beijing){
+    if(beijing||can){
       expect((await db.query("select to_regprocedure('arrival_auto_preview.evidence_route_supported(jsonb,jsonb)') is not null as ready")).rows).toEqual([{ready:false}]);
       await db.exec(readFileSync("supabase/arrival-autodelivery-preview/evidence-settlement-pek-v2.sql","utf8"));
+      if(can){
+        await db.exec(readFileSync("supabase/arrival-autodelivery-preview/evidence-settlement-can-v3.sql","utf8"));
+        const check=(trip:any,verified:any)=>db.query("select arrival_auto_preview.evidence_route_supported($1,$2) as allowed",[trip,verified]);
+        expect((await check(row.trip,row.verified)).rows).toEqual([{allowed:true}]);
+        for(const changed of [{flight:"NH924"},{airport:"CKG"},{hotel:"Hilton Guangzhou Baiyun Airport"},{date:"2026-12-05"}]){
+          expect((await check({...row.trip,...changed},row.verified)).rows).toEqual([{allowed:false}]);
+        }
+        for(const changed of [{terminal:"T2"},{localTime:"20:00"},{pickupId:"can-t3-domestic"},{cnAddress:"different address"},{checkedAt:"2026-12-01T12:00:00Z"}]){
+          const seal=row.verified.arrivalEvidence;
+          expect((await check(row.trip,{...row.verified,...(changed.localTime?{localTime:changed.localTime}:{}),
+            arrivalEvidence:{...seal,facts:{...seal.facts,...changed}}})).rows).toEqual([{allowed:false}]);
+        }
+      }
       for(const mismatch of [{airport:"PKX"},{terminal:"T2"},{localTime:"16:30"},{hotelBranchId:"marriott-shatr"},{date:"2026-12-05"}]){
         const seal=row.verified.arrivalEvidence;
         const bad={...row.verified,arrivalEvidence:{...seal,facts:{...seal.facts,...mismatch}}};
@@ -97,7 +114,7 @@ it.each([false,true])("queues only one immutable evidence job, and revokes it (B
     await db.query(`insert into arrival_orders.orders (id,owner_id,trip,product,subtotal,currency,terms_version,state,verified,quote_expires,due_at,checkout_started_at,checkout_id,checkout_url)
       values ($1,$2,$3,$4,1290,'USD','test','quoted',$5,$6,$7,$8,$9,'https://example.test/qa')`,
       [id,buyer,row.trip,product,row.verified,row.quote_expires,row.due_at,row.checkout_started_at,row.checkout_id]);
-    if(beijing){
+    if(beijing||can){
       await db.query("update arrival_orders.orders set checkout_id=null, checkout_url=null, quote_expires=now()+interval '10 minutes', due_at=now()+interval '40 minutes' where id=$1",[id]);
       await db.exec("BEGIN");
       await db.query("select set_config('arrival_auto_preview.qa_buyer',$1,true)",[buyer]);
@@ -116,7 +133,7 @@ it.each([false,true])("queues only one immutable evidence job, and revokes it (B
     const {ArrivalDelivery}=await import("../arrival-auto-delivery.mjs");
     const delivery=new ArrivalDelivery(db,"preview");
     let files;
-    if(beijing){
+    if(physicalRender){
       const {renderVercelArrivalBoundPreview}=await import("../arrival-vercel-renderer.mjs");
       const clock=new Date(Date.parse(tx.created_at)+30_000);
       await db.exec("SET ROLE goeast_arrival_preview_worker");
@@ -124,6 +141,16 @@ it.each([false,true])("queues only one immutable evidence job, and revokes it (B
       expect(claim).not.toBeNull();
       const bound=await delivery.readSettledQATrip(id);
       files=await renderVercelArrivalBoundPreview(id,{env,bound});
+      if(can){
+        expect(bound?.evidence.facts).toMatchObject({airport:"CAN",terminal:"T3",flight:"NH923",localTime:"13:50",
+          cnAddress:"广东省广州市花都区迎宾大道189号",pickupId:"can-t3-intl-door-75-short-taxi"});
+        expect(files.png.data.readUInt32BE(16)).toBe(1100);
+        expect(files.pdf.data.subarray(0,5).toString()).toBe("%PDF-");
+        if(process.env.GOEAST_ARTIFACT_QA_DIR){
+          writeFileSync(join(process.env.GOEAST_ARTIFACT_QA_DIR,"can-preview.pdf"),files.pdf.data);
+          writeFileSync(join(process.env.GOEAST_ARTIFACT_QA_DIR,"can-preview.png"),files.png.data);
+        }
+      }
       expect(await delivery.complete(claim!,clock,files)).toBe(true);
       expect(await delivery.claimCompletionNotice(clock,id)).not.toBeNull();
       await db.exec("RESET ROLE");
