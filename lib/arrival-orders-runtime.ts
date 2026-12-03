@@ -4,7 +4,7 @@ import { fetchBoundPreviewPayment } from "./arrival-auto-payment-reconciliation.
 import { verifiedPreviewRefund } from "./arrival-auto-refund-recovery.mjs";
 import { armArrivalTestSettlement, PREVIEW_CREEM_TEST_SKU } from "./arrival-auto-payment-bridge.mjs";
 import { ArrivalDelivery } from "./arrival-auto-delivery.mjs";
-import { allowAutomaticPreview, automaticPreviewRead, automaticPreviewStatus, previewConfirmationStatus } from "./arrival-auto-preview-http.mjs";
+import { allowAutomaticPreview, arrivalIntakeLimit, automaticPreviewRead, automaticPreviewStatus, previewConfirmationStatus } from "./arrival-auto-preview-http.mjs";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { checkServerIdentity } from "node:tls";
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
@@ -477,7 +477,8 @@ export async function arrivalBuyer(req:Request){
       }
       if(trip.airport!=="PVG"&&!multiAirportIntake(cfg.mode))return {status:400};
       const cap=await one<{count:number}>(c,"SELECT count(*)::int AS count FROM arrival_orders.orders WHERE owner_id=$1 AND created_at>now()-interval '24 hours'",[owner]);
-      if((cap?.count??5)>=5) return {status:429};
+      const limit=arrivalIntakeLimit(cfg,owner,process.env);
+      if((cap?.count??limit)>=limit) return {status:429};
       const saved=await one<{id:string;state:string}>(c,sql.create,[candidate,owner,trip,cfg.product,PRICE_CENTS,TERMS,attempt]);
       if(!saved) throw new Error("Arrival intake not saved");
       if(!previewRealCheckoutBlocked({test:cfg.mode==="test",origin:cfg.origin,fixture:previewFixture(cfg,owner,{trip})}))
