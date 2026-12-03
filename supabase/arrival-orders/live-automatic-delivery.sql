@@ -47,6 +47,34 @@ $$;
 REVOKE ALL ON FUNCTION arrival_orders.reserve_live_flightbyte() FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION arrival_orders.reserve_live_flightbyte() TO goeast_arrival_orders_runtime;
 
+CREATE TABLE arrival_orders.live_automatic_runner_health (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
+  registry_digest text NOT NULL CHECK(registry_digest ~ '^[0-9a-f]{64}$'),
+  checked_at timestamptz NOT NULL DEFAULT statement_timestamp()
+);
+ALTER TABLE arrival_orders.live_automatic_runner_health ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE arrival_orders.live_automatic_runner_health FROM PUBLIC,anon,authenticated,service_role,goeast_arrival_orders_runtime;
+CREATE FUNCTION arrival_orders.observe_live_automatic_worker(active_registry text)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
+  INSERT INTO arrival_orders.live_automatic_runner_health(singleton,registry_digest,checked_at)
+  VALUES(true,active_registry,statement_timestamp())
+  ON CONFLICT(singleton) DO UPDATE SET registry_digest=excluded.registry_digest,checked_at=excluded.checked_at
+$$;
+CREATE FUNCTION arrival_orders.live_automatic_release_readiness(active_registry text DEFAULT NULL)
+RETURNS TABLE(offer_ready boolean,quota_ready boolean,worker_ready boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+  SELECT
+    EXISTS(SELECT 1 FROM arrival_orders.live_automatic_offer WHERE enabled_at<=statement_timestamp()),
+    EXISTS(SELECT 1 FROM arrival_orders.live_flightbyte_allowance
+      WHERE starts_at<=statement_timestamp() AND ends_at>statement_timestamp() AND call_limit-calls_used>=2),
+    EXISTS(SELECT 1 FROM arrival_orders.live_automatic_runner_health WHERE checked_at>statement_timestamp()-interval '3 minutes'
+      AND (active_registry IS NULL OR registry_digest=active_registry))
+$$;
+REVOKE ALL ON FUNCTION arrival_orders.observe_live_automatic_worker(text), arrival_orders.live_automatic_release_readiness(text)
+  FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION arrival_orders.observe_live_automatic_worker(text), arrival_orders.live_automatic_release_readiness(text)
+  TO goeast_arrival_orders_runtime;
+
 ALTER TABLE arrival_orders.notices DROP CONSTRAINT notices_stage_check;
 ALTER TABLE arrival_orders.notices ADD CONSTRAINT notices_stage_check CHECK(stage IN ('quote','paid','buyer_quote','buyer_ready'));
 

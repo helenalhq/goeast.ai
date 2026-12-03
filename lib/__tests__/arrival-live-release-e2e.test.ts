@@ -1,9 +1,9 @@
 import {afterAll,beforeAll,expect,it,vi} from "vitest";
 import {readFileSync} from "node:fs";
-import {createHmac,randomUUID} from "node:crypto";
+import {createHash,createHmac,randomUUID} from "node:crypto";
 import {PGlite} from "@electric-sql/pglite";
 import {PDFDocument} from "pdf-lib";
-import {arrivalBuyer,arrivalOperator,arrivalWebhook} from "../arrival-orders-runtime";
+import {arrivalBuyer,arrivalOperator,arrivalWebhook,arrivalPageAccess} from "../arrival-orders-runtime";
 import {issueLiveArrivalQuote} from "../arrival-live-quote-issuer.mjs";
 import {liveAutomaticQuoteStore} from "../arrival-live-quote-store.mjs";
 import {createLiveAutomaticCheckout,liveAutomaticCheckoutStore} from "../arrival-live-checkout.mjs";
@@ -110,3 +110,71 @@ it("uses one scoped order for quote, checkout, verified payment, actual download
   expect((await buyer("&file=pdf")).status).toBe(404);expect((await buyer("&file=png")).status).toBe(404);
   expect((await (await buyer()).json()).order).toMatchObject({state:"revoked",can_checkout:false});
 },25000);
+
+it("does not offer public quotes or checkout if the production registry, funds, or recent worker is unverified",async()=>{
+  const deny=vi.fn(async()=>{throw Error("No provider traffic for closed intake");});vi.stubGlobal("fetch",deny);
+  vi.stubEnv("ARRIVAL_ORDERS_LIVE_INTAKE","yes");
+  vi.stubEnv("ARRIVAL_LIVE_FLIGHT_SOURCE","flightbyte");
+  vi.stubEnv("ARRIVAL_LIVE_FLIGHTBYTE_KEY","test-unverified-key-only");
+  shared.userId=owner;
+  expect(await arrivalPageAccess("www.goeast.ai")).toMatchObject({intakeOpen:false,buyer:owner});
+  expect((await arrivalBuyer(request("orders?action=checkout",{id:randomUUID(),acceptedQuote:true}))).status).toBe(503);
+  expect((await arrivalBuyer(request("orders",{id:randomUUID()}))).status).toBe(503);
+  expect((await arrivalBuyer(new Request(api("orders")))).status).toBe(200);
+  expect(deny).not.toHaveBeenCalled();
+  const ready=await shared.db.query("select * from arrival_orders.live_automatic_release_readiness()");
+  expect(ready.rows).toEqual([{offer_ready:true,quota_ready:false,worker_ready:true}]);
+});
+
+it("routes the actual customer quote and checkout endpoints only after the isolated gates open",async()=>{
+  const day=date(),hotel="Public routing fixture";
+  const makeRoute=(airport:string,terminal:string)=>({airport,terminal,branch:"isolated-"+airport,routeId:"route-"+airport,aliases:[hotel],
+    validFrom:day,validUntil:day,reviewedAt:iso(-6000),expiresAt:iso(4*86_400_000),exitFrom:"09:00",exitBefore:"17:00",
+    cnAddress:"广东省广州市花都区迎宾大道189号",hotelUrl:"https://example.test/hotel",evidenceUrl:"https://example.test/taxi",
+    report:{font:"noto-guhgh",hotelName:hotel,cnName:"广州花都皇冠假日酒店",hotelPhone:"+86 20 00000000",
+      steps:["Follow the taxi signs","Check with the official taxi desk","Show your driver the Chinese address"]}});
+  // Other entries exercise the presence check only; they are deliberately not real travel recommendations.
+  const raw=JSON.stringify({version:"isolated-routing-fixture",entries:[makeRoute("CAN","T2"),...["PVG","PEK","CKG","TFU"].map(x=>makeRoute(x,"T1"))]});
+  vi.stubEnv("ARRIVAL_ORDERS_LIVE_REPORT_REGISTRY",raw);
+  vi.stubEnv("ARRIVAL_ORDERS_LIVE_INTAKE","yes");vi.stubEnv("ARRIVAL_LIVE_FLIGHT_SOURCE","flightbyte");
+  vi.stubEnv("ARRIVAL_LIVE_FLIGHTBYTE_KEY","test-unverified-key-only");
+  await shared.db.exec("reset role; insert into arrival_orders.live_flightbyte_allowance(call_limit,starts_at,ends_at) values(2,now()-interval '1 minute',now()+interval '1 minute'); set role goeast_arrival_orders_runtime");
+  await shared.db.query("select arrival_orders.observe_live_automatic_worker($1)",[createHash("sha256").update(raw).digest("hex")]);
+  shared.userId=owner;
+  const calls={flight:0,checkout:0};
+  vi.stubGlobal("fetch",vi.fn(async(input:RequestInfo|URL,opts:RequestInit)=>{
+    const url=new URL(String(input));
+    if(url.origin==="https://api.flightbyte.dev"){
+      calls.flight++;
+      if(!url.pathname.endsWith("/"+day))return new Response(null,{status:404});
+      return Response.json({flightKey:"SQ850:"+day+"@SIN-CAN",carrier:{iata:"SQ"},alternates:[],fetchedAt:iso(),
+        departure:{airport:{iata:"SIN"}},arrival:{airport:{iata:"CAN"},terminal:"2",times:{scheduledGate:{utc:day+"T04:10:00Z"}}},
+        status:{phase:"scheduled",cancelled:false,diverted:false}});
+    }
+    if(url.href===market+"checkouts"&&opts.method==="POST"){
+      calls.checkout++;
+      const p=JSON.parse(String(opts.body));
+      expect(p.product_id).toBe(product);expect(p.metadata.offer_id).toBe("china_arrival_auto_v1");
+      return Response.json({id:"ch_routing_fixture",product,mode:"prod",status:"pending",metadata:p.metadata,request_id:p.request_id,
+        success_url:p.success_url,checkout_url:"https://checkout.creem.io/ch_routing_fixture"});
+    }
+    throw Error("Unexpected request: "+url);
+  }));
+  expect(await arrivalPageAccess("www.goeast.ai")).toMatchObject({intakeOpen:true,fiveCity:true});
+  const q=await arrivalBuyer(new Request(api("orders"),{method:"POST",
+    headers:{origin:root,"content-type":"application/json","idempotency-key":randomUUID()},
+    body:JSON.stringify({airport:"CAN",date:day,flight:"SQ850",hotel,preferences:[],termsAccepted:true})}));
+  expect(q.status).toBe(201);
+  const data=await q.json();
+  const buyer=await (await arrivalBuyer(new Request(api("orders?id="+data.id)))).json();
+  expect(buyer.order).toMatchObject({state:"quoted",can_checkout:true,verified:{hotel,terminal:"T2"}});
+  expect(JSON.stringify(buyer)).not.toContain("automaticDelivery");
+  expect(await arrivalPageAccess("www.goeast.ai")).toMatchObject({intakeOpen:false}); // budget exhausted
+  // An existing verified quote can still finish checkout; no new flight queries.
+  expect(await (await arrivalBuyer(request("orders?action=checkout",{id:data.id,acceptedQuote:true}))).json())
+    .toMatchObject({url:"https://checkout.creem.io/ch_routing_fixture"});
+  expect(calls).toEqual({flight:2,checkout:1});
+  vi.stubEnv("ARRIVAL_ORDERS_LIVE_INTAKE","no");
+  expect((await arrivalBuyer(request("orders?action=checkout",{id:data.id,acceptedQuote:true}))).status).toBe(503);
+  expect((await arrivalBuyer(new Request(api("orders?id="+data.id)))).status).toBe(200);
+});

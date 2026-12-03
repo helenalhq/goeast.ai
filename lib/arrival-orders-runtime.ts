@@ -1,4 +1,4 @@
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { checkServerIdentity } from "node:tls";
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
 import { SUPABASE_PROD_ROOT_2021_CA } from "./decision-supabase-ca";
@@ -12,7 +12,7 @@ import { ARRIVAL_LIVE_PRODUCT, arrivalIntakeOpen, arrivalNoticeSettings } from "
 type Phase = "test" | "live";
 type Config = {mode:Phase;origin:string;product:string;key:string;secret:string;dsn:URL; operatorId:string; operatorToken:string; testBuyer:string};
 type Trip = {date:string;flight:string;hotel:string;airport:keyof typeof airports;preferences:string[]};
-type Verified = {hotel:string;terminal:string;localTime:string};
+type Verified = {hotel:string;terminal:string;localTime:string;automaticDelivery?:unknown};
 type Row = QueryResultRow & {
   id:string;version:number;state:string;trip:Trip;verified:Verified|null;product:string;subtotal:number;currency:string;
   checkout_started_at:Date|null; checkout_id:string|null;checkout_url:string|null;quote_expires:Date|null;due_at:Date|null;
@@ -190,7 +190,58 @@ async function buyer(cfg:Config,writable=false){
 export async function arrivalPageAccess(host:string|null){
   const cfg=config();
   if(!cfg||host!==new URL(cfg.origin).host) return null;
-  return {test:cfg.mode==="test",intakeOpen:legacyNewOrdersOpen(cfg),buyer:await buyer(cfg),fiveCity:multiAirportIntake(cfg.mode)};
+  const user=await buyer(cfg), live=user?await liveAutomaticAccess(cfg):null;
+  return {test:cfg.mode==="test",intakeOpen:legacyNewOrdersOpen(cfg)||live?.quoteOpen===true,buyer:user,fiveCity:!!live||multiAirportIntake(cfg.mode)};
+}
+function liveRegistry(){
+  const raw=process.env.ARRIVAL_ORDERS_LIVE_REPORT_REGISTRY;
+  if(!raw||raw.length>75_000)return null;
+  try{
+    const registry=JSON.parse(raw);
+    return typeof registry?.version==="string"&&registry.version&&Array.isArray(registry.entries)&&registry.entries.length
+      ?{registry,digest:createHash("sha256").update(raw).digest("hex")}:null;
+  }catch{return null;}
+}
+async function liveAutomaticAccess(cfg:Config){
+  // Do not change the legacy read/download/refund configuration.
+  if(cfg.mode!=="live"||!arrivalIntakeOpen(cfg.mode,cfg.origin)||
+    process.env.ARRIVAL_LIVE_FLIGHT_SOURCE!=="flightbyte"||
+    !/^[^\s]{16,256}$/.test(process.env.ARRIVAL_LIVE_FLIGHTBYTE_KEY??""))return null;
+  const source=liveRegistry();if(!source)return null;
+  const entries=source.registry.entries as {airport?:string;validFrom?:string;validUntil?:string}[];
+  const tomorrow=new Date(Date.now()+8*3_600_000+86_400_000).toISOString().slice(0,10);
+  const airportsByCity=[["PVG","SHA"],["PEK","PKX"],["CAN"],["CKG"],["TFU","CTU"]];
+  if(!airportsByCity.every(group=>entries.some(x=>x&&group.includes(x.airport??"")&&
+      typeof x.validFrom==="string"&&typeof x.validUntil==="string"&&x.validFrom<=tomorrow&&x.validUntil>=tomorrow)))
+    return null;
+  try{
+    const ready=await transaction(cfg,c=>one<{offer_ready:boolean;quota_ready:boolean;worker_ready:boolean}>(c,
+      "select * from arrival_orders.live_automatic_release_readiness($1)",[source.digest]));
+    return ready?.offer_ready&&ready.worker_ready?{...source,quoteOpen:ready.quota_ready}:null;
+  }catch{return null;}
+}
+async function automaticBuyerPost(req:Request,url:URL,cfg:Config,owner:string,access:NonNullable<Awaited<ReturnType<typeof liveAutomaticAccess>>>){
+  const input=await body(req,2048);if(!input)return error(400);
+  const dbAction=(run:(c:PoolClient)=>Promise<unknown>)=>transaction(cfg,run);
+  if(url.search==="?action=checkout"){
+    if(Object.keys(input).length!==2||!isId(input.id)||input.acceptedQuote!==true)return error(400);
+    const {createLiveAutomaticCheckout,liveAutomaticCheckoutStore}=await import("./arrival-live-checkout.mjs");
+    const result=await createLiveAutomaticCheckout({...liveAutomaticCheckoutStore(dbAction),cfg,owner,orderId:input.id,
+      acceptedQuote:true,merchant:payload=>provider(cfg,"checkouts",payload)});
+    if(result.state==="checkout")return json(result);
+    return result.state==="pending_confirmation"?json({error:"We are checking this payment link. Do not try to pay again."},503):error(409);
+  }
+  if(url.search)return error(404);
+  if(!access.quoteOpen)return error(503);
+  const attempt=req.headers.get("idempotency-key");if(typeof attempt!=="string"||!isId(attempt))return error(400);
+  const [{issueLiveArrivalQuote},{liveAutomaticQuoteStore},{liveArrivalFlightSource,liveFlightByteBudgetStore}]=await Promise.all([
+    import("./arrival-live-quote-issuer.mjs"),import("./arrival-live-quote-store.mjs"),import("./arrival-live-flight-source.mjs"),
+  ]);
+  const quote=await issueLiveArrivalQuote(input,{owner,attempt,registry:access.registry,reserve:async()=>true,
+    lookup:liveArrivalFlightSource({reserve:liveFlightByteBudgetStore(dbAction)}),save:liveAutomaticQuoteStore(dbAction)});
+  if(quote.state==="quoted")return json(quote,201);
+  if("reason" in quote&&quote.reason==="invalid_trip")return error(400);
+  return json({error:"We could not verify this itinerary for a paid report. No payment was taken. Check the airline and hotel details or use the free arrival guide."},422);
 }
 async function signInTestBuyer(cfg:Config,req:Request){
   const input=await body(req,2048);
@@ -228,8 +279,10 @@ export async function arrivalBuyer(req:Request){
     if(new URL(req.url).origin!==cfg.origin||(cfg.mode==="test"&&!arrivalPreviewRequest(req,cfg.origin))) return error(404);
     if(req.method==="POST"&&url.searchParams.get("action")==="testSignIn")
       return cfg.mode==="test"?await signInTestBuyer(cfg,req):error(404);
-    if(req.method==="POST"&&!legacyNewOrdersOpen(cfg)) return error(503);
+    const livePost=req.method==="POST"&&!legacyNewOrdersOpen(cfg)?await liveAutomaticAccess(cfg):null;
+    if(req.method==="POST"&&!legacyNewOrdersOpen(cfg)&&!livePost)return error(503);
     const owner=await buyer(cfg,true); if(!owner) return error(401);
+    if(livePost)return await automaticBuyerPost(req,url,cfg,owner,livePost);
     if(req.method==="GET"){
       const id=url.searchParams.get("id");
       if(id===null&&!url.searchParams.has("file")) return json({orders:await transaction(cfg,async c=>(await c.query(sql.ownerList,[owner])).rows)});
@@ -243,7 +296,12 @@ export async function arrivalBuyer(req:Request){
           "content-disposition":'attachment; filename="'+(artifact==="pdf"?"GoEast-Arrival-Plan.pdf":"GoEast-Offline-Address.png")+'"'}});
       }
       const order=await transaction(cfg,c=>one(c,sql.owner,[id,owner]));
-      return order?json({order:{...order,can_checkout:order.can_checkout&&legacyNewOrdersOpen(cfg)}}):error(404);
+      if(!order)return error(404);
+      const {product,verified,...visible}=order;
+      const conf=verified?{hotel:verified.hotel,terminal:verified.terminal,localTime:verified.localTime}:null;
+      const auto=order.can_checkout&&verified?.automaticDelivery?.version===1&&product!==cfg.product
+        &&!!await liveAutomaticAccess(cfg);
+      return json({order:{...visible,verified:conf,can_checkout:order.can_checkout&&(legacyNewOrdersOpen(cfg)||auto)}});
     }
     const input=await body(req); if(!input) return error(400);
     if(url.searchParams.get("action")==="checkout"){
@@ -329,15 +387,14 @@ export async function arrivalOperator(req:Request){
         const {liveAutomaticDeliveryStore}=await import("./arrival-live-automatic-store.mjs");
         const store=liveAutomaticDeliveryStore((run:(c:PoolClient)=>Promise<unknown>)=>transaction(cfg,run),cfg.operatorId);
         const expired=await store.sweepExpired();
-        const rawRegistry=process.env.ARRIVAL_ORDERS_LIVE_REPORT_REGISTRY;
-        if(!rawRegistry||rawRegistry.length>75_000)return json({state:"registry_unavailable",expired},503);
-        const registry=JSON.parse(rawRegistry);
-        if(typeof registry?.version!=="string"||!Array.isArray(registry.entries)||!registry.entries.length)
-          return json({state:"registry_unavailable",expired},503);
+        const source=liveRegistry();
+        if(!source)return json({state:"registry_unavailable",expired},503);
         const [{runLiveAutomaticDelivery},{renderLiveArrivalReport}]=await Promise.all([
           import("./arrival-live-automatic-worker.mjs"),import("./arrival-live-report-renderer.mjs"),
         ]);
-        const result=await runLiveAutomaticDelivery({...store,registry,render:renderLiveArrivalReport});
+        const result=await runLiveAutomaticDelivery({...store,registry:source.registry,render:renderLiveArrivalReport});
+        if(result==="ready"||result==="idle")
+          await transaction(cfg,c=>c.query("select arrival_orders.observe_live_automatic_worker($1)",[source.digest]));
         return json({state:result,...(expired?{expired}:{})});
       }
       if(input?.action==="probeNotice"){
