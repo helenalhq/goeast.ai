@@ -11,7 +11,7 @@ const airports=[
 function fixture(index=0,day="2026-12-04"){
   const [airport,terminal,code,hotel,localTime]=airports[index];
   return {now, capacity:"available",trip:{airport,date:day,flight:code,hotel},
-    registry:{version:"v1",entries:[{airport,terminal,branch:"branch-1",aliases:[hotel],
+    registry:{version:"v1",entries:[{airport,terminal,branch:"branch-1",aliases:[hotel],cnAddress:"测试酒店地址",
       routeId:"route-1",exitFrom:"00:00",exitBefore:"23:59",evidenceUrl:"https://airport.example/transport",
       hotelUrl:"https://hotel.example/directions",reviewedAt:"2026-12-02T02:00:00Z",
       validFrom:"2026-12-03",validUntil:"2026-12-08",expiresAt:"2026-12-06T03:00:00Z"}]},

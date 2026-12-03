@@ -35,3 +35,17 @@ it("holds an unverified hotel before spending any query and keeps provider-termi
   const h=await arrivalEligibilityPreview(post(),{...deps,lookup:async()=>({kind:"hold",reason:"terminal_missing"})});
   expect(await h.json()).toEqual({state:"hold",reason:"terminal_missing",checkoutAllowed:false});
 });
+
+it.each([
+  ["pek-new","PEK","T3","JL21","HND","12:00","hilton-bjscahi"],
+  ["can-new","CAN","T3","SQ850","SIN","12:10","ihg-guhgh"],
+  ["ckg-new","CKG","T3","SQ818","SIN","13:15","accor-b7l0"],
+  ["tfu-new","TFU","T1","TG618","BKK","14:00","ihg-ctuta"],
+] as const)("keeps %s on its independently reviewed exact airport and property",async(key,airport,terminal,flight,origin,localTime,branch)=>{
+  const clock=()=>new Date("2026-12-03T07:05:00Z");
+  const obs={kind:"date_specific",flight,operatingFlight:flight,origin,airport,date:"2026-12-05",localTime,terminal,status:"scheduled",
+    source:{name:"FlightByte",url:"https://flightbyte.dev/docs/flights",checkedAt:clock().toISOString()}};
+  const probe=(f:unknown)=>arrivalEligibilityPreview(post("eligibilityCase="+key),{...deps,now:clock,lookup:async()=>({kind:"verified",flight:f})});
+  expect(await (await probe(obs)).json()).toMatchObject({state:"eligible",checkoutAllowed:false,snapshot:{airport,terminal,flight,branch}});
+  expect(await (await probe({...obs,terminal:airport==="TFU"?"T2":"T1"})).json()).toMatchObject({state:"hold",checkoutAllowed:false});
+});
