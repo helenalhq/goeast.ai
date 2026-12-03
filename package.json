@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@fontsource/inter": "^5.2.8",
+    "@resvg/resvg-js": "2.6.2",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.105.4",
     "@tailwindcss/typography": "^0.5.19",
@@ -19,6 +20,7 @@
     "iztro": "^2.5.8",
     "next": "16.2.4",
     "openai": "^6.37.0",
+    "pdf-lib": "1.17.1",
     "pg": "^8.23.1",
     "react": "19.2.4",
     "react-dom": "19.2.4",

@@ -99,7 +99,7 @@ async function one<T extends QueryResultRow>(client:PoolClient,statement:string,
   return (await client.query<T>(statement,values)).rows[0]??null;
 }
 
-type NoticeStage="quote"|"paid"|"buyer_quote";
+type NoticeStage="quote"|"paid"|"buyer_quote"|"buyer_ready";
 const verifiedMailbox=/^[^\s@<>]+@[^\s@<>]+$/;
 function noticeConfig(cfg:Config){
   return arrivalNoticeSettings(cfg.mode,cfg.origin);
@@ -122,12 +122,15 @@ async function tryNotice(cfg:Config,id:string,stage:NoticeStage){
   if(!delivery) return false;
   try {
     if(stage==="buyer_quote"&&!legacyNewOrdersOpen(cfg)) return false;
+    if(stage==="buyer_ready"&&cfg.mode!=="live") return false;
     const claim=await transaction(cfg,async c=>{
       const row=await one<{attempts:number}>(c,sql.claimNotice,[id,stage]);
       if(!row) return null;
-      const recipient=stage==="buyer_quote"&&cfg.mode==="live"
-        ? (await one<{email:string|null}>(c,sql.claimedQuoteRecipient,[id,row.attempts]))?.email
-        : delivery.to;
+      const recipient=stage==="buyer_ready"
+        ? (await one<{email:string|null}>(c,sql.claimedReadyRecipient,[id,row.attempts]))?.email
+        : stage==="buyer_quote"&&cfg.mode==="live"
+          ? (await one<{email:string|null}>(c,sql.claimedQuoteRecipient,[id,row.attempts]))?.email
+          : delivery.to;
       return {...row,recipient};
     });
     if(!claim) return false;
@@ -142,6 +145,12 @@ async function tryNotice(cfg:Config,id:string,stage:NoticeStage){
           "Sign in with the same GoEast account. Continue to checkout only if you want to accept the quote. "+
           "If you didn’t request this quote, you can ignore this email.";
         receipt=await sendNotice(delivery,subject,message,key,claim.recipient);
+      }
+    }else if(stage==="buyer_ready"){
+      if(claim.recipient&&claim.recipient.length<=254&&verifiedMailbox.test(claim.recipient)&&!/\p{C}/u.test(claim.recipient)){
+        const link=cfg.origin+"/shanghai-arrival-check/order?id="+encodeURIComponent(id);
+        receipt=await sendNotice(delivery,"Your GoEast Arrival Check is ready",
+          "Your arrival report and offline address card are ready. Sign in with the account you used to order:\n\n"+link,key,claim.recipient);
       }
     }else{
       receipt=await sendNotice(delivery,delivery.prefix+" "+(stage==="quote"?"Quote":"Paid")+" "+id,
@@ -315,6 +324,19 @@ export async function arrivalOperator(req:Request){
     if(req.method==="GET"&&id===null) return json({orders:await transaction(cfg,async c=>(await c.query(sql.queue)).rows)});
     if(req.method==="POST"&&id===null){
       const input=await body(req);
+      if(input?.action==="runAutomaticDelivery"){
+        if(cfg.mode!=="live"||Object.keys(input).length!==1)return error(404);
+        const rawRegistry=process.env.ARRIVAL_ORDERS_LIVE_REPORT_REGISTRY;
+        if(!rawRegistry||rawRegistry.length>75_000)return error(503);
+        const registry=JSON.parse(rawRegistry);
+        if(typeof registry?.version!=="string"||!Array.isArray(registry.entries)||!registry.entries.length)return error(503);
+        const [{liveAutomaticDeliveryStore},{runLiveAutomaticDelivery},{renderLiveArrivalReport}]=await Promise.all([
+          import("./arrival-live-automatic-store.mjs"),import("./arrival-live-automatic-worker.mjs"),import("./arrival-live-report-renderer.mjs"),
+        ]);
+        const store=liveAutomaticDeliveryStore((run:(c:PoolClient)=>Promise<unknown>)=>transaction(cfg,run),cfg.operatorId);
+        const result=await runLiveAutomaticDelivery({...store,registry,render:renderLiveArrivalReport});
+        return json({state:result});
+      }
       if(input?.action==="probeNotice"){
         const delivery=noticeConfig(cfg);
         const probeMs=Date.parse(process.env.ARRIVAL_ORDERS_LIVE_NOTICE_PROBE_UNTIL??"")-Date.now();
