@@ -18,7 +18,9 @@ const states:Record<string,string>={
   held:"This payment needs a manual review. Do not pay again; contact GoEast support for help.",
 };
 type Order = { id:string;state:string;trip:{airport?:keyof typeof airports;date:string;flight:string;hotel:string};verified?:{hotel:string;terminal:string;localTime:string};due_at?:string;quote_expires?:string;subtotal:number;currency:string;can_checkout:boolean;checkout_paused?:boolean;qa_evidence_available?:boolean;qa_quote_available?:boolean;qa_report_available?:boolean;qa_automatic_status?:"awaiting_payment_confirmation"|"generating"|"completed"|"timed_out" };
-type Availability = {state:"hold";reason:string}|{state:"eligible";snapshot:{date:string;flight:string;airport:string;terminal:string;localTime:string;cnAddress:string;expiresAt:string}};
+type Snapshot = {date:string;flight:string;airport:string;terminal:string;localTime:string;cnAddress:string;expiresAt:string};
+type Availability = {state:"hold";reason:string}|{state:"eligible";snapshot:Snapshot};
+type Draft = {quoteId:string;token:string;amount:number;trip:object};
 const holds:Record<string,string>={
   invalid_trip:"Enter the airport, China-local arrival date, flight number and hotel name as shown on your bookings.",
   outside_window:"Checks are available for arrivals tomorrow or the following day, in China local time. Check again closer to arrival.",
@@ -37,13 +39,15 @@ const button="min-h-11 rounded-lg bg-[#086457] px-4 py-2 font-bold text-white di
 function formatTime(value:string){
   return new Intl.DateTimeFormat("en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Shanghai"}).format(new Date(value))+" China local time";
 }
-export default function OrderForm({id,intakeOpen=true,fiveCity=false,preflight=false}:{id:string;intakeOpen?:boolean;fiveCity?:boolean;preflight?:boolean}){
+export default function OrderForm({id,intakeOpen=true,fiveCity=false,preflight=false,draftPreview=false}:{id:string;intakeOpen?:boolean;fiveCity?:boolean;preflight?:boolean;draftPreview?:boolean}){
   const [order,setOrder]=useState<Order>();
   const [history,setHistory]=useState<History[]>([]);
   const [failure,setFailure]=useState("");
   const [evidence,setEvidence]=useState("");
   const [availability,setAvailability]=useState<Availability>();
   const [expired,setExpired]=useState(false);
+  const [draft,setDraft]=useState<Draft>();
+  const [draftConfirmed,setDraftConfirmed]=useState(false);
   useEffect(()=>{
     if(availability?.state!=="eligible")return;
     const timer=window.setTimeout(()=>setExpired(true),Math.max(0,Date.parse(availability.snapshot.expiresAt)-Date.now()));
@@ -151,16 +155,35 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false,preflight=f
       await post(api+"?action=previewFixtureReport",{pdf:payload.pdf,png:payload.png,manifest:payload.manifest,id});
     }catch{setFailure("Choose a valid QA report bundle.");}
   }
+  async function confirmDraft(){
+    if(!draft||expired||busy||draftConfirmed)return;
+    setBusy(true);setFailure("");
+    try{
+      const r=await fetch(api+"?action=claimDraftQuote",{method:"POST",headers:{"content-type":"application/json"},
+        body:JSON.stringify({quoteId:draft.quoteId,token:draft.token,trip:draft.trip})});
+      if(!r.ok||(await r.json()).state!=="draft_confirmed")throw Error("Could not confirm quote");
+      setDraftConfirmed(true);
+    }catch{
+      setDraft(undefined);setAvailability(undefined);
+      setFailure("This quote could not be confirmed. Check the itinerary again for a fresh quote. You were not charged.");
+    }finally{setBusy(false);}
+  }
   function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     const form=new FormData(e.currentTarget);
     const itinerary={date:form.get("date"),flight:form.get("flight"),hotel:form.get("hotel"),airport:fiveCity?form.get("airport"):"PVG"};
     if(preflight){
-      setBusy(true);setFailure("");setAvailability(undefined);setExpired(false);
-      void fetch(api+"?action=preflight",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(itinerary)})
+      setBusy(true);setFailure("");setAvailability(undefined);setExpired(false);setDraft(undefined);setDraftConfirmed(false);
+      const trip={...itinerary,termsAccepted:form.get("terms")==="on",preferences:[]};
+      void fetch(api+"?action="+(draftPreview?"draftQuote":"preflight"),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(draftPreview?{trip}:itinerary)})
         .then(async r=>{
           if(!r.ok)throw Error("We couldn’t check this itinerary right now. Try again or use the free arrival guide.");
-          setAvailability(await r.json());
+          const data=await r.json();
+          if(draftPreview&&data.preview&&typeof data.token==="string"){
+            const {evidence,quoteId,price,expiresAt}=data.preview;
+            setAvailability({state:"eligible",snapshot:{...evidence,expiresAt}});
+            setDraft({quoteId,token:data.token,amount:price.amount,trip});
+          }else setAvailability(data);
         }).catch(()=>setAvailability({state:"hold",reason:"source_unavailable"}))
         .finally(()=>setBusy(false));
       return;
@@ -211,7 +234,7 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false,preflight=f
       </div>}
       {order?.state!=="ready"&&<button type="button" className="mt-3 block min-h-11 underline" onClick={()=>{setFailure("");setRevision(v=>v+1);}}>Refresh status</button>}
     </section>:<>
-      {(intakeOpen||preflight) ? <form className={box} onSubmit={submit} onChange={()=>{if(preflight)setAvailability(undefined);}}>
+      {(intakeOpen||preflight) ? <form className={box} onSubmit={submit} onChange={()=>{if(preflight){setAvailability(undefined);setDraft(undefined);setDraftConfirmed(false);}}}>
         <fieldset disabled={preflight&&busy}>
         <h2 className="text-xl font-bold">{preflight?"Check your airport-to-hotel itinerary":fiveCity?"Submit your airport-to-hotel itinerary":"Submit your Pudong (PVG) itinerary"}</h2>
         <p className="mt-2">{preflight?"We check the dated flight, terminal and hotel route. No order is created and no payment is taken.":"No payment now. We check the flight and hotel before offering a quote."}</p>
@@ -240,6 +263,7 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false,preflight=f
             <label key={value} className="flex min-h-10 items-center gap-2"><input type="checkbox" name="preferences" value={value}/>{label}</label>)}
         </fieldset>
         <div className="my-5 flex items-start gap-2"><input id="arrival-terms" type="checkbox" name="terms" required/><div><label htmlFor="arrival-terms">I agree that GoEast may use these details to prepare my quote and report.</label>{" "}<a href="/privacy" className="underline">Privacy</a>{" · "}<a href="/terms" className="underline">Terms</a></div></div></>}
+        {preflight&&draftPreview&&<label className="my-4 flex gap-2"><input type="checkbox" name="terms" required/> I agree to use these details to check this test itinerary.</label>}
         <button className={button+" mt-4"} disabled={busy||intakeConflict}>{preflight?(busy?"Checking…":"Check my itinerary"):"Submit trip for review"}</button>
         {intakeConflict&&<button type="button" className="mt-3 block min-h-11 underline" onClick={()=>{
           clearAttempt();setIntakeConflict(false);setFailure("Ready for a separate order. Review the new itinerary before submitting.");
@@ -251,6 +275,12 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false,preflight=f
             <p>{availability.snapshot.flight} · {availability.snapshot.date} · {availability.snapshot.airport} {availability.snapshot.terminal} · {availability.snapshot.localTime} China local time</p>
             <p lang="zh">{availability.snapshot.cnAddress}</p>
             <p>No booking was verified. Checkout is not available.</p>
+            {draft&&<div className="mt-3">
+              <p className="font-semibold">Test quote: US${(draft.amount/100).toFixed(2)} one time</p>
+              <p>Confirm by {formatTime(availability.snapshot.expiresAt)}. No payment will be taken.</p>
+              {draftConfirmed?<p>Test quote confirmed. No order was created and no payment was taken.</p>:
+                <button type="button" className={button+" mt-2"} disabled={busy} onClick={()=>void confirmDraft()}>Confirm test quote</button>}
+            </div>}
           </>:<p>{availability.state==="eligible"?"The check has expired. Check again for current information.":holds[availability.reason]??"We couldn’t verify this itinerary from current sources. Check the airline details or try again closer to arrival."}</p>}
           <a className="mt-2 inline-block underline" href="/china-arrival-guide">Open the free arrival guide</a>
         </div>}

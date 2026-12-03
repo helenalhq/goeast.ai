@@ -1,3 +1,4 @@
+import {arrivalPreviewDraftEnabled,runPreviewDraftAction} from "./arrival-quote-preview-http.mjs";
 import {allowArrivalPreflight,checkArrivalPreviewTrip} from "./arrival-live-eligibility-preview.mjs";
 import { isDaxingTestTrip, isSyntheticArrivalTestTrip } from "./arrival-auto-test-fixture.mjs";
 import { applyArrivalPayment } from "./arrival-auto-payment-commit.mjs";
@@ -194,7 +195,8 @@ export async function arrivalPageAccess(host:string|null){
   const cfg=config();
   if(!cfg||host!==new URL(cfg.origin).host) return null;
   return {test:cfg.mode==="test",intakeOpen:arrivalIntakeOpen(cfg.mode,cfg.origin),buyer:await buyer(cfg),fiveCity:multiAirportIntake(cfg.mode),
-    preflight:cfg.mode==="test"&&allowArrivalPreflight(process.env)};
+    preflight:cfg.mode==="test"&&allowArrivalPreflight(process.env),
+    draftPreview:cfg.mode==="test"&&arrivalPreviewDraftEnabled(process.env)};
 }
 async function signInTestBuyer(cfg:Config,req:Request){
   const input=await body(req,2048);
@@ -392,6 +394,21 @@ export async function arrivalBuyer(req:Request){
       const input=await body(req,2048); if(!input)return error(400);
       return json(await checkArrivalPreviewTrip(input,{lookup:async (q:{flight:string;airport:string;arrivalDate:string})=>
         (await import("./arrival-auto-vercel-worker")).probeVercelFlightByte(cfg.origin,q)}));
+    }
+    if(action==="draftQuote"||action==="claimDraftQuote"){
+      if(!preflight||owner!==cfg.testBuyer||url.searchParams.size!==1)return error(404);
+      const input=await body(req); if(!input)return error(400);
+      const result=await runPreviewDraftAction(action,input,{scope:{env:process.env,origin:cfg.origin,buyer:owner,testBuyer:cfg.testBuyer},
+        lookup:async (q:{flight:string;airport:string;arrivalDate:string})=>
+          (await import("./arrival-auto-vercel-worker")).probeVercelFlightByte(cfg.origin,q),
+        claim:async (record:{quoteId:string;buyerId:string;expiresAt:string;evidence:object})=>transaction(cfg,async c=>{
+          if(record.buyerId!==owner)return false;
+          await c.query("select pg_catalog.set_config('arrival_auto_preview.owner', $1, true)",[owner]);
+          const claimed=await one<{accepted:boolean}>(c,"select arrival_auto_preview.claim_draft_quote($1,$2,$3,$4) as accepted",
+            [record.quoteId,owner,record.expiresAt,record.evidence]);
+          return claimed?.accepted===true;
+        })});
+      return result.body?json(result.body,result.status):error(result.status);
     }
     if(preflight)return error(503);
     if(!arrivalIntakeOpen(cfg.mode,cfg.origin)) return error(503);

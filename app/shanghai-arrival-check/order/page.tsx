@@ -17,6 +17,6 @@ export default async function OrderPage({searchParams}:{searchParams:Promise<Rec
     <p className="text-sm font-bold tracking-widest text-[#086457]">{access.fiveCity?"GOEAST · CHINA ARRIVAL CHECK":"GOEAST · SHANGHAI ARRIVAL CHECK"}</p>
     <h1 className="mt-2 text-3xl font-bold">{access.fiveCity?"Your airport-to-hotel plan":"Your Shanghai arrival plan"}</h1>
     {access.test&&<p className="mt-3 rounded bg-amber-50 p-3">Test only. Use entirely fictional trip details. No real charges or emails.</p>}
-    {access.buyer?<OrderForm id={validId} intakeOpen={access.intakeOpen} fiveCity={access.fiveCity} preflight={access.preflight}/>:<PreviewSignIn/>}
+    {access.buyer?<OrderForm id={validId} intakeOpen={access.intakeOpen} fiveCity={access.fiveCity} preflight={access.preflight} draftPreview={access.draftPreview}/>:<PreviewSignIn/>}
   </main>;
 }

@@ -220,3 +220,26 @@ it("shows the matched itinerary, does not offer to pay, and clears stale details
   fireEvent.change(screen.getByLabelText(/full hotel name/i),{target:{value:"Crowne Plaza"}});
   expect(screen.queryByText(/CAN T2/)).toBeNull();
 });
+
+it("can confirm a time-limited draft in Preview without exposing checkout",async()=>{
+  const quoteId="a3797201-764b-4fae-902e-0267d22cd96c";
+  const fetcher=vi.fn(async (url:string,_opts?:RequestInit)=>{
+    if(url.endsWith("=draftQuote"))return Response.json({token:"opaque-test",preview:{quoteId,expiresAt:new Date(Date.now()+60_000).toISOString(),price:{amount:1290},
+      evidence:{airport:"CAN",terminal:"T2",date:"2026-12-05",flight:"SQ850",localTime:"12:10",cnAddress:"广州市花都区迎宾大道189号"}}});
+    if(url.endsWith("=claimDraftQuote"))return Response.json({state:"draft_confirmed",checkoutAllowed:false});
+    return Response.json({orders:[]});
+  });
+  vi.stubGlobal("fetch",fetcher);
+  render(<OrderForm id="" intakeOpen={false} fiveCity preflight draftPreview/>);
+  for(const [label,value] of [[/arrival airport/i,"CAN"],[/arrival date/i,"2026-12-05"],[/flight number/i,"SQ850"],[/full hotel name/i,"Crowne Plaza Guangzhou Huadu"]] as const){
+    fireEvent.change(screen.getByLabelText(label),{target:{value}});
+  }
+  fireEvent.click(screen.getByRole("checkbox",{name:/I agree/i}));
+  fireEvent.click(screen.getByRole("button",{name:"Check my itinerary"}));
+  await screen.findByText(/\$12\.90 one time/);
+  fireEvent.click(screen.getByRole("button",{name:"Confirm test quote"}));
+  await screen.findByText(/test quote confirmed/i);
+  expect(screen.queryByRole("button",{name:/checkout/i})).toBeNull();
+  expect(fetcher.mock.calls.filter(([,opts])=>opts?.method==="POST").map(([u])=>u.split("=")[1]))
+    .toEqual(["draftQuote","claimDraftQuote"]);
+});
