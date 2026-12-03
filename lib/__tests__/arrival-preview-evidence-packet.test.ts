@@ -187,3 +187,16 @@ it("displays awaiting payment for the exact Beijing seal, never for an altered o
   expect(await previewConfirmationStatus(db(row),id,buyer)).toEqual({state:"awaiting_payment_confirmation"});
   expect(await previewConfirmationStatus(db({...row,trip:{...row.trip,airport:"PKX"}}),id,buyer)).toBeNull();
 });
+
+it("accepts the recorded sandbox checkout only when its linked converted payment matches exactly",async()=>{
+  const {row,checkout,tx}=await rehearsal(true);
+  const foreignCheckout={...checkout,order:{...checkout.order,sub_total:1290,tax_amount:0,discount_amount:0,
+    amount_paid:10311,fx_amount:10311,fx_currency:"HKD",fx_rate:7.993023255814}};
+  const foreignTx={...tx,currency:"HKD",amount:10311,amount_paid:10311,tax_amount:0};
+  expect(checkPreviewEvidenceSettlement(row,foreignCheckout,foreignTx,cfg,env)?.payment.transactionId).toBe(tx.id);
+  for(const bad of [{...foreignTx,amount:10310},{...foreignTx,amount_paid:10310},{...foreignTx,order:"ord_wrong"},
+    {...foreignTx,currency:"EUR"},{...foreignTx,refunded_amount:1},{...foreignTx,tax_amount:1}]){
+    expect(checkPreviewEvidenceSettlement(row,foreignCheckout,bad,cfg,env)).toBeNull();
+  }
+  expect(checkPreviewEvidenceSettlement(row,{...foreignCheckout,order:{...foreignCheckout.order,amount:1289}},foreignTx,cfg,env)).toBeNull();
+});
