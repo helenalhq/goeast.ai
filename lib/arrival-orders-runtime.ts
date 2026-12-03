@@ -323,8 +323,8 @@ export async function arrivalBuyer(req:Request){
       if(url.searchParams.get("view")==="settlement-check"){
         if(cfg.mode!=="test"||cfg.product!==PREVIEW_CREEM_TEST_SKU||owner!==cfg.testBuyer||
            !allowAutomaticPreview(process.env)||!isId(id)||url.searchParams.has("file")) return error(404);
-        const row=await transaction(cfg,c=>one<Row>(c,sql.owner,[id,owner]));
-        if(!row||row.state!=="quoted"||row.product!==cfg.product||!hasBoundPreviewOrderEvidence(row)) return error(404);
+        const row=await transaction(cfg,c=>one<Row>(c,sql.byId,[id]));
+        if(!row||row.owner_id!==owner||row.state!=="quoted"||row.product!==cfg.product||!hasBoundPreviewOrderEvidence(row)) return error(404);
         const found=await fetchBoundPreviewPayment(row,cfg,path=>provider(cfg,path));
         const checkout=found.checkout, tx=found.tx, order=checkout?.order;
         if(found.kind!=="candidate"||!order||!tx) return json({stage:found.kind});
