@@ -3,7 +3,8 @@ import {readFileSync} from "node:fs";
 import {createHash,createHmac,randomUUID} from "node:crypto";
 import {PGlite} from "@electric-sql/pglite";
 import {PDFDocument} from "pdf-lib";
-import {arrivalBuyer,arrivalOperator,arrivalWebhook,arrivalPageAccess} from "../arrival-orders-runtime";
+import {arrivalBuyer,arrivalWebhook,arrivalPageAccess} from "../arrival-orders-runtime";
+import {GET as scheduledTick} from "../../app/api/internal/arrival-fulfillment/route";
 import {issueLiveArrivalQuote} from "../arrival-live-quote-issuer.mjs";
 import {liveAutomaticQuoteStore} from "../arrival-live-quote-store.mjs";
 import {createLiveAutomaticCheckout,liveAutomaticCheckoutStore} from "../arrival-live-checkout.mjs";
@@ -76,13 +77,16 @@ it("uses one scoped order for quote, checkout, verified payment, actual download
     order:{id:merchantId,transaction:transactionId,product,amount:1290,currency:"USD",status:"paid",type:"onetime"}};
   const transaction={id:transactionId,mode:"prod",product,type:"payment",order:merchantId,status:"paid",amount:1290,
     amount_paid:1290,currency:"USD",created_at:iso()};
-  const email:{to:string[];subject:string;text:string;key:string|null}[]=[];
+  const email:{to:string[];subject:string;text:string;key:string|null;accepted:boolean}[]=[];
+  let refuseNextCompletion=true;
   vi.stubGlobal("fetch",vi.fn(async(url:string,params:RequestInit)=>{
     if(url===market+"checkouts?checkout_id="+checkoutId)return Response.json(checkout);
     if(url===market+"transactions?transaction_id="+transactionId)return Response.json(transaction);
     if(url==="https://api.resend.com/emails"){
-      email.push({...JSON.parse(String(params.body)),key:new Headers(params.headers).get("Idempotency-Key")});
-      return Response.json({id:randomUUID()});
+      const msg=JSON.parse(String(params.body)), refuse=msg.subject==="Your GoEast Arrival Check is ready"&&refuseNextCompletion;
+      if(refuse)refuseNextCompletion=false;
+      email.push({...msg,key:new Headers(params.headers).get("Idempotency-Key"),accepted:!refuse});
+      return refuse?Response.json({}, {status:503}):Response.json({id:randomUUID()});
     }
     throw Error("Unmocked external request: "+url);
   }));
@@ -92,20 +96,30 @@ it("uses one scoped order for quote, checkout, verified payment, actual download
   const buyer=(suffix="")=>arrivalBuyer(new Request(api("orders?id="+id+suffix)));
   expect((await (await buyer()).json()).order).toMatchObject({state:"paid",can_checkout:false});
   expect((await buyer("&file=pdf")).status).toBe(404);
-  expect(await (await arrivalOperator(request("operator",{action:"runAutomaticDelivery"}))).json()).toEqual({state:"ready"});
-  expect(await (await arrivalOperator(request("operator",{action:"runAutomaticDelivery"}))).json()).toEqual({state:"idle"});
+  const taskSecret="isolated-cron-secret-with-at-least-32-characters";
+  const tick=(secret?:string)=>scheduledTick(new Request(root+"/api/internal/arrival-fulfillment",
+    {headers:secret?{authorization:"Bearer "+secret}:{}}));
+  expect((await tick()).status).toBe(404);
+  vi.stubEnv("CRON_SECRET",taskSecret);
+  expect((await tick("invalid")).status).toBe(404);
+  const firstTick=await tick(taskSecret);
+  expect(firstTick.status).toBe(503);
+  expect(await firstTick.json()).toMatchObject({ready:1,notificationsAttempted:1,notificationsAccepted:0,expired:0,healthy:false});
+  expect(await (await tick(taskSecret)).json()).toMatchObject({ready:0,notificationsAccepted:1,expired:0,healthy:true});
+  expect(await (await tick(taskSecret)).json()).toMatchObject({ready:0,notificationsAccepted:0,expired:0,healthy:true});
   const pdf=await buyer("&file=pdf"), png=await buyer("&file=png");
   expect(pdf.headers.get("content-type")).toBe("application/pdf");
   expect((await PDFDocument.load(await pdf.arrayBuffer())).getPageCount()).toBe(1);
   expect(png.headers.get("content-type")).toBe("image/png");
   expect(Buffer.from(await png.arrayBuffer()).readUInt32BE(16)).toBe(1100);
   shared.userId=other;expect((await buyer("&file=pdf")).status).toBe(404);shared.userId=owner;
-  expect(await (await arrivalOperator(request("operator",{action:"retryNotices"}))).json()).toMatchObject({attempted:1,accepted:1});
-  expect(await (await arrivalOperator(request("operator",{action:"retryNotices"}))).json()).toMatchObject({attempted:0,accepted:0});
   const ready=email.filter(x=>x.subject==="Your GoEast Arrival Check is ready");
-  expect(ready).toHaveLength(1);expect(ready[0].to).toEqual(["buyer@example.test"]);
-  expect(ready[0].text).toContain("/order?id="+id);
-  expect(ready[0].text).not.toContain(hotel);
+  expect(ready).toHaveLength(2);
+  expect(ready.filter(x=>x.accepted)).toHaveLength(1);
+  expect(ready.map(x=>x.key)).toEqual(["arrival-orders-live-buyer_ready-"+id,"arrival-orders-live-buyer_ready-"+id]);
+  expect(ready[1].to).toEqual(["buyer@example.test"]);
+  expect(ready[1].text).toContain("/order?id="+id);
+  expect(ready[1].text).not.toContain(hotel);
   expect((await webhook("refund.created",{mode:"prod",transaction:{id:transactionId}})).status).toBe(200);
   expect((await buyer("&file=pdf")).status).toBe(404);expect((await buyer("&file=png")).status).toBe(404);
   expect((await (await buyer()).json()).order).toMatchObject({state:"revoked",can_checkout:false});

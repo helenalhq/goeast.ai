@@ -17,3 +17,10 @@ This branch moves only the production-safe post-settlement path. It is not a pro
 - The production configuration still selects the legacy product for existing records and receives its callbacks. A distinct approved one-time item, production flight adapter, approved reviewed registry, and authenticated periodic runner are not enabled. The candidate buyer handlers remain closed under current configuration.
 - Before real checkout, establish a hosted checkout expiry or a tested late-payment resolution and refund process. The quote cutoff on GoEast does not by itself expire a payment link already open in Creem.
 - Before real checkout: verify paid/refund callbacks and retry with the new approved item in a truly isolated test setup, receipt idempotency, status, both downloads, one buyer mailbox delivery, no legacy regressions, and the timeout/operations path. Review font coverage for every hotel allowed by the registry. Do not promise a delivery time or open live intake before those checks pass.
+
+
+## Background executor
+
+Use `GET /api/internal/arrival-fulfillment` on the canonical production host with the scheduler's bearer secret. A run may process up to three render jobs and retry up to five buyer-ready notifications. Only a healthy scheduled invocation refreshes the intake heartbeat; the manual operator action does not. Notices and PDF generation retry independently, so an email error never regenerates a ready report.
+
+The release candidate does not register a schedule. Confirm the existing Vercel plan supports sub-three-minute invocation before configuring it; do not purchase or upgrade to run this test. Use a one-minute schedule on a supported scheduler, then verify successive real invocations and a controlled test mailbox before enabling intake. Cron only handles already-verified paid orders: no checkout creation, provider settlement reads, product changes, or refunds from this endpoint.

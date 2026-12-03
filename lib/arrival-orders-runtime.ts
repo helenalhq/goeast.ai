@@ -368,6 +368,52 @@ async function liveReadiness(req:Request){
     intakeOpen:legacyNewOrdersOpen(cfg)},ready?200:503);
 }
 
+async function liveDeliveryWorker(cfg:Config){
+  const {liveAutomaticDeliveryStore}=await import("./arrival-live-automatic-store.mjs");
+  const store=liveAutomaticDeliveryStore((run:(c:PoolClient)=>Promise<unknown>)=>transaction(cfg,run),cfg.operatorId);
+  const expired=await store.sweepExpired();
+  const source=liveRegistry();
+  if(!source)return {expired};
+  const [{runLiveAutomaticDelivery},{renderLiveArrivalReport}]=await Promise.all([
+    import("./arrival-live-automatic-worker.mjs"),import("./arrival-live-report-renderer.mjs"),
+  ]);
+  return {expired,digest:source.digest,run:()=>runLiveAutomaticDelivery({...store,registry:source.registry,render:renderLiveArrivalReport})};
+}
+
+// Valid scheduler credentials do not authorize checkout, product changes, or refunds.
+export async function arrivalFulfillmentTick(req:Request){
+  const url=new URL(req.url), secret=process.env.CRON_SECRET??"";
+  if(req.method!=="GET"||url.origin!== "https://www.goeast.ai"||
+    url.pathname!=="/api/internal/arrival-fulfillment"||url.search||secret.length<32||!operator(req,secret))return error(404);
+  const cfg=config();
+  if(cfg?.mode!=="live")return error(404);
+  try{
+    const worker=await liveDeliveryWorker(cfg);
+    let ready=0,held=0,workerFailed=false;
+    if(worker.run)for(let i=0;i<3;i++){
+      try{
+        const state=await worker.run();
+        if(state==="idle")break;
+        if(state==="ready")ready++;
+        if(state==="held")held++;
+      }catch{workerFailed=true;}
+    }
+    // Limit this scheduler to buyer completion notices. Legacy/manual notices
+    // still use their old path. An expired registry does not suppress ready mail.
+    const pending=await transaction(cfg,async c=>(await c.query<{order_id:string}>(sql.listReadyNotices)).rows);
+    let notificationsAccepted=0;
+    for(const row of pending)if(await tryNotice(cfg,row.order_id,"buyer_ready"))notificationsAccepted++;
+    const ok=worker.run&&!workerFailed&&notificationsAccepted===pending.length&&!!noticeConfig(cfg);
+    if(ok&&worker.digest)
+      await transaction(cfg,c=>c.query("select arrival_orders.observe_live_automatic_worker($1)",[worker.digest]));
+    return json({ready,held,expired:worker.expired,notificationsAttempted:pending.length,notificationsAccepted,
+      healthy:!!ok},ok?200:503);
+  }catch{
+    console.warn("[arrival-orders] fulfillment scheduler unavailable");
+    return error(503);
+  }
+}
+
 export async function arrivalOperator(req:Request){
   const url=new URL(req.url);
   if(req.method==="GET" && url.searchParams.get("view")==="readiness" && !url.searchParams.has("id")) return liveReadiness(req);
@@ -384,18 +430,10 @@ export async function arrivalOperator(req:Request){
       const input=await body(req);
       if(input?.action==="runAutomaticDelivery"){
         if(cfg.mode!=="live"||Object.keys(input).length!==1)return error(404);
-        const {liveAutomaticDeliveryStore}=await import("./arrival-live-automatic-store.mjs");
-        const store=liveAutomaticDeliveryStore((run:(c:PoolClient)=>Promise<unknown>)=>transaction(cfg,run),cfg.operatorId);
-        const expired=await store.sweepExpired();
-        const source=liveRegistry();
-        if(!source)return json({state:"registry_unavailable",expired},503);
-        const [{runLiveAutomaticDelivery},{renderLiveArrivalReport}]=await Promise.all([
-          import("./arrival-live-automatic-worker.mjs"),import("./arrival-live-report-renderer.mjs"),
-        ]);
-        const result=await runLiveAutomaticDelivery({...store,registry:source.registry,render:renderLiveArrivalReport});
-        if(result==="ready"||result==="idle")
-          await transaction(cfg,c=>c.query("select arrival_orders.observe_live_automatic_worker($1)",[source.digest]));
-        return json({state:result,...(expired?{expired}:{})});
+        const worker=await liveDeliveryWorker(cfg);
+        if(!worker.run)return json({state:"registry_unavailable",expired:worker.expired},503);
+        const result=await worker.run();
+        return json({state:result,...(worker.expired?{expired:worker.expired}:{})});
       }
       if(input?.action==="probeNotice"){
         const delivery=noticeConfig(cfg);
