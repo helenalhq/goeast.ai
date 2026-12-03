@@ -46,3 +46,24 @@ it("binds the checked CKG daylight route and rejects a different operating fligh
   }
   expect(noLookup).not.toHaveBeenCalled();
 });
+
+it("checks a separate exact CTUTA road-transfer rehearsal, without changing the Joyhub route",async()=>{
+  const date="2026-12-04", now=()=>new Date("2026-12-03T06:40:00Z");
+  const trip={airport:"TFU",hotel:"Holiday Inn Express Chengdu Tianfu Airport Zone",flight:"SQ846",date,preferences:[]};
+  const flight={kind:"date_specific",status:"scheduled",flight:"SQ846",operatingFlight:"SQ846",origin:"SIN",
+    airport:"TFU",date,localTime:"06:55",terminal:"T1",
+    source:{name:"FlightByte",url:"https://flightbyte.dev/docs/flights",checkedAt:now().toISOString(),validThrough:date}};
+  const observed=(data:unknown)=>async()=>({kind:"verified",flight:data});
+  expect(await checkPreviewOrderEvidence(trip,{clock:now,lookup:observed(flight)})).toMatchObject({
+    state:"evidence_verified",checkoutAllowed:false, transport:{pickupId:"tfu-t1-l1-taxi-ctuta",
+    description:expect.stringContaining("official taxi")},
+    hotel:{branchId:"ihg-ctuta",cnAddress:"四川省成都市简阳市站西大道万汇中心"}});
+  for(const bad of [{terminal:"T2"},{origin:"HND"},{operatingFlight:"CA123"},{localTime:"20:00"}]){
+    expect(await checkPreviewOrderEvidence(trip,{clock:now,lookup:observed({...flight,...bad})})).toMatchObject({state:"hold",checkoutAllowed:false});
+  }
+  const noLookup=vi.fn();
+  for(const bad of [{airport:"CTU"},{hotel:"天府空港云享酒店"},{hotel:"Holiday Inn Chengdu East"},{flight:"SQ848"},{date:"2026-12-05"}]){
+    expect(await checkPreviewOrderEvidence({...trip,...bad},{clock:now,lookup:noLookup})).toMatchObject({state:"hold",checkoutAllowed:false});
+  }
+  expect(noLookup).not.toHaveBeenCalled();
+});
