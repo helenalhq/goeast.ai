@@ -320,6 +320,28 @@ export async function arrivalBuyer(req:Request){
     const owner=await buyer(cfg,true); if(!owner) return error(401);
     if(req.method==="GET"){
       const id=url.searchParams.get("id");
+      if(url.searchParams.get("view")==="settlement-check"){
+        if(cfg.mode!=="test"||cfg.product!==PREVIEW_CREEM_TEST_SKU||owner!==cfg.testBuyer||
+           !allowAutomaticPreview(process.env)||!isId(id)||url.searchParams.has("file")) return error(404);
+        const row=await transaction(cfg,c=>one<Row>(c,sql.owner,[id,owner]));
+        if(!row||row.state!=="quoted"||row.product!==cfg.product||!hasBoundPreviewOrderEvidence(row)) return error(404);
+        const found=await fetchBoundPreviewPayment(row,cfg,path=>provider(cfg,path));
+        const checkout=found.checkout, tx=found.tx, order=checkout?.order;
+        if(found.kind!=="candidate"||!order||!tx) return json({stage:found.kind});
+        const currency=(value:unknown)=>typeof value==="string"&&/^[A-Z]{3}$/.test(value)?value:null;
+        const cents=(value:unknown)=>Number.isSafeInteger(value)&&Number(value)>=0?Number(value):null;
+        const productRef=(v:any)=>typeof v==="string"?v:v?.id;
+        return json({stage:"provider-confirmed-checkout",baseOrderMatches:order.currency===row.currency&&order.amount===row.subtotal,
+          orderCurrency:currency(order.currency),orderAmount:cents(order.amount),orderAmountPaid:cents(order.amount_paid),
+          orderFxCurrency:currency(order.fx_currency),orderFxAmount:cents(order.fx_amount),
+          transactionLinked:tx.id===order.transaction&&productRef(tx.order)===order.id,
+          transactionProductMatches:tx.product==null||productRef(tx.product)===row.product,
+          transactionPaid:tx.status==="paid"&&tx.type==="payment"&&isCreemMode(tx.mode,"test"),
+          transactionCurrency:currency(tx.currency),transactionSubtotal:cents(tx.amount),
+          transactionPaidAmount:cents(tx.amount_paid),transactionTax:cents(tx.tax_amount),
+          transactionDiscount:cents(tx.discount_amount),transactionRefunded:cents(tx.refunded_amount),
+          classified:!!checkPreviewEvidenceSettlement(row,checkout,tx,cfg,process.env)});
+      }
       if(id===null&&!url.searchParams.has("file")) return json({orders:await transaction(cfg,async c=>(await c.query(sql.ownerList,[owner])).rows)});
       if(!isId(id)) return error(404);
       const artifact=url.searchParams.get("file");
