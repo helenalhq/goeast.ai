@@ -276,9 +276,14 @@ export async function arrivalFlightBytePreview(req:Request){
   const cfg=config();
   if(!cfg||cfg.mode!=="test"||!arrivalPreviewRequest(req,cfg.origin))return error(404);
   try{
+    const deps={env:process.env,buyer:()=>buyer(cfg),allowedBuyer:cfg.testBuyer,
+      lookup:async (q:{flight:string;airport:string;arrivalDate:string})=>(await import("./arrival-auto-vercel-worker")).probeVercelFlightByte(cfg.origin,q)};
+    if(new URL(req.url).searchParams.has("eligibilityCase")){
+      const {arrivalEligibilityPreview}=await import("./arrival-live-eligibility-preview.mjs");
+      return await arrivalEligibilityPreview(req,deps);
+    }
     const {flightBytePreviewProbe}=await import("./arrival-flightbyte-preview-http.mjs");
-    return await flightBytePreviewProbe(req,{env:process.env,buyer:()=>buyer(cfg),allowedBuyer:cfg.testBuyer,
-      lookup:async q=>(await import("./arrival-auto-vercel-worker")).probeVercelFlightByte(cfg.origin,q)});
+    return await flightBytePreviewProbe(req,deps);
   }catch{return error(503);}
 }
 
@@ -289,6 +294,10 @@ export async function arrivalAutomaticPreview(req:Request){
   try{
     const owner=await buyer(cfg);
     const requestUrl=new URL(req.url);
+    if(req.method==="GET"&&requestUrl.search==="?eligibilityQA=1"){
+      const {arrivalEligibilityPreview}=await import("./arrival-live-eligibility-preview.mjs");
+      return await arrivalEligibilityPreview(req,{env:process.env,buyer:async()=>owner,allowedBuyer:cfg.testBuyer});
+    }
     if(req.method==="GET"&&requestUrl.search==="?flightbyteQA=1"){
       const {flightBytePreviewConsole}=await import("./arrival-flightbyte-preview-http.mjs");
       return await flightBytePreviewConsole(req,{env:process.env,buyer:async()=>owner,allowedBuyer:cfg.testBuyer});
