@@ -24,6 +24,29 @@ ALTER TABLE arrival_orders.live_automatic_jobs ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE arrival_orders.live_automatic_offer,arrival_orders.live_automatic_jobs
   FROM PUBLIC,anon,authenticated,service_role,goeast_arrival_orders_runtime;
 
+-- No implicit reset or fallback to paid calls. An authorized administrator may
+-- install a new window only after verifying the provider's remaining allowance.
+CREATE TABLE arrival_orders.live_flightbyte_allowance (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
+  call_limit integer NOT NULL CHECK(call_limit BETWEEN 0 AND 10000),
+  calls_used integer NOT NULL DEFAULT 0 CHECK(calls_used BETWEEN 0 AND call_limit),
+  starts_at timestamptz NOT NULL,
+  ends_at timestamptz NOT NULL CHECK(ends_at>starts_at)
+);
+ALTER TABLE arrival_orders.live_flightbyte_allowance ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE arrival_orders.live_flightbyte_allowance FROM PUBLIC,anon,authenticated,service_role,goeast_arrival_orders_runtime;
+CREATE FUNCTION arrival_orders.reserve_live_flightbyte()
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+BEGIN
+  UPDATE arrival_orders.live_flightbyte_allowance
+    SET calls_used=calls_used+1
+    WHERE starts_at<=clock_timestamp() AND ends_at>clock_timestamp() AND calls_used<call_limit;
+  RETURN FOUND;
+END
+$$;
+REVOKE ALL ON FUNCTION arrival_orders.reserve_live_flightbyte() FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION arrival_orders.reserve_live_flightbyte() TO goeast_arrival_orders_runtime;
+
 ALTER TABLE arrival_orders.notices DROP CONSTRAINT notices_stage_check;
 ALTER TABLE arrival_orders.notices ADD CONSTRAINT notices_stage_check CHECK(stage IN ('quote','paid','buyer_quote','buyer_ready'));
 
@@ -207,6 +230,34 @@ BEGIN
   RETURN true;
 END
 $$;
+
+-- Do not strand a charged order if fulfillment repeatedly times out or loses its worker.
+-- No refund is issued here; the exact recorded transaction remains available to the existing support/refund flow.
+CREATE FUNCTION arrival_orders.sweep_expired_live_automatic_delivery()
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE candidate record; updated integer:=0;
+BEGIN
+  FOR candidate IN
+    SELECT j.order_id,j.transaction_id FROM arrival_orders.live_automatic_jobs j
+    JOIN arrival_orders.orders o ON o.id=j.order_id AND o.transaction_id=j.transaction_id
+    WHERE j.finished_at IS NULL AND o.state='paid' AND o.due_at<=statement_timestamp()
+    ORDER BY o.due_at,j.order_id LIMIT 10
+  LOOP
+    IF NOT pg_try_advisory_xact_lock(hashtextextended(candidate.transaction_id,0)) THEN CONTINUE; END IF;
+    UPDATE arrival_orders.orders o SET state='held'
+      WHERE o.id=candidate.order_id AND o.transaction_id=candidate.transaction_id AND o.state='paid'
+        AND o.due_at<=clock_timestamp()
+        AND NOT EXISTS(SELECT 1 FROM arrival_orders.blocks b WHERE b.transaction_id=o.transaction_id);
+    IF FOUND THEN
+      UPDATE arrival_orders.live_automatic_jobs j SET lease=NULL,lease_until=NULL WHERE j.order_id=candidate.order_id;
+      updated:=updated+1;
+    END IF;
+  END LOOP;
+  RETURN updated;
+END
+$$;
+REVOKE ALL ON FUNCTION arrival_orders.sweep_expired_live_automatic_delivery() FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION arrival_orders.sweep_expired_live_automatic_delivery() TO goeast_arrival_orders_runtime;
 
 CREATE FUNCTION arrival_orders.claimed_ready_recipient(target_id uuid, attempt integer)
 RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$

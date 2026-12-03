@@ -123,3 +123,25 @@ it("stores only the approved product under the authenticated owner's idempotency
   await rows("update arrival_orders.orders set quote_expires=now()-interval '1 second' where id=$1",[result.id]);
   expect(await checkout.reserve(worker,result.id)).toBeNull();
 });
+
+it("moves an expired paid job into the existing review queue while retaining its refundable transaction",async()=>{
+  await paid(7);
+  await rows("update arrival_orders.orders set quote_expires=now()-interval '2 seconds',due_at=now()-interval '1 second' where id=$1",[id(7)]);
+  expect(await rows("select arrival_orders.sweep_expired_live_automatic_delivery() as swept")).toEqual([{swept:1}]);
+  expect(await rows("select arrival_orders.sweep_expired_live_automatic_delivery() as swept")).toEqual([{swept:0}]);
+  expect(await rows("select state,transaction_id from arrival_orders.orders where id=$1",[id(7)])).toEqual([{state:"held",transaction_id:"tran_7"}]);
+  expect(await rows(sql.report,[id(7),buyer])).toEqual([]);
+  await refund(7);
+  expect(await rows("select state from arrival_orders.orders where id=$1",[id(7)])).toEqual([{state:"revoked"}]);
+});
+
+it("defaults to zero flight calls and atomically spends only an explicitly assigned production allowance",async()=>{
+  const take=async()=>rows("select arrival_orders.reserve_live_flightbyte() as allowed");
+  expect(await take()).toEqual([{allowed:false}]);
+  await rows("insert into arrival_orders.live_flightbyte_allowance(call_limit,starts_at,ends_at) values(2,now()-interval '1 minute',now()+interval '1 minute')");
+  expect((await Promise.all([take(),take(),take()])).flat().filter(r=>(r as {allowed:boolean}).allowed)).toHaveLength(2);
+  expect(await take()).toEqual([{allowed:false}]);
+  await db.exec("grant usage on schema arrival_orders to authenticated; set role authenticated");
+  await expect(take()).rejects.toThrow(/permission denied/);
+  await db.exec("reset role; delete from arrival_orders.live_flightbyte_allowance");
+});

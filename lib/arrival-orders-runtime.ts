@@ -326,16 +326,19 @@ export async function arrivalOperator(req:Request){
       const input=await body(req);
       if(input?.action==="runAutomaticDelivery"){
         if(cfg.mode!=="live"||Object.keys(input).length!==1)return error(404);
-        const rawRegistry=process.env.ARRIVAL_ORDERS_LIVE_REPORT_REGISTRY;
-        if(!rawRegistry||rawRegistry.length>75_000)return error(503);
-        const registry=JSON.parse(rawRegistry);
-        if(typeof registry?.version!=="string"||!Array.isArray(registry.entries)||!registry.entries.length)return error(503);
-        const [{liveAutomaticDeliveryStore},{runLiveAutomaticDelivery},{renderLiveArrivalReport}]=await Promise.all([
-          import("./arrival-live-automatic-store.mjs"),import("./arrival-live-automatic-worker.mjs"),import("./arrival-live-report-renderer.mjs"),
-        ]);
+        const {liveAutomaticDeliveryStore}=await import("./arrival-live-automatic-store.mjs");
         const store=liveAutomaticDeliveryStore((run:(c:PoolClient)=>Promise<unknown>)=>transaction(cfg,run),cfg.operatorId);
+        const expired=await store.sweepExpired();
+        const rawRegistry=process.env.ARRIVAL_ORDERS_LIVE_REPORT_REGISTRY;
+        if(!rawRegistry||rawRegistry.length>75_000)return json({state:"registry_unavailable",expired},503);
+        const registry=JSON.parse(rawRegistry);
+        if(typeof registry?.version!=="string"||!Array.isArray(registry.entries)||!registry.entries.length)
+          return json({state:"registry_unavailable",expired},503);
+        const [{runLiveAutomaticDelivery},{renderLiveArrivalReport}]=await Promise.all([
+          import("./arrival-live-automatic-worker.mjs"),import("./arrival-live-report-renderer.mjs"),
+        ]);
         const result=await runLiveAutomaticDelivery({...store,registry,render:renderLiveArrivalReport});
-        return json({state:result});
+        return json({state:result,...(expired?{expired}:{})});
       }
       if(input?.action==="probeNotice"){
         const delivery=noticeConfig(cfg);
