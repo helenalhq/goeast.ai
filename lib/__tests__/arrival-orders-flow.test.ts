@@ -393,8 +393,10 @@ it("separates new approved-product callbacks from legacy, with one job and share
     const legacy=await signup(oldProduct);
     await state.db.query("insert into arrival_orders.live_automatic_offer(product,enabled_at) values($1,now()-interval '1 minute')",[newProduct]);
     const fresh=await signup(newProduct);
+    const late=await signup(newProduct);
+    await state.db.query("update arrival_orders.orders set quote_expires=now()-interval '10 seconds' where id=$1",[late.order]);
     const get=vi.fn(async (url:string)=>{
-      for(const o of [legacy,fresh]){
+      for(const o of [legacy,fresh,late]){
         if(url==="https://api.creem.io/v1/checkouts?checkout_id="+o.checkout.id)return Response.json(o.checkout);
         if(url==="https://api.creem.io/v1/transactions?transaction_id="+o.txn.id)return Response.json(o.txn);
       }
@@ -409,12 +411,16 @@ it("separates new approved-product callbacks from legacy, with one job and share
     expect(await (await callback("checkout.completed",fresh.checkout)).json()).toEqual({received:true});
     expect(await (await callback("checkout.completed",fresh.checkout)).json()).toEqual({received:true});
     expect(get).toHaveBeenCalledTimes(4);
+    expect(await (await callback("checkout.completed",late.checkout)).json()).toEqual({received:true});
+    expect((await state.db.query("select transaction_id,state from arrival_orders.orders where id=$1",[late.order])).rows)
+      .toEqual([{transaction_id:late.txn.id,state:"held"}]);
     await state.db.exec("RESET ROLE");
     expect((await state.db.query("select order_id from arrival_orders.live_automatic_jobs")).rows).toEqual([{order_id:fresh.order}]);
     await state.db.exec("SET ROLE goeast_arrival_orders_runtime");
     expect((await callback("refund.created",{mode:"prod",transaction:{id:fresh.txn.id}})).status).toBe(200);
     expect((await callback("refund.created",{mode:"prod",transaction:{id:legacy.txn.id}})).status).toBe(200);
-    for(const o of [legacy,fresh]){
+    expect((await callback("refund.created",{mode:"prod",transaction:{id:late.txn.id}})).status).toBe(200);
+    for(const o of [legacy,fresh,late]){
       expect((await state.db.query("select state from arrival_orders.orders where id=$1",[o.order])).rows).toEqual([{state:"revoked"}]);
     }
   }finally{

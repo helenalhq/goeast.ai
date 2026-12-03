@@ -455,8 +455,8 @@ export async function arrivalWebhook(req:Request){
         return;
       }
       const blocked=await one(c,sql.getBlock,[txn]);
-      const changed=await one(c,sql.markPaid,[row.id,paid.order,paid.transaction,paid.paidAt,paid.gross,blocked?"revoked":"paid"]);
-      if(!changed||blocked) return false;
+      const changed=await one(c,sql.markPaid,[row.id,paid.order,paid.transaction,paid.paidAt,paid.gross,blocked?"revoked":paid.late?"held":"paid"]);
+      if(!changed||blocked||paid.late) return false;
       await c.query(sql.enqueueNotice,[row.id,"paid"]);
       return true;
     });

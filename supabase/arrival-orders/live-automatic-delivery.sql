@@ -106,6 +106,50 @@ REVOKE ALL ON FUNCTION arrival_orders.issue_live_automatic_quote(uuid,uuid,uuid,
 GRANT EXECUTE ON FUNCTION arrival_orders.issue_live_automatic_quote(uuid,uuid,uuid,jsonb,jsonb,timestamptz,timestamptz)
   TO goeast_arrival_orders_runtime;
 
+CREATE FUNCTION arrival_orders.reserve_live_automatic_checkout(buyer uuid, target uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE o arrival_orders.orders%ROWTYPE; pending boolean;
+BEGIN
+  SELECT x.* INTO o FROM arrival_orders.orders x
+  WHERE x.id=target AND x.owner_id=buyer AND x.state='quoted'
+    AND x.quote_expires>clock_timestamp()
+    AND x.verified#>'{automaticDelivery,version}'='1'::jsonb
+    AND x.verified#>>'{automaticDelivery,evidenceDigest}' ~ '^[0-9a-f]{64}$'
+  FOR UPDATE;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  PERFORM 1 FROM arrival_orders.live_automatic_offer a
+    WHERE a.product=o.product AND a.enabled_at<=clock_timestamp() FOR KEY SHARE;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  pending:=o.checkout_started_at IS NOT NULL AND o.checkout_id IS NULL;
+  IF o.checkout_started_at IS NULL THEN
+    IF o.quote_expires<=clock_timestamp()+interval '15 seconds' THEN RETURN NULL; END IF;
+    UPDATE arrival_orders.orders SET checkout_started_at=clock_timestamp() WHERE id=target;
+  END IF;
+  RETURN jsonb_build_object('id',o.id,'version',o.version,'product',o.product,'checkout_pending',pending,
+    'checkout_id',o.checkout_id,'checkout_url',o.checkout_url);
+END
+$$;
+CREATE FUNCTION arrival_orders.bind_live_automatic_checkout(buyer uuid,target uuid, merchant_checkout text, merchant_url text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE expiry timestamptz;
+BEGIN
+  IF merchant_checkout IS NULL OR merchant_checkout !~ '^ch_[A-Za-z0-9_]{1,117}$' OR merchant_url IS NULL
+  THEN RETURN false; END IF;
+  UPDATE arrival_orders.orders o SET checkout_id=merchant_checkout, checkout_url=merchant_url
+  WHERE o.id=target AND o.owner_id=buyer AND o.state='quoted' AND o.checkout_started_at IS NOT NULL AND o.checkout_id IS NULL
+    AND o.verified#>'{automaticDelivery,version}'='1'::jsonb
+    AND (merchant_url='https://checkout.creem.io/'||merchant_checkout
+      OR merchant_url='https://www.creem.io/checkout/'||o.product||'/'||merchant_checkout)
+    AND EXISTS(SELECT 1 FROM arrival_orders.live_automatic_offer a WHERE a.product=o.product AND a.enabled_at<=o.checkout_started_at)
+  RETURNING o.quote_expires INTO expiry;
+  RETURN FOUND AND expiry>clock_timestamp();
+END
+$$;
+REVOKE ALL ON FUNCTION arrival_orders.reserve_live_automatic_checkout(uuid,uuid),
+  arrival_orders.bind_live_automatic_checkout(uuid,uuid,text,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION arrival_orders.reserve_live_automatic_checkout(uuid,uuid),
+  arrival_orders.bind_live_automatic_checkout(uuid,uuid,text,text) TO goeast_arrival_orders_runtime;
+
 CREATE FUNCTION arrival_orders.claim_live_automatic_delivery()
 RETURNS TABLE(order_id uuid, lease uuid, job jsonb)
 LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$

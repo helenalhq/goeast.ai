@@ -2,6 +2,7 @@ import {readFileSync} from "node:fs";
 import {PGlite} from "@electric-sql/pglite";
 import {afterAll,beforeAll,expect,it} from "vitest";
 import {sql} from "../arrival-order-sql.mjs";
+import {liveAutomaticCheckoutStore} from "../arrival-live-checkout.mjs";
 import {liveAutomaticQuoteStore} from "../arrival-live-quote-store.mjs";
 import {PDFDocument} from "pdf-lib";
 import {liveAutomaticDeliveryStore} from "../arrival-live-automatic-store.mjs";
@@ -110,4 +111,15 @@ it("stores only the approved product under the authenticated owner's idempotency
   expect(await create({...q,attempt:id(16),verified:{...verified,terminal:"T3"}})).toBeNull();
   expect(await rows("select product,currency,state,checkout_id from arrival_orders.orders where id=$1",[result.id]))
     .toEqual([{product:offer,currency:"USD",state:"quoted",checkout_id:null}]);
+  const checkout=liveAutomaticCheckoutStore(async (fn:(c:PGlite)=>Promise<any>)=>fn(db));
+  const url="https://checkout.creem.io/ch_local_store";
+  expect(await checkout.reserve(buyer,result.id)).toBeNull();
+  expect(await checkout.reserve(worker,result.id)).toMatchObject({id:result.id,product:offer,checkout_pending:false,checkout_id:null});
+  expect(await checkout.reserve(worker,result.id)).toMatchObject({checkout_pending:true});
+  expect(await checkout.bind(buyer,result.id,"ch_local_store",url)).toBe(false);
+  expect(await checkout.bind(worker,result.id,"ch_local_store","https://example.test/checkout")).toBe(false);
+  expect(await checkout.bind(worker,result.id,"ch_local_store",url)).toBe(true);
+  expect(await checkout.reserve(worker,result.id)).toMatchObject({checkout_pending:false,checkout_url:url});
+  await rows("update arrival_orders.orders set quote_expires=now()-interval '1 second' where id=$1",[result.id]);
+  expect(await checkout.reserve(worker,result.id)).toBeNull();
 });
