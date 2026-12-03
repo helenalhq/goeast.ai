@@ -201,3 +201,17 @@ it("routes the actual customer quote and checkout endpoints only after the isola
   expect((await arrivalBuyer(request("orders?action=checkout",{id:data.id,acceptedQuote:true}))).status).toBe(503);
   expect((await arrivalBuyer(new Request(api("orders?id="+data.id)))).status).toBe(200);
 });
+
+it("allows the first production cron tick in review standby without claiming readiness",async()=>{
+  const deny=vi.fn(async()=>{throw Error("Review standby must not call a provider");});
+  vi.stubGlobal("fetch",deny);
+  vi.stubEnv("ARRIVAL_ORDERS_LIVE_REPORT_REGISTRY","");
+  await shared.db.exec("reset role; delete from arrival_orders.live_automatic_offer; delete from arrival_orders.live_automatic_runner_health; set role goeast_arrival_orders_runtime");
+  const res=await scheduledTick(new Request("https://"+process.env.VERCEL_URL+"/api/internal/arrival-fulfillment",
+    {headers:{authorization:"Bearer "+process.env.CRON_SECRET}}));
+  expect(res.status).toBe(200);
+  expect(await res.json()).toMatchObject({healthy:false,standby:true,ready:0,paymentRecovered:0,notificationsAccepted:0});
+  expect((await shared.db.query("select * from arrival_orders.live_automatic_release_readiness()")).rows)
+    .toMatchObject([{offer_ready:false,worker_ready:false}]);
+  expect(deny).not.toHaveBeenCalled();
+});

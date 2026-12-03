@@ -454,8 +454,16 @@ export async function arrivalFulfillmentTick(req:Request){
     const ok=worker.run&&!workerFailed&&notificationsAccepted===pending.length&&!!noticeConfig(cfg);
     if(ok&&worker.digest)
       await transaction(cfg,c=>c.query("select arrival_orders.observe_live_automatic_worker($1)",[worker.digest]));
+    // An installed scheduler can be verified before a real offer is approved.
+    // Standby must not count as a sale-ready worker or hide active-offer failures.
+    let standby=false;
+    if(!worker.run&&!workerFailed&&pending.length===0){
+      const gate=await transaction(cfg,c=>one<{offer_ready:boolean}>(c,"select offer_ready from arrival_orders.live_automatic_release_readiness()",[]));
+      standby=gate?.offer_ready===false;
+      if(standby)console.info("[arrival-orders] fulfillment tick: review standby");
+    }
     return json({ready,held,paymentRecovered,expired:worker.expired,notificationsAttempted:pending.length,notificationsAccepted,
-      healthy:!!ok},ok?200:503);
+      healthy:!!ok,standby},ok||standby?200:503);
   }catch{
     console.warn("[arrival-orders] fulfillment scheduler unavailable");
     return error(503);
