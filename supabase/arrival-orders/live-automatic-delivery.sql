@@ -201,6 +201,28 @@ REVOKE ALL ON FUNCTION arrival_orders.reserve_live_automatic_checkout(uuid,uuid)
 GRANT EXECUTE ON FUNCTION arrival_orders.reserve_live_automatic_checkout(uuid,uuid),
   arrival_orders.bind_live_automatic_checkout(uuid,uuid,text,text) TO goeast_arrival_orders_runtime;
 
+-- Reserve one previously bound checkout per tick for independent provider
+-- readback if the signed callback did not arrive. Never create a new checkout.
+ALTER TABLE arrival_orders.orders ADD COLUMN next_automatic_payment_probe_at timestamptz;
+CREATE FUNCTION arrival_orders.claim_live_automatic_payment_probe()
+RETURNS TABLE(order_id uuid, checkout_id text) LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
+  WITH next AS (
+    SELECT o.id FROM arrival_orders.orders o JOIN arrival_orders.live_automatic_offer a ON a.product=o.product
+    WHERE o.state='quoted' AND o.checkout_id IS NOT NULL AND o.transaction_id IS NULL
+      AND o.checkout_started_at BETWEEN statement_timestamp()-interval '24 hours' AND statement_timestamp()-interval '1 minute'
+      AND a.enabled_at<=o.checkout_started_at
+      AND (o.next_automatic_payment_probe_at IS NULL OR o.next_automatic_payment_probe_at<=statement_timestamp())
+      AND o.verified#>'{automaticDelivery,version}'='1'::jsonb
+      AND o.verified#>>'{automaticDelivery,evidenceDigest}' ~ '^[0-9a-f]{64}$'
+    ORDER BY coalesce(o.next_automatic_payment_probe_at,o.checkout_started_at),o.id LIMIT 1
+    FOR UPDATE OF o SKIP LOCKED
+  )
+  UPDATE arrival_orders.orders o SET next_automatic_payment_probe_at=statement_timestamp()+interval '2 minutes'
+  FROM next WHERE o.id=next.id RETURNING o.id,o.checkout_id
+$$;
+REVOKE ALL ON FUNCTION arrival_orders.claim_live_automatic_payment_probe() FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION arrival_orders.claim_live_automatic_payment_probe() TO goeast_arrival_orders_runtime;
+
 CREATE FUNCTION arrival_orders.claim_live_automatic_delivery()
 RETURNS TABLE(order_id uuid, lease uuid, job jsonb)
 LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$

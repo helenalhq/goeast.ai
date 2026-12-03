@@ -35,7 +35,7 @@ beforeAll(async()=>{
   await db.exec("create role anon; create role authenticated; create role service_role; create role goeast_arrival_orders_runtime; create schema auth; create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,banned_until timestamptz,deleted_at timestamptz);");
   for(const f of ["install.sql","notice-retry.sql","buyer-quote-notice.sql","five-city-airports.sql","live-automatic-delivery.sql"])await db.exec(suite(f));
   await db.query("insert into auth.users(id,email,email_confirmed_at) values($1,'buyer@example.test',now()),($2,'other@example.test',now())",[owner,other]);
-  await db.query("insert into arrival_orders.live_automatic_offer(product,enabled_at) values($1,now()-interval '1 minute')",[product]);
+  await db.query("insert into arrival_orders.live_automatic_offer(product,enabled_at) values($1,now()-interval '3 minutes')",[product]);
   await db.exec("set role goeast_arrival_orders_runtime");
   for(const [k,v] of Object.entries({VERCEL_ENV:"production",ARRIVAL_ORDERS_MODE:"live",ARRIVAL_ORDERS_LIVE_APPROVED:"yes",
     ARRIVAL_ORDERS_ORIGIN:root,ARRIVAL_ORDERS_PRODUCT:legacy,ARRIVAL_ORDERS_CREEM_KEY:"creem_local_fixture",
@@ -90,11 +90,11 @@ it("uses one scoped order for quote, checkout, verified payment, actual download
     }
     throw Error("Unmocked external request: "+url);
   }));
-  expect((await webhook("checkout.completed",checkout)).status).toBe(200);
-  expect((await webhook("checkout.completed",checkout)).status).toBe(200);
+  // The provider successfully collected the payment, but no webhook reaches the app.
+  await shared.db.query("update arrival_orders.orders set checkout_started_at=now()-interval '2 minutes' where id=$1",[id]);
   shared.userId=owner;
   const buyer=(suffix="")=>arrivalBuyer(new Request(api("orders?id="+id+suffix)));
-  expect((await (await buyer()).json()).order).toMatchObject({state:"paid",can_checkout:false});
+  expect((await (await buyer()).json()).order).toMatchObject({state:"quoted",can_checkout:false});
   expect((await buyer("&file=pdf")).status).toBe(404);
   const taskSecret="isolated-cron-secret-with-at-least-32-characters";
   const tick=(secret?:string)=>scheduledTick(new Request(root+"/api/internal/arrival-fulfillment",
@@ -104,7 +104,9 @@ it("uses one scoped order for quote, checkout, verified payment, actual download
   expect((await tick("invalid")).status).toBe(404);
   const firstTick=await tick(taskSecret);
   expect(firstTick.status).toBe(503);
-  expect(await firstTick.json()).toMatchObject({ready:1,notificationsAttempted:1,notificationsAccepted:0,expired:0,healthy:false});
+  expect(await firstTick.json()).toMatchObject({paymentRecovered:1,ready:1,notificationsAttempted:1,notificationsAccepted:0,expired:0,healthy:false});
+  // A delayed duplicate callback must not republish the order.
+  expect((await webhook("checkout.completed",checkout)).status).toBe(200);
   expect(await (await tick(taskSecret)).json()).toMatchObject({ready:0,notificationsAccepted:1,expired:0,healthy:true});
   expect(await (await tick(taskSecret)).json()).toMatchObject({ready:0,notificationsAccepted:0,expired:0,healthy:true});
   const pdf=await buyer("&file=pdf"), png=await buyer("&file=png");

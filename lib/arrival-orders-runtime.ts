@@ -380,6 +380,49 @@ async function liveDeliveryWorker(cfg:Config){
   return {expired,digest:source.digest,run:()=>runLiveAutomaticDelivery({...store,registry:source.registry,render:renderLiveArrivalReport})};
 }
 
+async function commitArrivalPayment(cfg:Config,row:Row,checkout:unknown,tx:unknown,paymentScope:Config&{offer?:string},
+  authorized:(c:PoolClient)=>Promise<boolean>,signedCallback:boolean){
+  const txn=(tx as {id?:string}|null)?.id;
+  if(!providerId(txn,"tran_"))throw Error("Missing payment");
+  return transaction(cfg,async c=>{
+    // Serialize settlement with the existing signed refund/dispute and publication paths.
+    await c.query(sql.lockPayment,[txn]);
+    const latest=await one<Row>(c,sql.lock,[row.id]);
+    if(!latest||latest.state!=="quoted")return false;
+    if(!await authorized(c))throw Error("Automatic payment route changed");
+    const paid=verifyPaid(latest,checkout,tx,paymentScope);
+    if(!paid){
+      const ch=checkout as {status?:string}, t=tx as {status?:string};
+      if(!signedCallback||ch.status!=="completed"||t.status==="pending")throw Error("Arrival payment not independently verified");
+      await c.query(sql.hold,[row.id]);
+      return false;
+    }
+    const blocked=await one(c,sql.getBlock,[txn]);
+    const changed=await one(c,sql.markPaid,[row.id,paid.order,paid.transaction,paid.paidAt,paid.gross,blocked?"revoked":paid.late?"held":"paid"]);
+    if(!changed||blocked||paid.late)return false;
+    await c.query(sql.enqueueNotice,[row.id,"paid"]);
+    return true;
+  });
+}
+
+async function recoverAutomaticPayment(cfg:Config){
+  const probe=await transaction(cfg,c=>one<{order_id:string;checkout_id:string}>(c,
+    "select * from arrival_orders.claim_live_automatic_payment_probe()",[]));
+  if(!probe||!isId(probe.order_id)||!providerId(probe.checkout_id,"ch_"))return false;
+  const row=await transaction(cfg,c=>one<Row>(c,sql.byId,[probe.order_id]));
+  if(!row||row.state!=="quoted"||row.checkout_id!==probe.checkout_id||row.product===cfg.product)return false;
+  const checkout=await provider(cfg,"checkouts?checkout_id="+encodeURIComponent(probe.checkout_id));
+  if(checkout?.status==="pending")return false;
+  if(checkout?.status!=="completed"||checkout.id!==probe.checkout_id)return false;
+  const txn=checkout.order?.transaction;
+  if(!providerId(txn,"tran_"))throw Error("Missing checkout transaction");
+  const tx=await provider(cfg,"transactions?transaction_id="+encodeURIComponent(txn));
+  if(tx?.id===txn&&tx.status==="pending")return false;
+  if(tx?.id!==txn)throw Error("Mismatched checkout transaction");
+  return commitArrivalPayment(cfg,row,checkout,tx,{...cfg,product:row.product,offer:LIVE_AUTOMATIC_OFFER},async c=>
+    (await one<{allowed:boolean}>(c,"select arrival_orders.live_automatic_payment_allowed($1,$2) as allowed",[row.id,row.product]))?.allowed===true,false);
+}
+
 // Valid scheduler credentials do not authorize checkout, product changes, or refunds.
 export async function arrivalFulfillmentTick(req:Request){
   const url=new URL(req.url), secret=process.env.CRON_SECRET??"";
@@ -389,7 +432,8 @@ export async function arrivalFulfillmentTick(req:Request){
   if(cfg?.mode!=="live")return error(404);
   try{
     const worker=await liveDeliveryWorker(cfg);
-    let ready=0,held=0,workerFailed=false;
+    let ready=0,held=0,workerFailed=false,paymentRecovered=0;
+    try{if(await recoverAutomaticPayment(cfg))paymentRecovered++;}catch{workerFailed=true;}
     if(worker.run)for(let i=0;i<3;i++){
       try{
         const state=await worker.run();
@@ -406,7 +450,7 @@ export async function arrivalFulfillmentTick(req:Request){
     const ok=worker.run&&!workerFailed&&notificationsAccepted===pending.length&&!!noticeConfig(cfg);
     if(ok&&worker.digest)
       await transaction(cfg,c=>c.query("select arrival_orders.observe_live_automatic_worker($1)",[worker.digest]));
-    return json({ready,held,expired:worker.expired,notificationsAttempted:pending.length,notificationsAccepted,
+    return json({ready,held,paymentRecovered,expired:worker.expired,notificationsAttempted:pending.length,notificationsAccepted,
       healthy:!!ok},ok?200:503);
   }catch{
     console.warn("[arrival-orders] fulfillment scheduler unavailable");
@@ -540,24 +584,8 @@ export async function arrivalWebhook(req:Request){
     const txn=checkout?.order?.transaction;
     if(!providerId(txn,"tran_")||txn!==object.order?.transaction||checkout.order.id!==object.order?.id) return error(503);
     const tx=await provider(cfg,"transactions?transaction_id="+encodeURIComponent(txn));
-    const shouldNotify=await transaction(cfg,async c=>{
-      // Serializes paid transitions with a refund/dispute arriving before, during or after payment.
-      await c.query(sql.lockPayment,[txn]);
-      const latest=await one<Row>(c,sql.lock,[row.id]);
-      if(!latest||latest.state!=="quoted") return;
-      if(!await autoAuthorized(c))throw new Error("Automatic payment route changed");
-      const paid=verifyPaid(latest,checkout,tx,paymentScope);
-      if(!paid){
-        if(checkout.status!=="completed"||tx.id!==txn||tx.status==="pending") throw new Error("Arrival payment is not settled");
-        await c.query(sql.hold,[row.id]);
-        return;
-      }
-      const blocked=await one(c,sql.getBlock,[txn]);
-      const changed=await one(c,sql.markPaid,[row.id,paid.order,paid.transaction,paid.paidAt,paid.gross,blocked?"revoked":paid.late?"held":"paid"]);
-      if(!changed||blocked||paid.late) return false;
-      await c.query(sql.enqueueNotice,[row.id,"paid"]);
-      return true;
-    });
+    if(tx?.id!==txn)return error(503);
+    const shouldNotify=await commitArrivalPayment(cfg,row,checkout,tx,paymentScope,autoAuthorized,true);
     if(shouldNotify) await tryNotice(cfg,row.id,"paid");
     return json({received:true});
   } catch{console.warn("[arrival-orders] webhook operation failed");return error(503);}
