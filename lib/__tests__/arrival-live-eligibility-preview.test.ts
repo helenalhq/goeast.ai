@@ -49,3 +49,13 @@ it.each([
   expect(await (await probe(obs)).json()).toMatchObject({state:"eligible",checkoutAllowed:false,snapshot:{airport,terminal,flight,branch}});
   expect(await (await probe({...obs,terminal:airport==="TFU"?"T2":"T1"})).json()).toMatchObject({state:"hold",checkoutAllowed:false});
 });
+
+it("selects a separately reviewed CAN T2 ride for the same hotel and still holds late exits",async()=>{
+  const clock=()=>new Date("2026-12-03T07:10:00Z");
+  const flight={kind:"date_specific",flight:"SQ850",operatingFlight:"SQ850",origin:"SIN",airport:"CAN",date:"2026-12-05",
+    localTime:"12:10",terminal:"T2",status:"scheduled",source:{name:"FlightByte",url:"https://flightbyte.dev/docs/flights",checkedAt:clock().toISOString()}};
+  const probe=(f:unknown)=>arrivalEligibilityPreview(post("eligibilityCase=can-new"),{...deps,now:clock,lookup:async()=>({kind:"verified",flight:f})});
+  expect(await (await probe(flight)).json()).toMatchObject({state:"eligible",checkoutAllowed:false,
+    snapshot:{terminal:"T2",routeId:"can-t2-signed-gtc-taxi",branch:"ihg-guhgh"}});
+  expect(await (await probe({...flight,localTime:"20:00"})).json()).toEqual({state:"hold",reason:"route_unverified",checkoutAllowed:false});
+});
