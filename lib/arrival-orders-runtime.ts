@@ -13,7 +13,7 @@ import { createClient } from "./supabase/server";
 import { ARRIVAL_PREVIEW_EMAIL, arrivalPreviewAuthOptions, arrivalPreviewRequest, createArrivalPreviewClient } from "./arrival-preview-auth";
 import { checkoutMetadata, isCreemMode, isId, normalizeTrip, OFFER, PRICE_CENTS, providerId, packetTemplate, reportTrip, returnUrl, shanghaiDay, signedEvent, validateQuote, verifyCheckout, verifyFreshEvidence, verifyPacket } from "./arrival-order-binding.mjs";
 import { sql } from "./arrival-order-sql.mjs";
-import { bindPreviewEvidence, currentPreviewEvidenceQuote, hasBoundPreviewOrderEvidence } from "./arrival-preview-evidence-packet.mjs";
+import { bindPreviewEvidence, checkPreviewEvidenceSettlement, currentPreviewEvidenceQuote, hasBoundPreviewOrderEvidence } from "./arrival-preview-evidence-packet.mjs";
 import { checkPreviewOrderEvidence, previewRealCheckoutBlocked, previewRealOrder } from "./arrival-preview-order-evidence.mjs";
 import airports from "./arrival-airports.json";
 import { ARRIVAL_LIVE_PRODUCT, arrivalIntakeOpen, arrivalNoticeSettings } from "./arrival-live-release";
@@ -325,7 +325,7 @@ export async function arrivalBuyer(req:Request){
            !allowAutomaticPreview(process.env)||!isId(id)||url.searchParams.has("file")) return error(404);
         const row=await transaction(cfg,c=>one<Row>(c,sql.byId,[id]));
         if(!row||row.owner_id!==owner||row.state!=="quoted"||row.product!==cfg.product||!hasBoundPreviewOrderEvidence(row)) return error(404);
-        const found=await fetchBoundPreviewPayment(row,cfg,path=>provider(cfg,path));
+        const found=await fetchBoundPreviewPayment(row,cfg,(path:string)=>provider(cfg,path));
         const checkout=found.checkout, tx=found.tx, order=checkout?.order;
         if(found.kind!=="candidate"||!order||!tx) return json({stage:found.kind});
         const currency=(value:unknown)=>typeof value==="string"&&/^[A-Z]{3}$/.test(value)?value:null;
