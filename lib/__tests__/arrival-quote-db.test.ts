@@ -13,6 +13,8 @@ const claim=async (quoteId:string,buyer:string,expiry:string)=>{
 };
 beforeAll(async()=>{
   await db.exec("create schema arrival_auto_preview; create role goeast_arrival_orders_runtime; create role authenticated; create role anon; create role service_role; grant usage on schema arrival_auto_preview to goeast_arrival_orders_runtime, authenticated;");
+  await db.exec("create role goeast_arrival_preview_worker;");
+  await db.exec(readFileSync("supabase/arrival-autodelivery-preview/flightbyte-quota.sql","utf8"));
   await db.exec(readFileSync("supabase/arrival-autodelivery-preview/draft-quote-claim.sql","utf8"));
 },15000);
 afterAll(async()=>{await db.close();});

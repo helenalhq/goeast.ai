@@ -1,6 +1,14 @@
 -- Development contract for the isolated Preview database. Do not install in production.
 -- A successful claim is only a no-payment rehearsal. Never use this table as a payable orders ledger.
 BEGIN;
+DO $scope$
+BEGIN
+  IF to_regclass('arrival_auto_preview.flightbyte_probe_budget') IS NULL
+     OR to_regprocedure('arrival_auto_preview.reserve_flightbyte_probe()') IS NULL
+  THEN RAISE EXCEPTION 'Expected the established isolated GoEast Preview database';
+  END IF;
+END;
+$scope$;
 CREATE TABLE arrival_auto_preview.draft_quote_claims (
   quote_id uuid PRIMARY KEY,
   buyer_id uuid NOT NULL,
