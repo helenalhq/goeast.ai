@@ -193,6 +193,11 @@ export async function arrivalPageAccess(host:string|null){
   const user=await buyer(cfg), live=user?await liveAutomaticAccess(cfg):null;
   return {test:cfg.mode==="test",intakeOpen:legacyNewOrdersOpen(cfg)||live?.quoteOpen===true,buyer:user,fiveCity:!!live||multiAirportIntake(cfg.mode)};
 }
+export async function arrivalPublicOrderingOpen(host:string|null){
+  if(host!=="www.goeast.ai")return false;
+  const cfg=config();
+  return cfg?.mode==="live"&&(await liveAutomaticAccess(cfg))?.quoteOpen===true;
+}
 function liveRegistry(){
   const raw=process.env.ARRIVAL_ORDERS_LIVE_REPORT_REGISTRY;
   if(!raw||raw.length>75_000)return null;

@@ -20,7 +20,7 @@ export default function ArrivalHomeHero({fiveCity=false, orderingClosed=false}:{
         </div>
 
         <section aria-labelledby="arrival-home-offer-title" className="min-w-0 rounded-2xl border border-[#d9e6df] bg-[#f7fbf8] p-5 text-[#12352e] shadow-lg sm:p-6">
-          <p className="inline-flex rounded-full bg-[#dcefe6] px-3 py-1 text-xs font-bold text-[#164a3d]">{orderingClosed?"Free guides · five cities":fiveCity?"Five cities · eight airports":"Shanghai Pudong (PVG) only"}</p>
+          <p className="inline-flex rounded-full bg-[#dcefe6] px-3 py-1 text-xs font-bold text-[#164a3d]">{orderingClosed?"Free guides · five cities":fiveCity?"Selected routes · five cities":"Shanghai Pudong (PVG) only"}</p>
           <h2 id="arrival-home-offer-title" className="mt-3 text-xl font-bold tracking-tight sm:text-2xl">Your personalized arrival report</h2>
           <p className="mt-2 text-sm leading-relaxed text-[#334e46]">For your flight and hotel: a recommended route, an offline backup, and a Chinese address card for your driver.</p>
           <p className="mt-3 flex flex-wrap items-baseline gap-x-2 text-sm">

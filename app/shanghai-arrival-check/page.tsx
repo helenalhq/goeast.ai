@@ -1,11 +1,14 @@
 import ArrivalCoverageLink from "@/components/arrival-coverage-link";
 import { ARRIVAL_HUB, SHANGHAI_SAMPLE, arrivalMetadata, cityArrivalPath } from "@/lib/arrival-guides";
 import Link from "next/link";
+import { headers } from "next/headers";
+import { arrivalPublicOrderingOpen } from "@/lib/arrival-orders-runtime";
+import { ARRIVAL_ORDER_PATH } from "@/lib/arrival-live-release";
 import SampleExperience, { SampleTrigger } from "./sample-dialog";
 import styles from "./arrival.module.css";
 
 export function generateMetadata() {
-  return arrivalMetadata(SHANGHAI_SAMPLE,"China Arrival Check | Airport-to-Hotel Guides and Report Samples","Read free airport guides for Shanghai, Beijing, Guangzhou, Chongqing and Chengdu, or explore a sample arrival report. Paid orders are not open.");
+  return arrivalMetadata(SHANGHAI_SAMPLE,"China Arrival Check | Airport-to-Hotel Guides and Report Samples","Read free airport guides for Shanghai, Beijing, Guangzhou, Chongqing and Chengdu, or explore a sample arrival report. Check whether your itinerary qualifies.");
 }
 
 const contents = [
@@ -16,7 +19,8 @@ const contents = [
 
 export const dynamic = "force-dynamic";
 
-export default function ArrivalPage() {
+export default async function ArrivalPage() {
+  const orderingOpen=await arrivalPublicOrderingOpen((await headers()).get("host"));
   return (
     <div className={styles.shell}>
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:space-y-8 sm:px-6 sm:py-10">
@@ -29,9 +33,10 @@ export default function ArrivalPage() {
               <p className="mt-3 text-sm text-[#e0eeec]">Free guides: Shanghai (PVG, SHA), Beijing (PEK, PKX), Guangzhou (CAN), Chongqing (CKG), and Chengdu (TFU, CTU).</p>
               <p className="mt-2 text-sm text-[#e0eeec]">Don’t see your destination? <ArrivalCoverageLink className="font-semibold text-white underline underline-offset-4" /></p>
               <p className="mt-5 text-2xl font-bold text-white">US$12.90 <span className="text-sm font-normal text-[#d1e4e0]">per trip · one-time price, no subscription</span></p>
-              <p className="mt-1.5 text-sm text-[#e0eeec]">Paid reports are not available to order. The samples and airport guides are free.</p>
+              <p className="mt-1.5 text-sm text-[#e0eeec]">{orderingOpen?"Check your itinerary for free. Only verified flights and covered hotel routes can proceed to payment.":"Paid reports are not available to order. The samples and airport guides are free."}</p>
               <div className="mt-5 flex flex-wrap gap-3">
-                <SampleTrigger className={styles.heroPrimary}>See the free sample</SampleTrigger>
+                {orderingOpen&&<Link href={ARRIVAL_ORDER_PATH} className={styles.heroPrimary}>Check my itinerary</Link>}
+                <SampleTrigger className={orderingOpen?styles.secondary:styles.heroPrimary}>See the free sample</SampleTrigger>
                 <a href="#how-it-works" className={styles.secondary}>How it works</a>
                 <Link href={ARRIVAL_HUB} className={styles.secondary}>Browse the free airport guides</Link>
               </div>
@@ -57,12 +62,16 @@ export default function ArrivalPage() {
           </div>
         </section>
         <section id="how-it-works" aria-labelledby="steps" className="rounded-2xl border border-[#dce6e4] bg-white p-5 sm:p-7">
-          <h2 id="steps" className="text-2xl font-bold tracking-tight">What the sample shows</h2>
-          <ol className="mt-4 list-decimal space-y-2 pl-5 text-[#425d63]">
+          <h2 id="steps" className="text-2xl font-bold tracking-tight">{orderingOpen?"How ordering works":"What the sample shows"}</h2>
+          {orderingOpen?<ol className="mt-4 list-decimal space-y-2 pl-5 text-[#425d63]">
+            <li>Sign in and enter your arrival date, flight, airport and hotel.</li>
+            <li>If we can verify your arrival and ground route, review the price and pay only if you want the report.</li>
+            <li>Download the PDF and address card when the order is ready.</li>
+          </ol>:<ol className="mt-4 list-decimal space-y-2 pl-5 text-[#425d63]">
             <li>See how the arrival time, terminal and hotel change the suggested route.</li>
             <li>Compare the main route with a backup for late arrivals or no signal.</li>
             <li>See what an offline PDF and a Chinese hotel address card would include.</li>
-          </ol>
+          </ol>}
           <p className="mt-4 text-sm text-[#425d63]">This is an information service. It does not book rides, track flights live, or guarantee a transport schedule or payment method.</p>
         </section>
         <section aria-labelledby="support" className="rounded-2xl border border-[#dce6e4] bg-white p-5 sm:p-7">

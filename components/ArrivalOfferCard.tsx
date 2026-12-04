@@ -21,7 +21,7 @@ export default function ArrivalOfferCard({ placement, fiveCity=false, orderingCl
     <section aria-labelledby={title} className="mb-12">
       <div className="grid items-center gap-6 rounded-2xl bg-[#143b35] p-5 text-white sm:p-7 md:grid-cols-[minmax(0,1fr)_auto] md:gap-10">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[.14em] text-[#b8ebd8]">{orderingClosed?"Free airport guides · five cities":fiveCity?"Travel to China · Five cities and eight airports":"Travel to China · Shanghai Pudong (PVG)"}</p>
+          <p className="text-xs font-bold uppercase tracking-[.14em] text-[#b8ebd8]">{orderingClosed?"Free airport guides · five cities":fiveCity?"Travel to China · Selected routes in five cities":"Travel to China · Shanghai Pudong (PVG)"}</p>
           <h2 id={title} className="mt-2 text-balance text-2xl font-bold tracking-tight sm:text-3xl">{offer}</h2>
           <p className="mt-2 max-w-xl text-pretty text-sm leading-relaxed text-[#e2efec] sm:text-base">
             A personalized airport-to-hotel plan for your flight and hotel. Get a primary route, an offline backup, and a Chinese address card you can show your driver.
@@ -34,7 +34,7 @@ export default function ArrivalOfferCard({ placement, fiveCity=false, orderingCl
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 md:max-w-60 md:flex-col md:items-stretch">
           <Link href={SHANGHAI_SAMPLE} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#d3f4e7] px-4 py-2.5 text-center text-sm font-bold text-[#12372f] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
-            See report details <span aria-hidden="true">→</span>
+            {orderingClosed?"See report details":"Check report eligibility"} <span aria-hidden="true">→</span>
           </Link>
           <Link href={SHANGHAI_SAMPLE + "#examples"} className="inline-flex min-h-11 items-center justify-center px-1 text-center text-sm font-semibold text-white underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
             View free samples
