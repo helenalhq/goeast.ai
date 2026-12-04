@@ -31,3 +31,27 @@ it("rejects unverified, stale, mismatched or wrong-property inputs without savin
   expect(await issueLiveArrivalQuote(request,ctx)).toMatchObject({state:"hold",checkoutAllowed:false});
   expect(ctx.lookup).not.toHaveBeenCalled();
 });
+
+it("allows eight minutes to pay on fresh evidence and still reserves two minutes for delivery",async()=>{
+  const ctx=context();
+  expect((await issueLiveArrivalQuote(request,ctx)).state).toBe("quoted");
+  expect(ctx.save).toHaveBeenCalledWith(expect.objectContaining({
+    quoteExpires:new Date(+at+8*60_000).toISOString(),dueAt:new Date(+at+10*60_000).toISOString()
+  }));
+});
+it("shortens checkout for older flight evidence, and stops quoting below three minutes",async()=>{
+  const older=context();
+  older.lookup.mockResolvedValue({...flight,source:{...flight.source,checkedAt:new Date(+at-8*60_000).toISOString()}});
+  expect((await issueLiveArrivalQuote(request,older)).state).toBe("quoted");
+  expect(older.save).toHaveBeenCalledWith(expect.objectContaining({
+    quoteExpires:new Date(+at+5*60_000).toISOString(),dueAt:new Date(+at+7*60_000).toISOString()
+  }));
+  const minimum=context();
+  minimum.lookup.mockResolvedValue({...flight,source:{...flight.source,checkedAt:new Date(+at-10*60_000).toISOString()}});
+  expect((await issueLiveArrivalQuote(request,minimum)).state).toBe("quoted");
+  expect(minimum.save).toHaveBeenCalledWith(expect.objectContaining({quoteExpires:new Date(+at+3*60_000).toISOString()}));
+  const tooShort=context();
+  tooShort.lookup.mockResolvedValue({...flight,source:{...flight.source,checkedAt:new Date(+at-10*60_000-1).toISOString()}});
+  expect(await issueLiveArrivalQuote(request,tooShort)).toMatchObject({state:"hold",reason:"flight_stale",checkoutAllowed:false});
+  expect(tooShort.save).not.toHaveBeenCalled();
+});

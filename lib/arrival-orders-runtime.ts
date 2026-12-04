@@ -99,7 +99,7 @@ async function one<T extends QueryResultRow>(client:PoolClient,statement:string,
   return (await client.query<T>(statement,values)).rows[0]??null;
 }
 
-type NoticeStage="quote"|"paid"|"buyer_quote"|"buyer_ready";
+type NoticeStage="quote"|"paid"|"buyer_quote"|"buyer_ready"|"paid_held";
 const verifiedMailbox=/^[^\s@<>]+@[^\s@<>]+$/;
 function noticeConfig(cfg:Config){
   return arrivalNoticeSettings(cfg.mode,cfg.origin);
@@ -122,7 +122,7 @@ async function tryNotice(cfg:Config,id:string,stage:NoticeStage){
   if(!delivery) return false;
   try {
     if(stage==="buyer_quote"&&!legacyNewOrdersOpen(cfg)) return false;
-    if(stage==="buyer_ready"&&cfg.mode!=="live") return false;
+    if((stage==="buyer_ready"||stage==="paid_held")&&cfg.mode!=="live") return false;
     const claim=await transaction(cfg,async c=>{
       const row=await one<{attempts:number}>(c,sql.claimNotice,[id,stage]);
       if(!row) return null;
@@ -152,6 +152,9 @@ async function tryNotice(cfg:Config,id:string,stage:NoticeStage){
         receipt=await sendNotice(delivery,"Your GoEast Arrival Check is ready",
           "Your arrival report and offline address card are ready. Sign in with the account you used to order:\n\n"+link,key,claim.recipient);
       }
+    }else if(stage==="paid_held"){
+      receipt=await sendNotice(delivery,delivery.prefix+" Payment needs review "+id,
+        "GoEast recorded a verified payment but could not automatically deliver the report. Check this order in the protected order queue. Do not request a second payment. Verify payment and refund status in Creem before taking action.",key);
     }else{
       receipt=await sendNotice(delivery,delivery.prefix+" "+(stage==="quote"?"Quote":"Paid")+" "+id,
         "Internal GoEast "+delivery.mode+" notice. Verify the order ID and stage against the protected order queue.",key);
@@ -451,23 +454,27 @@ export async function arrivalFulfillmentTick(req:Request){
         if(state==="held")held++;
       }catch{workerFailed=true;}
     }
-    // Limit this scheduler to buyer completion notices. Legacy/manual notices
-    // still use their old path. An expired registry does not suppress ready mail.
-    const pending=await transaction(cfg,async c=>(await c.query<{order_id:string}>(sql.listReadyNotices)).rows);
-    let notificationsAccepted=0;
+    // Legacy/manual notices keep their old path. An expired registry does not suppress these notices.
+    const {pending,heldPayments}=await transaction(cfg,async c=>({
+      pending:(await c.query<{order_id:string}>(sql.listReadyNotices)).rows,
+      heldPayments:(await c.query<{order_id:string}>(sql.listHeldPaymentNotices)).rows,
+    }));
+    let notificationsAccepted=0, heldPaymentNotificationsAccepted=0;
+    for(const row of heldPayments)if(await tryNotice(cfg,row.order_id,"paid_held"))heldPaymentNotificationsAccepted++;
     for(const row of pending)if(await tryNotice(cfg,row.order_id,"buyer_ready"))notificationsAccepted++;
-    const ok=worker.run&&!workerFailed&&notificationsAccepted===pending.length&&!!noticeConfig(cfg);
+    const ok=worker.run&&!workerFailed&&notificationsAccepted===pending.length&&heldPaymentNotificationsAccepted===heldPayments.length&&!!noticeConfig(cfg);
     if(ok&&worker.digest)
       await transaction(cfg,c=>c.query("select arrival_orders.observe_live_automatic_worker($1)",[worker.digest]));
     // An installed scheduler can be verified before a real offer is approved.
     // Standby must not count as a sale-ready worker or hide active-offer failures.
     let standby=false;
-    if(!worker.run&&!workerFailed&&pending.length===0){
+    if(!worker.run&&!workerFailed&&pending.length===0&&heldPayments.length===0){
       const gate=await transaction(cfg,c=>one<{offer_ready:boolean}>(c,"select offer_ready from arrival_orders.live_automatic_release_readiness()",[]));
       standby=gate?.offer_ready===false;
       if(standby)console.info("[arrival-orders] fulfillment tick: review standby");
     }
     return json({ready,held,paymentRecovered,expired:worker.expired,notificationsAttempted:pending.length,notificationsAccepted,
+      heldPaymentNotificationsAttempted:heldPayments.length,heldPaymentNotificationsAccepted,
       healthy:!!ok,standby},ok||standby?200:503);
   }catch{
     console.warn("[arrival-orders] fulfillment scheduler unavailable");
