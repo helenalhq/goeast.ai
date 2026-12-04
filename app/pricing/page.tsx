@@ -1,4 +1,5 @@
-import { arrivalFiveCityVisible } from "@/lib/arrival-orders-runtime";
+import { arrivalFiveCityVisible, arrivalPublicOrderingOpen } from "@/lib/arrival-orders-runtime";
+import { headers } from "next/headers";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getSiteConfig } from "@/lib/config";
@@ -21,11 +22,12 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Pricing — GoEast.ai",
   description:
-    "Compare GoEast.ai pricing: free airport guides, an arrival report priced at US$12.90 per trip (orders not open), and separate philosophy plans.",
+    "Compare GoEast.ai pricing: free airport guides, an arrival report priced at US$12.90 per trip for eligible trips, and separate philosophy plans.",
   alternates: { canonical: "/pricing" },
 };
 
-export default function PricingPage() {
+export default async function PricingPage() {
+  const orderingOpen=await arrivalPublicOrderingOpen((await headers()).get("host"));
   const config = getSiteConfig();
   const fiveCity = arrivalFiveCityVisible();
 
@@ -52,7 +54,7 @@ export default function PricingPage() {
           name: "Pricing",
           url: "https://www.goeast.ai/pricing",
           description:
-            "Compare GoEast.ai pricing: free airport guides, an arrival report priced at US$12.90 per trip (orders not open), and separate philosophy plans.",
+            orderingOpen?"Free airport guides and a US$12.90 arrival report for eligible trips.":"Free airport guides and sample arrival reports. Paid arrival orders are not open.",
         }}
       />
 
@@ -61,11 +63,11 @@ export default function PricingPage() {
           Simple, transparent pricing
         </h1>
         <p className="text-warm max-w-xl mx-auto">
-          The airport guides for five cities are free. The personalized report is not available to order.
+          {orderingOpen?"The airport guides for five cities are free. Check whether your trip qualifies for a personalized report before paying.":"The airport guides for five cities are free. The personalized report is not available to order."}
         </p>
       </div>
 
-      <ArrivalOfferCard placement="pricing" fiveCity={fiveCity} orderingClosed />
+      <ArrivalOfferCard placement="pricing" fiveCity={fiveCity} orderingClosed={!orderingOpen} />
 
       <h2 className="mb-5 text-2xl font-bold text-ink">Chinese philosophy plans</h2>
       <div className="grid md:grid-cols-2 gap-6 mb-12">
