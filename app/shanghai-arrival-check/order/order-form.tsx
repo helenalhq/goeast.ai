@@ -127,7 +127,7 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
       {order?.state==="quoted" && (order.quote_expires&&order.can_checkout?<>
         <p className="mb-2">US$ {(order.subtotal/100).toFixed(2)} once. Any applicable tax is shown at checkout. Quote expires {formatTime(order.quote_expires)}.</p>
         <label className="mb-4 flex items-center gap-2"><input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/> I confirm this itinerary and delivery time.</label>
-        <button className={button} disabled={!confirm||busy} onClick={()=>void post(api+"?action=checkout",{id,acceptedQuote:true})}>Continue to checkout</button>
+        <button className={button} disabled={!confirm||busy} onClick={()=>void post(api+"?action=checkout",{id,acceptedQuote:true})}>Continue to secure payment</button>
       </>:<p>{intakeOpen?"This quote expired. Contact support for a new quote. Do not reuse a checkout link.":"Checkout is paused. Please do not use a previously opened checkout link."}</p>)}
       {order?.state==="ready"&&<div className="flex flex-wrap gap-4">
         <a className="underline" href={api+"?id="+id+"&file=pdf"}>Download your PDF</a>
@@ -163,7 +163,7 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
             <label key={value} className="flex min-h-10 items-center gap-2"><input type="checkbox" name="preferences" value={value}/>{label}</label>)}
         </fieldset>
         <div className="my-5 flex items-start gap-2"><input id="arrival-terms" type="checkbox" name="terms" required/><div><label htmlFor="arrival-terms">I agree that GoEast may use these details to prepare my quote and report.</label>{" "}<a href="/privacy" className="underline">Privacy</a>{" · "}<a href="/terms" className="underline">Terms</a></div></div>
-        <button className={button} disabled={busy||intakeConflict}>Submit trip for review</button>
+        <button className={button} disabled={busy||intakeConflict}>Check my itinerary for free</button>
         {intakeConflict&&<button type="button" className="mt-3 block min-h-11 underline" onClick={()=>{
           clearAttempt();setIntakeConflict(false);setFailure("Ready for a separate order. Review the new itinerary before submitting.");
         }}>Start a separate submission</button>}

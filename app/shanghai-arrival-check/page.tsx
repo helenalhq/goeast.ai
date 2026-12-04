@@ -33,9 +33,10 @@ export default async function ArrivalPage() {
               <p className="mt-3 text-sm text-[#e0eeec]">Free guides: Shanghai (PVG, SHA), Beijing (PEK, PKX), Guangzhou (CAN), Chongqing (CKG), and Chengdu (TFU, CTU).</p>
               <p className="mt-2 text-sm text-[#e0eeec]">Don’t see your destination? <ArrivalCoverageLink className="font-semibold text-white underline underline-offset-4" /></p>
               <p className="mt-5 text-2xl font-bold text-white">US$12.90 <span className="text-sm font-normal text-[#d1e4e0]">per trip · one-time price, no subscription</span></p>
-              <p className="mt-1.5 text-sm text-[#e0eeec]">{orderingOpen?"Check your itinerary for free. Only verified flights and covered hotel routes can proceed to payment.":"Paid reports are not available to order. The samples and airport guides are free."}</p>
+              <p className="mt-1.5 text-sm text-[#e0eeec]">{orderingOpen?"Paid reports cover selected routes in Beijing, Shanghai, Guangzhou, Chongqing and Chengdu. Only verified flights and covered hotel routes can proceed to payment.":"Paid reports are not available to order. The samples and airport guides are free."}</p>
+              {orderingOpen&&<p className="mt-2 text-sm text-[#e0eeec]">Sign in to check your flight and hotel. No payment details needed for the check.</p>}
               <div className="mt-5 flex flex-wrap gap-3">
-                {orderingOpen&&<Link href={ARRIVAL_ORDER_PATH} className={styles.heroPrimary}>Check my itinerary</Link>}
+                {orderingOpen&&<Link href={ARRIVAL_ORDER_PATH} className={styles.heroPrimary}>Check my trip for free</Link>}
                 <SampleTrigger className={orderingOpen?styles.secondary:styles.heroPrimary}>See the free sample</SampleTrigger>
                 <a href="#how-it-works" className={styles.secondary}>How it works</a>
                 <Link href={ARRIVAL_HUB} className={styles.secondary}>Browse the free airport guides</Link>

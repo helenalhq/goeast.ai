@@ -16,7 +16,7 @@ it("requires explicit itinerary confirmation before starting checkout",async()=>
   vi.stubGlobal("fetch",fetcher);
   render(<OrderForm id={id}/>);
   await screen.findByText("Park Hyatt Shanghai");
-  const pay=screen.getByRole("button",{name:"Continue to checkout"}) as HTMLButtonElement;
+  const pay=screen.getByRole("button",{name:"Continue to secure payment"}) as HTMLButtonElement;
   expect(pay.disabled).toBe(true);
   fireEvent.click(screen.getByRole("checkbox",{name:/I confirm/}));
   expect(pay.disabled).toBe(false);
@@ -52,7 +52,7 @@ it("keeps the same opaque intake key through a failed response and page remount"
     fireEvent.change(screen.getByLabelText(/flight number/i),{target:{value:"DX118"}});
     fireEvent.change(screen.getByLabelText(/full hotel name/i),{target:{value:"Park Hyatt Shanghai"}});
     fireEvent.click(screen.getByRole("checkbox",{name:/I agree/}));
-    fireEvent.click(screen.getByRole("button",{name:/submit trip/i}));
+    fireEvent.click(screen.getByRole("button",{name:/check my itinerary for free/i}));
     await screen.findByRole("alert");
     ui.unmount();
   }
@@ -73,7 +73,7 @@ it("gives a signed-in return link and refreshes a pending quote when the visitor
     expect(screen.getByRole("link",{name:"Order link"}).getAttribute("href")).toBe("/shanghai-arrival-check/order?id="+id);
     expect(screen.getByRole("link",{name:/contact support/i}).getAttribute("href")).toBe("mailto:help@goeast.ai");
     fireEvent(document,new Event("visibilitychange"));
-    const checkout=await screen.findByRole("button",{name:"Continue to checkout"});
+    const checkout=await screen.findByRole("button",{name:"Continue to secure payment"});
     expect((checkout as HTMLButtonElement).disabled).toBe(true);
     expect(fetcher).toHaveBeenCalledTimes(2);
   } finally {vi.restoreAllMocks();}
@@ -93,7 +93,7 @@ it("posts the exact selected airport rather than falling back to Pudong",async()
   fireEvent.change(screen.getByLabelText(/flight number/i),{target:{value:"ZZ0001"}});
   fireEvent.change(screen.getByLabelText(/full hotel name/i),{target:{value:"Fictional Beijing Hotel"}});
   fireEvent.click(screen.getByRole("checkbox",{name:/I agree/}));
-  fireEvent.click(screen.getByRole("button",{name:/submit trip/i}));
+  fireEvent.click(screen.getByRole("button",{name:/check my itinerary for free/i}));
   await screen.findByRole("alert");
   const post=fetcher.mock.calls.find(([,options])=>options?.method==="POST");
   expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({airport:"PKX",date:"2026-12-09"});

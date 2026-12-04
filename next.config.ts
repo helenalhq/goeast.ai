@@ -11,6 +11,12 @@ const nextConfig: NextConfig = {
         destination: "https://www.goeast.ai/:path*",
         permanent: true,
       },
+      // Move only the public landing page; keep order links, logins and payment returns intact.
+      {
+        source: "/shanghai-arrival-check",
+        destination: "/china-arrival-check",
+        permanent: true,
+      },
     ];
   },
 };

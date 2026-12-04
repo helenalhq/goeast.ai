@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const ARRIVAL_HUB = "/china-arrival-guide";
-export const SHANGHAI_SAMPLE = "/shanghai-arrival-check";
+export const SHANGHAI_SAMPLE = "/china-arrival-check";
 export const ARRIVAL_REVIEWED = "2026-11-29";
 const SITE = "https://www.goeast.ai";
 const SHARE_IMAGE = "/images/china-arrival-share.png";
@@ -91,6 +91,6 @@ export function arrivalDiscoveryLinks() {
   return [
     `- [China Airport Arrival Guide](${SITE}${ARRIVAL_HUB}): Free airport-to-hotel guides, including late arrivals and offline backups.`,
     ...arrivalCities.map(city => `- [${city.name} airport arrival guide](${SITE}${cityArrivalPath(city.slug)}): ${city.airports.map(a => a.code).join(", ")}.`),
-    `- [Shanghai Arrival Check](${SITE}${SHANGHAI_SAMPLE}): Personalized Pudong report format and free sample PDFs. Guide coverage does not imply order availability.`,
+    `- [China Arrival Check](${SITE}${SHANGHAI_SAMPLE}): Selected five-city airport-to-hotel routes and free sample PDFs. Guide coverage does not imply order availability.`,
   ];
 }
