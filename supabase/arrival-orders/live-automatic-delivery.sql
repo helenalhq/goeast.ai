@@ -133,7 +133,7 @@ BEGIN
   THEN RETURN NULL; END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('arrival-owner:'||buyer::text,0));
   moment:=clock_timestamp();
-  IF NOT ((cutoff>moment AND cutoff<=moment+interval '3 minutes' AND deadline>=cutoff+interval '2 minutes'
+  IF NOT ((cutoff>moment AND cutoff<=moment+interval '8 minutes' AND deadline>=cutoff+interval '2 minutes'
     AND deadline<=moment+interval '10 minutes') IS TRUE) THEN RETURN NULL; END IF;
   SELECT a.product INTO merchant FROM arrival_orders.live_automatic_offer a
     WHERE a.enabled_at<=moment FOR KEY SHARE;
