@@ -9,7 +9,7 @@ it("uses a compact homepage link without duplicating the pricing card",()=>{
   render(<ArrivalOfferCard placement="home" />);
   const bar=screen.getByRole("complementary",{name:"Planning a trip to China?"});
   const link=within(bar).getByRole("link",{name:/Shanghai Arrival Check.*US\$12.90/});
-  expect(link.getAttribute("href")).toBe("/shanghai-arrival-check");
+  expect(link.getAttribute("href")).toBe("/china-arrival-check");
   expect(within(bar).queryByRole("heading")).toBeNull();
 });
 
@@ -19,8 +19,8 @@ it("shows a separate travel offer with all destinations on Pricing",()=>{
   expect(within(card).getByText("US$12.90")).toBeTruthy();
   expect(within(card).getByText(/one-time price · no subscription/)).toBeTruthy();
   expect(within(card).getByText(/Shanghai Pudong \(PVG\)/)).toBeTruthy();
-  expect(within(card).getByRole("link",{name:"See report details"}).getAttribute("href")).toBe("/shanghai-arrival-check");
-  expect(within(card).getByRole("link",{name:"View free samples"}).getAttribute("href")).toBe("/shanghai-arrival-check#examples");
+  expect(within(card).getByRole("link",{name:"Check trip coverage"}).getAttribute("href")).toBe("/china-arrival-check");
+  expect(within(card).getByRole("link",{name:"View free samples"}).getAttribute("href")).toBe("/china-arrival-check#examples");
   expect(within(card).getByRole("link",{name:"Browse free airport guides"}).getAttribute("href")).toBe("/china-arrival-guide");
   expect(within(card).queryByRole("link",{name:/buy|checkout|order now/i})).toBeNull();
 });

@@ -34,7 +34,7 @@ export default function ArrivalOfferCard({ placement, fiveCity=false, orderingCl
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 md:max-w-60 md:flex-col md:items-stretch">
           <Link href={SHANGHAI_SAMPLE} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#d3f4e7] px-4 py-2.5 text-center text-sm font-bold text-[#12372f] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
-            {orderingClosed?"See report details":"Check report eligibility"} <span aria-hidden="true">→</span>
+            {orderingClosed?"See report details":"Check trip coverage"} <span aria-hidden="true">→</span>
           </Link>
           <Link href={SHANGHAI_SAMPLE + "#examples"} className="inline-flex min-h-11 items-center justify-center px-1 text-center text-sm font-semibold text-white underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
             View free samples
