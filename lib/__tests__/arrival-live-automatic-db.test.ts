@@ -17,7 +17,7 @@ const load=(name:string)=>readFileSync("supabase/arrival-orders/"+name,"utf8");
 const rows=async (s:string,args:unknown[]=[]) => (await db.query(s,args)).rows;
 beforeAll(async()=>{
   await db.exec("create role anon; create role authenticated; create role service_role; create role goeast_arrival_orders_runtime; create schema auth; create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,banned_until timestamptz,deleted_at timestamptz);");
-  for(const f of ["install.sql","notice-retry.sql","buyer-quote-notice.sql","five-city-airports.sql","live-automatic-delivery.sql"])await db.exec(load(f));
+  for(const f of ["install.sql","notice-retry.sql","buyer-quote-notice.sql","five-city-airports.sql","live-automatic-delivery.sql","notify-held-automatic-payment.sql"])await db.exec(load(f));
   await rows("insert into auth.users(id,email,email_confirmed_at) values($1,'buyer@example.org',now())",[buyer]);
 },15000);
 afterAll(async()=>await db.close());
@@ -131,8 +131,11 @@ it("moves an expired paid job into the existing review queue while retaining its
   expect(await rows("select arrival_orders.sweep_expired_live_automatic_delivery() as swept")).toEqual([{swept:0}]);
   expect(await rows("select state,transaction_id from arrival_orders.orders where id=$1",[id(7)])).toEqual([{state:"held",transaction_id:"tran_7"}]);
   expect(await rows(sql.report,[id(7),buyer])).toEqual([]);
+  expect(await rows(sql.listHeldPaymentNotices)).toEqual([{order_id:id(7)}]);
   await refund(7);
   expect(await rows("select state from arrival_orders.orders where id=$1",[id(7)])).toEqual([{state:"revoked"}]);
+  expect(await rows(sql.listHeldPaymentNotices)).toEqual([]);
+  expect(await rows(sql.claimNotice,[id(7),"paid_held"])).toEqual([]);
 });
 
 it("defaults to zero flight calls and atomically spends only an explicitly assigned production allowance",async()=>{

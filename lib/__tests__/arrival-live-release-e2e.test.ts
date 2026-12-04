@@ -37,6 +37,7 @@ beforeAll(async()=>{
   // Reproduce upgrading the existing production function, not just a greenfield installation.
   await db.exec(suite("live-automatic-delivery.sql").replace("cutoff<=moment+interval '8 minutes'","cutoff<=moment+interval '3 minutes'"));
   await db.exec(suite("extend-live-automatic-checkout-window.sql"));
+  await db.exec(suite("notify-held-automatic-payment.sql"));
   await db.query("insert into auth.users(id,email,email_confirmed_at) values($1,'buyer@example.test',now()),($2,'other@example.test',now())",[owner,other]);
   await db.query("insert into arrival_orders.live_automatic_offer(product,enabled_at) values($1,now()-interval '3 minutes')",[product]);
   await db.exec("set role goeast_arrival_orders_runtime");
@@ -48,10 +49,10 @@ beforeAll(async()=>{
 },15000);
 afterAll(async()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();await shared.db.close();});
 
-it("uses one scoped order for quote, checkout, verified payment, actual downloads, captured buyer mail, and refund",async()=>{
-  const day=date(), hotel="Example verified hotel", checkedAt=iso(-1000);
+it("delivers an on-time payment after quote expiry, but alerts operators exactly once for a captured late payment",async()=>{
+  const day=date(), hotel="Example verified hotel", checkedAt=iso(-15000);
   const route={airport:"CAN",terminal:"T2",branch:"isolated-test-hotel",routeId:"isolated-test-route",aliases:[hotel],
-    validFrom:day,validUntil:day,reviewedAt:iso(-2000),expiresAt:iso(4*86_400_000),exitFrom:"09:00",exitBefore:"17:00",
+    validFrom:day,validUntil:day,reviewedAt:iso(-20000),expiresAt:iso(4*86_400_000),exitFrom:"09:00",exitBefore:"17:00",
     cnAddress:"广东省广州市花都区迎宾大道189号",hotelUrl:"https://example.test/hotel",evidenceUrl:"https://example.test/taxi",
     report:{font:"noto-guhgh",hotelName:hotel,cnName:"广州花都皇冠假日酒店",hotelPhone:"+86 20 00000000",
       steps:["Follow the taxi signs from T2","Check with the official taxi desk","Show your driver the Chinese address"]}};
@@ -79,7 +80,7 @@ it("uses one scoped order for quote, checkout, verified payment, actual download
   const checkout={id:checkoutId,mode:"prod",product,status:"completed",request_id:id,success_url:success,metadata,
     order:{id:merchantId,transaction:transactionId,product,amount:1290,currency:"USD",status:"paid",type:"onetime"}};
   const transaction={id:transactionId,mode:"prod",product,type:"payment",order:merchantId,status:"paid",amount:1290,
-    amount_paid:1290,currency:"USD",created_at:iso()};
+    amount_paid:1290,currency:"USD",created_at:iso(-4000)};
   const email:{to:string[];subject:string;text:string;key:string|null;accepted:boolean}[]=[];
   let refuseNextCompletion=true;
   vi.stubGlobal("fetch",vi.fn(async(url:string,params:RequestInit)=>{
@@ -94,7 +95,7 @@ it("uses one scoped order for quote, checkout, verified payment, actual download
     throw Error("Unmocked external request: "+url);
   }));
   // The provider successfully collected the payment, but no webhook reaches the app.
-  await shared.db.query("update arrival_orders.orders set checkout_started_at=now()-interval '2 minutes' where id=$1",[id]);
+  await shared.db.query("update arrival_orders.orders set checkout_started_at=now()-interval '2 minutes',quote_expires=now()-interval '1 second' where id=$1",[id]);
   shared.userId=owner;
   const buyer=(suffix="")=>arrivalBuyer(new Request(api("orders?id="+id+suffix)));
   expect((await (await buyer()).json()).order).toMatchObject({state:"quoted",can_checkout:false});
@@ -135,6 +136,51 @@ it("uses one scoped order for quote, checkout, verified payment, actual download
   expect((await webhook("refund.created",{mode:"prod",transaction:{id:transactionId}})).status).toBe(200);
   expect((await buyer("&file=pdf")).status).toBe(404);expect((await buyer("&file=png")).status).toBe(404);
   expect((await (await buyer()).json()).order).toMatchObject({state:"revoked",can_checkout:false});
+
+  const lateQuote=await issueLiveArrivalQuote({airport:"CAN",date:day,flight:"SQ850",hotel,preferences:[],termsAccepted:true},
+    {owner,attempt:randomUUID(),registry,reserve:async()=>true,lookup:async()=>({kind:"date_specific",status:"scheduled",airport:"CAN",
+      terminal:"T2",localTime:"12:10",date:day,flight:"SQ850",operatingFlight:"SQ850",origin:"SIN",
+      source:{name:"isolated test data",url:"https://example.test/flight",checkedAt:iso()}}),save:liveAutomaticQuoteStore(isolated)});
+  if(!("id" in lateQuote)||!lateQuote.id)throw Error("Late fixture quote was not issued");
+  const lateId=lateQuote.id, lateCheckoutId="ch_late_isolated", lateTxnId="tran_late_isolated", lateMerchantId="ord_late_isolated";
+  const lateMerchant=async (p:{request_id:string;success_url:string;metadata:unknown})=>{
+    success=p.success_url;metadata=p.metadata;
+    return {id:lateCheckoutId,mode:"prod",product,status:"pending",request_id:p.request_id,success_url:success,
+      metadata,checkout_url:"https://checkout.creem.io/"+lateCheckoutId};
+  };
+  expect(await createLiveAutomaticCheckout({cfg:scoped,owner,orderId:lateId,acceptedQuote:true,...store,merchant:lateMerchant}))
+    .toMatchObject({state:"checkout"});
+  await shared.db.query("update arrival_orders.orders set quote_expires=now()-interval '1 second' where id=$1",[lateId]);
+  const lateCheckout={...checkout,id:lateCheckoutId,request_id:lateId,metadata,success_url:success,
+    order:{...checkout.order,id:lateMerchantId,transaction:lateTxnId}};
+  const lateTx={...transaction,id:lateTxnId,order:lateMerchantId,created_at:iso(100)};
+  const ops:{to:string[];subject:string;text:string;key:string|null}[]=[];
+  let firstHeldNoticeFails=true;
+  vi.stubGlobal("fetch",vi.fn(async(url:string,params:RequestInit)=>{
+    if(url===market+"checkouts?checkout_id="+lateCheckoutId)return Response.json(lateCheckout);
+    if(url===market+"transactions?transaction_id="+lateTxnId)return Response.json(lateTx);
+    if(url==="https://api.resend.com/emails"){
+      const msg=JSON.parse(String(params.body));
+      ops.push({...msg,key:new Headers(params.headers).get("Idempotency-Key")});
+      if(firstHeldNoticeFails){firstHeldNoticeFails=false;return Response.json({}, {status:503});}
+      return Response.json({id:randomUUID()});
+    }
+    throw Error("Unmocked external request: "+url);
+  }));
+  for(let i=0;i<2;i++)expect((await webhook("checkout.completed",lateCheckout)).status).toBe(200);
+  const held=await shared.db.query("select state,transaction_id,paid_at is not null as captured from arrival_orders.orders where id=$1",[lateId]);
+  expect(held.rows).toEqual([{state:"held",transaction_id:lateTxnId,captured:true}]);
+  expect((await shared.db.query("select stage from arrival_orders.notices where order_id=$1",[lateId])).rows).toEqual([{stage:"paid_held"}]);
+  expect((await arrivalBuyer(new Request(api("orders?id="+lateId+"&file=pdf")))).status).toBe(404);
+  expect(await (await tick(taskSecret)).json()).toMatchObject({ready:0,heldPaymentNotificationsAttempted:1,heldPaymentNotificationsAccepted:0});
+  expect(await (await tick(taskSecret)).json()).toMatchObject({ready:0,heldPaymentNotificationsAttempted:1,heldPaymentNotificationsAccepted:1});
+  expect(await (await tick(taskSecret)).json()).toMatchObject({ready:0,heldPaymentNotificationsAttempted:0,heldPaymentNotificationsAccepted:0});
+  expect(ops).toHaveLength(2);
+  expect(ops[0]).toEqual(ops[1]);
+  expect(ops[0].to).toEqual(["ops@example.test"]);
+  expect(ops[0].subject).toContain("Payment needs review");
+  expect(ops[0].text).toContain("Do not request a second payment");
+  expect(ops[0].text).not.toContain(hotel);
 },25000);
 
 it("does not offer public quotes or checkout if the production registry, funds, or recent worker is unverified",async()=>{
