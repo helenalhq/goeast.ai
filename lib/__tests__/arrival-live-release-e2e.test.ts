@@ -33,7 +33,10 @@ const suite=(name:string)=>readFileSync("supabase/arrival-orders/"+name,"utf8");
 beforeAll(async()=>{
   const db=shared.db=new PGlite(), project="vdmpcrgpvjeuozbalbpt";
   await db.exec("create role anon; create role authenticated; create role service_role; create role goeast_arrival_orders_runtime; create schema auth; create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,banned_until timestamptz,deleted_at timestamptz);");
-  for(const f of ["install.sql","notice-retry.sql","buyer-quote-notice.sql","five-city-airports.sql","live-automatic-delivery.sql"])await db.exec(suite(f));
+  for(const f of ["install.sql","notice-retry.sql","buyer-quote-notice.sql","five-city-airports.sql"])await db.exec(suite(f));
+  // Reproduce upgrading the existing production function, not just a greenfield installation.
+  await db.exec(suite("live-automatic-delivery.sql").replace("cutoff<=moment+interval '8 minutes'","cutoff<=moment+interval '3 minutes'"));
+  await db.exec(suite("extend-live-automatic-checkout-window.sql"));
   await db.query("insert into auth.users(id,email,email_confirmed_at) values($1,'buyer@example.test',now()),($2,'other@example.test',now())",[owner,other]);
   await db.query("insert into arrival_orders.live_automatic_offer(product,enabled_at) values($1,now()-interval '3 minutes')",[product]);
   await db.exec("set role goeast_arrival_orders_runtime");
