@@ -205,9 +205,12 @@ function liveRegistry(){
   const raw=process.env.ARRIVAL_ORDERS_LIVE_REPORT_REGISTRY;
   if(!raw||raw.length>75_000)return null;
   try{
-    const registry=JSON.parse(raw);
-    return typeof registry?.version==="string"&&registry.version&&Array.isArray(registry.entries)&&registry.entries.length
-      ?{registry,digest:createHash("sha256").update(raw).digest("hex")}:null;
+    const parsed=JSON.parse(raw);
+    const edition=(entry:any)=>typeof entry?.version==="string"&&entry.version&&Array.isArray(entry.entries)&&entry.entries.length;
+    if(edition(parsed))return {registry:parsed,previousRegistry:null,digest:createHash("sha256").update(raw).digest("hex")};
+    if(parsed?.format!=="arrival-registry-rollover-v1"||!edition(parsed.active)||!edition(parsed.previous)||
+      parsed.active.version===parsed.previous.version)return null;
+    return {registry:parsed.active,previousRegistry:parsed.previous,digest:createHash("sha256").update(raw).digest("hex")};
   }catch{return null;}
 }
 async function liveAutomaticAccess(cfg:Config){
@@ -385,7 +388,7 @@ async function liveDeliveryWorker(cfg:Config){
   const [{runLiveAutomaticDelivery},{renderLiveArrivalReport}]=await Promise.all([
     import("./arrival-live-automatic-worker.mjs"),import("./arrival-live-report-renderer.mjs"),
   ]);
-  return {expired,digest:source.digest,run:()=>runLiveAutomaticDelivery({...store,registry:source.registry,render:renderLiveArrivalReport})};
+  return {expired,digest:source.digest,run:()=>runLiveAutomaticDelivery({...store,registry:source.registry,previousRegistry:source.previousRegistry,render:renderLiveArrivalReport})};
 }
 
 async function commitArrivalPayment(cfg:Config,row:Row,checkout:unknown,tx:unknown,paymentScope:Config&{offer?:string},

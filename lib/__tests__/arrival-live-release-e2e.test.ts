@@ -94,6 +94,10 @@ it("delivers an on-time payment after quote expiry, but alerts operators exactly
     }
     throw Error("Unmocked external request: "+url);
   }));
+  // Existing order is sealed to the old edition; new quotes use the active edition.
+  vi.stubEnv("ARRIVAL_ORDERS_LIVE_REPORT_REGISTRY",JSON.stringify({
+    format:"arrival-registry-rollover-v1",active:{...registry,version:"replacement-edition"},previous:registry
+  }));
   // The provider successfully collected the payment, but no webhook reaches the app.
   await shared.db.query("update arrival_orders.orders set checkout_started_at=now()-interval '2 minutes',quote_expires=now()-interval '1 second' where id=$1",[id]);
   shared.userId=owner;
@@ -198,7 +202,7 @@ it("does not offer public quotes or checkout if the production registry, funds, 
   expect(ready.rows).toEqual([{offer_ready:true,quota_ready:false,worker_ready:true}]);
 });
 
-it("routes the actual customer quote and checkout endpoints only after the isolated gates open",async()=>{
+it("quotes with the active registry and delivers a new order after a successful rollover",async()=>{
   const day=date(),hotel="Public routing fixture";
   const makeRoute=(airport:string,terminal:string)=>({airport,terminal,branch:"isolated-"+airport,routeId:"route-"+airport,aliases:[hotel],
     validFrom:day,validUntil:day,reviewedAt:iso(-6000),expiresAt:iso(4*86_400_000),exitFrom:"09:00",exitBefore:"17:00",
@@ -206,7 +210,10 @@ it("routes the actual customer quote and checkout endpoints only after the isola
     report:{font:"noto-guhgh",hotelName:hotel,cnName:"广州花都皇冠假日酒店",hotelPhone:"+86 20 00000000",
       steps:["Follow the taxi signs","Check with the official taxi desk","Show your driver the Chinese address"]}});
   // Other entries exercise the presence check only; they are deliberately not real travel recommendations.
-  const raw=JSON.stringify({version:"isolated-routing-fixture",entries:[makeRoute("CAN","T2"),...["PVG","PEK","CKG","TFU"].map(x=>makeRoute(x,"T1"))]});
+  const active={version:"isolated-routing-next",entries:[makeRoute("CAN","T2"),...["PVG","PEK","CKG","TFU"].map(x=>makeRoute(x,"T1"))]};
+  // The fallback contains no matching hotel and cannot produce this quote.
+  const previous={version:"isolated-routing-previous",entries:[{...makeRoute("CAN","T2"),aliases:["Different hotel"]}]};
+  const raw=JSON.stringify({format:"arrival-registry-rollover-v1",active,previous});
   vi.stubEnv("ARRIVAL_ORDERS_LIVE_REPORT_REGISTRY",raw);
   vi.stubEnv("ARRIVAL_ORDERS_LIVE_INTAKE","yes");vi.stubEnv("ARRIVAL_LIVE_FLIGHT_SOURCE","flightbyte");
   vi.stubEnv("ARRIVAL_LIVE_FLIGHTBYTE_KEY","test-unverified-key-only");
@@ -214,6 +221,7 @@ it("routes the actual customer quote and checkout endpoints only after the isola
   await shared.db.query("select arrival_orders.observe_live_automatic_worker($1)",[createHash("sha256").update(raw).digest("hex")]);
   shared.userId=owner;
   const calls={flight:0,checkout:0};
+  let paidCheckout:Record<string,unknown>={};
   vi.stubGlobal("fetch",vi.fn(async(input:RequestInfo|URL,opts:RequestInit)=>{
     const url=new URL(String(input));
     if(url.origin==="https://api.flightbyte.dev"){
@@ -227,9 +235,17 @@ it("routes the actual customer quote and checkout endpoints only after the isola
       calls.checkout++;
       const p=JSON.parse(String(opts.body));
       expect(p.product_id).toBe(product);expect(p.metadata.offer_id).toBe("china_arrival_auto_v1");
+      paidCheckout={id:"ch_routing_fixture",product,mode:"prod",status:"completed",metadata:p.metadata,request_id:p.request_id,
+        success_url:p.success_url,order:{id:"ord_routing_fixture",transaction:"tran_routing_fixture",product,
+          amount:1290,currency:"USD",status:"paid",type:"onetime"}};
       return Response.json({id:"ch_routing_fixture",product,mode:"prod",status:"pending",metadata:p.metadata,request_id:p.request_id,
         success_url:p.success_url,checkout_url:"https://checkout.creem.io/ch_routing_fixture"});
     }
+    if(url.href===market+"checkouts?checkout_id=ch_routing_fixture")return Response.json(paidCheckout);
+    if(url.href===market+"transactions?transaction_id=tran_routing_fixture")return Response.json({
+      id:"tran_routing_fixture",mode:"prod",product,type:"payment",order:"ord_routing_fixture",status:"paid",
+      amount:1290,amount_paid:1290,currency:"USD",created_at:iso()});
+    if(url.href==="https://api.resend.com/emails")return Response.json({id:randomUUID()});
     throw Error("Unexpected request: "+url);
   }));
   expect(await arrivalPageAccess("www.goeast.ai")).toMatchObject({intakeOpen:true,fiveCity:true});
@@ -246,6 +262,14 @@ it("routes the actual customer quote and checkout endpoints only after the isola
   expect(await (await arrivalBuyer(request("orders?action=checkout",{id:data.id,acceptedQuote:true}))).json())
     .toMatchObject({url:"https://checkout.creem.io/ch_routing_fixture"});
   expect(calls).toEqual({flight:2,checkout:1});
+  expect((await shared.db.query("select verified #>> '{automaticDelivery,evidence,registryVersion}' as registry from arrival_orders.orders where id=$1",[data.id])).rows)
+    .toEqual([{registry:active.version}]);
+  expect((await webhook("checkout.completed",paidCheckout)).status).toBe(200);
+  const tick=await scheduledTick(new Request("https://"+process.env.VERCEL_URL+"/api/internal/arrival-fulfillment",
+    {headers:{authorization:"Bearer "+process.env.CRON_SECRET}}));
+  expect(tick.status).toBe(200);
+  expect(await tick.json()).toMatchObject({ready:1,notificationsAccepted:1,healthy:true});
+  expect((await arrivalBuyer(new Request(api("orders?id="+data.id+"&file=pdf")))).headers.get("content-type")).toBe("application/pdf");
   vi.stubEnv("ARRIVAL_ORDERS_LIVE_INTAKE","no");
   expect((await arrivalBuyer(request("orders?action=checkout",{id:data.id,acceptedQuote:true}))).status).toBe(503);
   expect((await arrivalBuyer(new Request(api("orders?id="+data.id)))).status).toBe(200);
