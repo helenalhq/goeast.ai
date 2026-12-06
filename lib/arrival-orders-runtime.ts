@@ -7,6 +7,7 @@ import { ARRIVAL_PREVIEW_EMAIL, arrivalPreviewAuthOptions, arrivalPreviewRequest
 import { checkoutMetadata, isCreemMode, isId, normalizeTrip, OFFER, LIVE_AUTOMATIC_OFFER, PRICE_CENTS, providerId, packetTemplate, reportTrip, returnUrl, shanghaiDay, signedEvent, validateQuote, verifyCheckout, verifyFreshEvidence, verifyPacket, verifyPaid } from "./arrival-order-binding.mjs";
 import { sql } from "./arrival-order-sql.mjs";
 import airports from "./arrival-airports.json";
+import { sharedLiveFlightChecks } from "./arrival-live-flight-source.mjs";
 import { ARRIVAL_LIVE_PRODUCT, arrivalIntakeOpen, arrivalNoticeSettings } from "./arrival-live-release";
 
 type Phase = "test" | "live";
@@ -226,9 +227,9 @@ async function liveAutomaticAccess(cfg:Config){
       typeof x.validFrom==="string"&&typeof x.validUntil==="string"&&x.validFrom<=tomorrow&&x.validUntil>=tomorrow)))
     return null;
   try{
-    const ready=await transaction(cfg,c=>one<{offer_ready:boolean;quota_ready:boolean;worker_ready:boolean}>(c,
-      "select * from arrival_orders.live_automatic_release_readiness($1)",[source.digest]));
-    return ready?.offer_ready&&ready.worker_ready?{...source,quoteOpen:ready.quota_ready}:null;
+    const ready=await transaction(cfg,c=>one<{offer_ready:boolean;worker_ready:boolean}>(c,
+      "select offer_ready,worker_ready from arrival_orders.live_automatic_release_readiness($1)",[source.digest]));
+    return ready?.offer_ready&&ready.worker_ready?{...source,quoteOpen:true}:null;
   }catch{return null;}
 }
 async function automaticBuyerPost(req:Request,url:URL,cfg:Config,owner:string,access:NonNullable<Awaited<ReturnType<typeof liveAutomaticAccess>>>){
@@ -245,14 +246,15 @@ async function automaticBuyerPost(req:Request,url:URL,cfg:Config,owner:string,ac
   if(url.search)return error(404);
   if(!access.quoteOpen)return error(503);
   const attempt=req.headers.get("idempotency-key");if(typeof attempt!=="string"||!isId(attempt))return error(400);
-  const [{issueLiveArrivalQuote},{liveAutomaticQuoteStore},{liveArrivalFlightSource,liveFlightByteBudgetStore}]=await Promise.all([
-    import("./arrival-live-quote-issuer.mjs"),import("./arrival-live-quote-store.mjs"),import("./arrival-live-flight-source.mjs"),
+  const [{issueLiveArrivalQuote},{liveAutomaticQuoteStore}]=await Promise.all([
+    import("./arrival-live-quote-issuer.mjs"),import("./arrival-live-quote-store.mjs"),
   ]);
+  const flightChecks=sharedLiveFlightChecks();
   const quote=await issueLiveArrivalQuote(input,{owner,attempt,registry:access.registry,reserve:async()=>true,
-    lookup:liveArrivalFlightSource({reserve:liveFlightByteBudgetStore(dbAction)}),save:liveAutomaticQuoteStore(dbAction)});
+    lookup:trip=>flightChecks(owner,trip),save:liveAutomaticQuoteStore(dbAction)});
   if(quote.state==="quoted")return json(quote,201);
   if("reason" in quote&&quote.reason==="invalid_trip")return error(400);
-  return json({error:"We could not verify this itinerary for a paid report. No payment was taken. Check the airline and hotel details or use the free arrival guide."},422);
+  return json({error:"We could not verify this itinerary for a paid report. No payment was taken. Check the airline and hotel details, try again later, or use the free arrival guide."},422);
 }
 async function signInTestBuyer(cfg:Config,req:Request){
   const input=await body(req,2048);

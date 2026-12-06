@@ -187,7 +187,7 @@ it("delivers an on-time payment after quote expiry, but alerts operators exactly
   expect(ops[0].text).not.toContain(hotel);
 },25000);
 
-it("does not offer public quotes or checkout if the production registry, funds, or recent worker is unverified",async()=>{
+it("does not offer public quotes or checkout if the production registry or recent worker is unverified",async()=>{
   const deny=vi.fn(async()=>{throw Error("No provider traffic for closed intake");});vi.stubGlobal("fetch",deny);
   vi.stubEnv("ARRIVAL_ORDERS_LIVE_INTAKE","yes");
   vi.stubEnv("ARRIVAL_LIVE_FLIGHT_SOURCE","flightbyte");
@@ -217,7 +217,7 @@ it("quotes with the active registry and delivers a new order after a successful 
   vi.stubEnv("ARRIVAL_ORDERS_LIVE_REPORT_REGISTRY",raw);
   vi.stubEnv("ARRIVAL_ORDERS_LIVE_INTAKE","yes");vi.stubEnv("ARRIVAL_LIVE_FLIGHT_SOURCE","flightbyte");
   vi.stubEnv("ARRIVAL_LIVE_FLIGHTBYTE_KEY","test-unverified-key-only");
-  await shared.db.exec("reset role; insert into arrival_orders.live_flightbyte_allowance(call_limit,starts_at,ends_at) values(2,now()-interval '1 minute',now()+interval '1 minute'); set role goeast_arrival_orders_runtime");
+  await shared.db.exec("reset role; insert into arrival_orders.live_flightbyte_allowance(call_limit,calls_used,starts_at,ends_at) values(20,20,now()-interval '2 minutes',now()-interval '1 minute'); set role goeast_arrival_orders_runtime");
   await shared.db.query("select arrival_orders.observe_live_automatic_worker($1)",[createHash("sha256").update(raw).digest("hex")]);
   shared.userId=owner;
   const calls={flight:0,checkout:0};
@@ -253,12 +253,14 @@ it("quotes with the active registry and delivers a new order after a successful 
     headers:{origin:root,"content-type":"application/json","idempotency-key":randomUUID()},
     body:JSON.stringify({airport:"CAN",date:day,flight:"SQ850",hotel,preferences:[],termsAccepted:true})}));
   expect(q.status).toBe(201);
+  expect((await shared.db.query("select quota_ready from arrival_orders.live_automatic_release_readiness()")).rows)
+    .toEqual([{quota_ready:false}]);
   const data=await q.json();
   const buyer=await (await arrivalBuyer(new Request(api("orders?id="+data.id)))).json();
   expect(buyer.order).toMatchObject({state:"quoted",can_checkout:true,verified:{hotel,terminal:"T2"}});
   expect(JSON.stringify(buyer)).not.toContain("automaticDelivery");
-  expect(await arrivalPageAccess("www.goeast.ai")).toMatchObject({intakeOpen:false}); // budget exhausted
-  // An existing verified quote can still finish checkout; no new flight queries.
+  expect(await arrivalPageAccess("www.goeast.ai")).toMatchObject({intakeOpen:true}); // budget exhausted
+  // An existing verified quote is unaffected by an expired local counter; no new flight queries.
   expect(await (await arrivalBuyer(request("orders?action=checkout",{id:data.id,acceptedQuote:true}))).json())
     .toMatchObject({url:"https://checkout.creem.io/ch_routing_fixture"});
   expect(calls).toEqual({flight:2,checkout:1});
