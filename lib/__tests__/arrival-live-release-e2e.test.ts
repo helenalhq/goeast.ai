@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {createHash,createHmac,randomUUID} from "node:crypto";
 import {PGlite} from "@electric-sql/pglite";
 import {PDFDocument} from "pdf-lib";
-import {arrivalBuyer,arrivalWebhook,arrivalPageAccess} from "../arrival-orders-runtime";
+import {arrivalBuyer,arrivalWebhook,arrivalPageAccess,arrivalPublicOrderingOpen} from "../arrival-orders-runtime";
 import {GET as scheduledTick} from "../../app/api/internal/arrival-fulfillment/route";
 import {issueLiveArrivalQuote} from "../arrival-live-quote-issuer.mjs";
 import {liveAutomaticQuoteStore} from "../arrival-live-quote-store.mjs";
@@ -188,6 +188,7 @@ it("delivers an on-time payment after quote expiry, but alerts operators exactly
 },25000);
 
 it("does not offer public quotes or checkout if the production registry or recent worker is unverified",async()=>{
+  vi.stubEnv("ARRIVAL_ORDERS_LIVE_REPORT_REGISTRY","");
   const deny=vi.fn(async()=>{throw Error("No provider traffic for closed intake");});vi.stubGlobal("fetch",deny);
   vi.stubEnv("ARRIVAL_ORDERS_LIVE_INTAKE","yes");
   vi.stubEnv("ARRIVAL_LIVE_FLIGHT_SOURCE","flightbyte");
@@ -202,15 +203,15 @@ it("does not offer public quotes or checkout if the production registry or recen
   expect(ready.rows).toEqual([{offer_ready:true,quota_ready:false,worker_ready:true}]);
 });
 
-it("quotes with the active registry and delivers a new order after a successful rollover",async()=>{
-  const day=date(),hotel="Public routing fixture";
+it("keeps an eligible city open and delivers while an unrelated city has stale routes",async()=>{
+  const day=new Date(Date.parse(date())+86_400_000).toISOString().slice(0,10),hotel="Public routing fixture";
   const makeRoute=(airport:string,terminal:string)=>({airport,terminal,branch:"isolated-"+airport,routeId:"route-"+airport,aliases:[hotel],
     validFrom:day,validUntil:day,reviewedAt:iso(-6000),expiresAt:iso(4*86_400_000),exitFrom:"09:00",exitBefore:"17:00",
     cnAddress:"广东省广州市花都区迎宾大道189号",hotelUrl:"https://example.test/hotel",evidenceUrl:"https://example.test/taxi",
     report:{font:"noto-guhgh",hotelName:hotel,cnName:"广州花都皇冠假日酒店",hotelPhone:"+86 20 00000000",
       steps:["Follow the taxi signs","Check with the official taxi desk","Show your driver the Chinese address"]}});
-  // Other entries exercise the presence check only; they are deliberately not real travel recommendations.
-  const active={version:"isolated-routing-next",entries:[makeRoute("CAN","T2"),...["PVG","PEK","CKG","TFU"].map(x=>makeRoute(x,"T1"))]};
+  const expired={...makeRoute("PVG","T2"),reviewedAt:iso(-120_000),expiresAt:iso(-60_000)};
+  const active={version:"isolated-routing-next",entries:[makeRoute("CAN","T2"),expired]};
   // The fallback contains no matching hotel and cannot produce this quote.
   const previous={version:"isolated-routing-previous",entries:[{...makeRoute("CAN","T2"),aliases:["Different hotel"]}]};
   const raw=JSON.stringify({format:"arrival-registry-rollover-v1",active,previous});
@@ -218,8 +219,10 @@ it("quotes with the active registry and delivers a new order after a successful 
   vi.stubEnv("ARRIVAL_ORDERS_LIVE_INTAKE","yes");vi.stubEnv("ARRIVAL_LIVE_FLIGHT_SOURCE","flightbyte");
   vi.stubEnv("ARRIVAL_LIVE_FLIGHTBYTE_KEY","test-unverified-key-only");
   await shared.db.exec("reset role; insert into arrival_orders.live_flightbyte_allowance(call_limit,calls_used,starts_at,ends_at) values(20,20,now()-interval '2 minutes',now()-interval '1 minute'); set role goeast_arrival_orders_runtime");
-  await shared.db.query("select arrival_orders.observe_live_automatic_worker($1)",[createHash("sha256").update(raw).digest("hex")]);
   shared.userId=owner;
+  // A loaded registry with the wrong worker digest must still be closed.
+  expect(await arrivalPublicOrderingOpen("www.goeast.ai")).toBe(false);
+  await shared.db.query("select arrival_orders.observe_live_automatic_worker($1)",[createHash("sha256").update(raw).digest("hex")]);
   const calls={flight:0,checkout:0};
   let paidCheckout:Record<string,unknown>={};
   vi.stubGlobal("fetch",vi.fn(async(input:RequestInfo|URL,opts:RequestInit)=>{
@@ -249,6 +252,13 @@ it("quotes with the active registry and delivers a new order after a successful 
     throw Error("Unexpected request: "+url);
   }));
   expect(await arrivalPageAccess("www.goeast.ai")).toMatchObject({intakeOpen:true,fiveCity:true});
+  expect(await arrivalPublicOrderingOpen("www.goeast.ai")).toBe(true);
+  const stale=await arrivalBuyer(new Request(api("orders"),{method:"POST",
+    headers:{origin:root,"content-type":"application/json","idempotency-key":randomUUID()},
+    body:JSON.stringify({airport:"PVG",date:day,flight:"SQ850",hotel,preferences:[],termsAccepted:true})}));
+  expect(stale.status).toBe(422);
+  expect((await stale.json()).error).toContain("No payment was taken");
+  expect(calls).toEqual({flight:0,checkout:0});
   const q=await arrivalBuyer(new Request(api("orders"),{method:"POST",
     headers:{origin:root,"content-type":"application/json","idempotency-key":randomUUID()},
     body:JSON.stringify({airport:"CAN",date:day,flight:"SQ850",hotel,preferences:[],termsAccepted:true})}));
@@ -259,8 +269,17 @@ it("quotes with the active registry and delivers a new order after a successful 
   const buyer=await (await arrivalBuyer(new Request(api("orders?id="+data.id)))).json();
   expect(buyer.order).toMatchObject({state:"quoted",can_checkout:true,verified:{hotel,terminal:"T2"}});
   expect(JSON.stringify(buyer)).not.toContain("automaticDelivery");
-  expect(await arrivalPageAccess("www.goeast.ai")).toMatchObject({intakeOpen:true}); // budget exhausted
-  // An existing verified quote is unaffected by an expired local counter; no new flight queries.
+  // Roll over to an edition with no presently eligible routes while retaining
+  // the exact sealed previous edition for the already-issued quote.
+  const rotate=JSON.stringify({format:"arrival-registry-rollover-v1",
+    active:{version:"isolated-routing-stale",entries:[expired]},previous:active});
+  vi.stubEnv("ARRIVAL_ORDERS_LIVE_REPORT_REGISTRY",rotate);
+  await shared.db.query("select arrival_orders.observe_live_automatic_worker($1)",[createHash("sha256").update(rotate).digest("hex")]);
+  expect((await (await arrivalBuyer(new Request(api("orders?id="+data.id)))).json()).order.can_checkout).toBe(true);
+  shared.userId=other;
+  expect((await arrivalBuyer(request("orders?action=checkout",{id:data.id,acceptedQuote:true}))).status).toBe(409);
+  shared.userId=owner;
+  // Existing quote remains payable, with no extra flight query or second link.
   expect(await (await arrivalBuyer(request("orders?action=checkout",{id:data.id,acceptedQuote:true}))).json())
     .toMatchObject({url:"https://checkout.creem.io/ch_routing_fixture"});
   expect(calls).toEqual({flight:2,checkout:1});

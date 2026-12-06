@@ -195,12 +195,12 @@ export async function arrivalPageAccess(host:string|null){
   const cfg=config();
   if(!cfg||host!==new URL(cfg.origin).host) return null;
   const user=await buyer(cfg), live=user?await liveAutomaticAccess(cfg):null;
-  return {test:cfg.mode==="test",intakeOpen:legacyNewOrdersOpen(cfg)||live?.quoteOpen===true,buyer:user,fiveCity:!!live||multiAirportIntake(cfg.mode)};
+  return {test:cfg.mode==="test",intakeOpen:legacyNewOrdersOpen(cfg)||!!live,buyer:user,fiveCity:!!live||multiAirportIntake(cfg.mode)};
 }
 export async function arrivalPublicOrderingOpen(host:string|null){
   if(host!=="www.goeast.ai")return false;
   const cfg=config();
-  return cfg?.mode==="live"&&(await liveAutomaticAccess(cfg))?.quoteOpen===true;
+  return cfg?.mode==="live"&&!!await liveAutomaticAccess(cfg);
 }
 function liveRegistry(){
   const raw=process.env.ARRIVAL_ORDERS_LIVE_REPORT_REGISTRY;
@@ -220,16 +220,12 @@ async function liveAutomaticAccess(cfg:Config){
     process.env.ARRIVAL_LIVE_FLIGHT_SOURCE!=="flightbyte"||
     !/^[^\s]{16,256}$/.test(process.env.ARRIVAL_LIVE_FLIGHTBYTE_KEY??""))return null;
   const source=liveRegistry();if(!source)return null;
-  const entries=source.registry.entries as {airport?:string;validFrom?:string;validUntil?:string}[];
-  const tomorrow=new Date(Date.now()+8*3_600_000+86_400_000).toISOString().slice(0,10);
-  const airportsByCity=[["PVG","SHA"],["PEK","PKX"],["CAN"],["CKG"],["TFU","CTU"]];
-  if(!airportsByCity.every(group=>entries.some(x=>x&&group.includes(x.airport??"")&&
-      typeof x.validFrom==="string"&&typeof x.validUntil==="string"&&x.validFrom<=tomorrow&&x.validUntil>=tomorrow)))
-    return null;
+  // Shared safeguards only. Dates and ground evidence belong to the buyer's
+  // itinerary; an uncovered route must not close other quotes or checkout.
   try{
     const ready=await transaction(cfg,c=>one<{offer_ready:boolean;worker_ready:boolean}>(c,
       "select offer_ready,worker_ready from arrival_orders.live_automatic_release_readiness($1)",[source.digest]));
-    return ready?.offer_ready&&ready.worker_ready?{...source,quoteOpen:true}:null;
+    return ready?.offer_ready&&ready.worker_ready?source:null;
   }catch{return null;}
 }
 async function automaticBuyerPost(req:Request,url:URL,cfg:Config,owner:string,access:NonNullable<Awaited<ReturnType<typeof liveAutomaticAccess>>>){
@@ -244,7 +240,6 @@ async function automaticBuyerPost(req:Request,url:URL,cfg:Config,owner:string,ac
     return result.state==="pending_confirmation"?json({error:"We are checking this payment link. Do not try to pay again."},503):error(409);
   }
   if(url.search)return error(404);
-  if(!access.quoteOpen)return error(503);
   const attempt=req.headers.get("idempotency-key");if(typeof attempt!=="string"||!isId(attempt))return error(400);
   const [{issueLiveArrivalQuote},{liveAutomaticQuoteStore}]=await Promise.all([
     import("./arrival-live-quote-issuer.mjs"),import("./arrival-live-quote-store.mjs"),
@@ -254,6 +249,7 @@ async function automaticBuyerPost(req:Request,url:URL,cfg:Config,owner:string,ac
     lookup:trip=>flightChecks(owner,trip),save:liveAutomaticQuoteStore(dbAction)});
   if(quote.state==="quoted")return json(quote,201);
   if("reason" in quote&&quote.reason==="invalid_trip")return error(400);
+  if("reason" in quote&&quote.reason==="ground_stale")return json({error:"We do not have up-to-date airport-to-hotel directions for this itinerary. No payment was taken. You can still use the free arrival guide."},422);
   return json({error:"We could not verify this itinerary for a paid report. No payment was taken. Check the airline and hotel details, try again later, or use the free arrival guide."},422);
 }
 async function signInTestBuyer(cfg:Config,req:Request){
