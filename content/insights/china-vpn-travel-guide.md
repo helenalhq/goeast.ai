@@ -71,6 +71,8 @@ Do not depend on one network path. Use three layers:
    - VPN backup server addresses
 5. **Test the full stack:** VPN + eSIM + payment apps + navigation
 
+**Landing without mobile data?** Open our [free China airport arrival guide](/china-arrival-guide) before you fly and save the directions for your arrival airport.
+
 ### What to Download Before Leaving
 
 - VPN app (primary + one backup)
