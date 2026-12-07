@@ -4,6 +4,7 @@ import {createHash,createHmac,randomUUID} from "node:crypto";
 import {PGlite} from "@electric-sql/pglite";
 import {PDFDocument} from "pdf-lib";
 import {arrivalBuyer,arrivalWebhook,arrivalPageAccess,arrivalPublicOrderingOpen} from "../arrival-orders-runtime";
+import {POST as quoteEndpoint} from "../../app/api/arrival-orders/orders/route";
 import {GET as scheduledTick} from "../../app/api/internal/arrival-fulfillment/route";
 import {issueLiveArrivalQuote} from "../arrival-live-quote-issuer.mjs";
 import {liveAutomaticQuoteStore} from "../arrival-live-quote-store.mjs";
@@ -203,8 +204,8 @@ it("does not offer public quotes or checkout if the production registry or recen
   expect(ready.rows).toEqual([{offer_ready:true,quota_ready:false,worker_ready:true}]);
 });
 
-it("keeps an eligible city open and delivers while an unrelated city has stale routes",async()=>{
-  const day=new Date(Date.parse(date())+86_400_000).toISOString().slice(0,10),hotel="Public routing fixture";
+it("quotes a day +4 trip through the real endpoint and delivers while an unrelated city has stale routes",async()=>{
+  const day=new Date(Date.parse(date())+3*86_400_000).toISOString().slice(0,10),hotel="Public routing fixture";
   const makeRoute=(airport:string,terminal:string)=>({airport,terminal,branch:"isolated-"+airport,routeId:"route-"+airport,aliases:[hotel],
     validFrom:day,validUntil:day,reviewedAt:iso(-6000),expiresAt:iso(4*86_400_000),exitFrom:"09:00",exitBefore:"17:00",
     cnAddress:"广东省广州市花都区迎宾大道189号",hotelUrl:"https://example.test/hotel",evidenceUrl:"https://example.test/taxi",
@@ -229,7 +230,7 @@ it("keeps an eligible city open and delivers while an unrelated city has stale r
     const url=new URL(String(input));
     if(url.origin==="https://api.flightbyte.dev"){
       calls.flight++;
-      if(!url.pathname.endsWith("/"+day))return new Response(null,{status:404});
+      if(url.pathname.includes("/851/")||!url.pathname.endsWith("/"+day))return new Response(null,{status:404});
       return Response.json({flightKey:"SQ850:"+day+"@SIN-CAN",carrier:{iata:"SQ"},alternates:[],fetchedAt:iso(),
         departure:{airport:{iata:"SIN"}},arrival:{airport:{iata:"CAN"},terminal:"2",times:{scheduledGate:{utc:day+"T04:10:00Z"}}},
         status:{phase:"scheduled",cancelled:false,diverted:false}});
@@ -253,13 +254,21 @@ it("keeps an eligible city open and delivers while an unrelated city has stale r
   }));
   expect(await arrivalPageAccess("www.goeast.ai")).toMatchObject({intakeOpen:true,fiveCity:true});
   expect(await arrivalPublicOrderingOpen("www.goeast.ai")).toBe(true);
-  const stale=await arrivalBuyer(new Request(api("orders"),{method:"POST",
+  const stale=await quoteEndpoint(new Request(api("orders"),{method:"POST",
     headers:{origin:root,"content-type":"application/json","idempotency-key":randomUUID()},
     body:JSON.stringify({airport:"PVG",date:day,flight:"SQ850",hotel,preferences:[],termsAccepted:true})}));
   expect(stale.status).toBe(422);
   expect((await stale.json()).error).toContain("No payment was taken");
   expect(calls).toEqual({flight:0,checkout:0});
-  const q=await arrivalBuyer(new Request(api("orders"),{method:"POST",
+  shared.userId=other;
+  const missing=await quoteEndpoint(new Request(api("orders"),{method:"POST",
+    headers:{origin:root,"content-type":"application/json","idempotency-key":randomUUID()},
+    body:JSON.stringify({airport:"CAN",date:day,flight:"SQ851",hotel,preferences:[],termsAccepted:true})}));
+  expect(missing.status).toBe(422);
+  expect((await missing.json()).error).toContain("No payment was taken");
+  expect(calls).toEqual({flight:2,checkout:0});
+  shared.userId=owner;
+  const q=await quoteEndpoint(new Request(api("orders"),{method:"POST",
     headers:{origin:root,"content-type":"application/json","idempotency-key":randomUUID()},
     body:JSON.stringify({airport:"CAN",date:day,flight:"SQ850",hotel,preferences:[],termsAccepted:true})}));
   expect(q.status).toBe(201);
@@ -282,7 +291,7 @@ it("keeps an eligible city open and delivers while an unrelated city has stale r
     body:JSON.stringify({airport:"PVG",date:day,flight:"SQ850",hotel,preferences:[],termsAccepted:true})}));
   expect(noCoverage.status).toBe(422);
   expect((await noCoverage.json()).error).toMatch(/haven’t verified.*No payment was taken/);
-  expect(calls).toEqual({flight:2,checkout:0});
+  expect(calls).toEqual({flight:4,checkout:0});
   expect((await (await arrivalBuyer(new Request(api("orders?id="+data.id)))).json()).order.can_checkout).toBe(true);
   shared.userId=other;
   expect((await arrivalBuyer(request("orders?action=checkout",{id:data.id,acceptedQuote:true}))).status).toBe(409);
@@ -290,7 +299,7 @@ it("keeps an eligible city open and delivers while an unrelated city has stale r
   // Existing quote remains payable, with no extra flight query or second link.
   expect(await (await arrivalBuyer(request("orders?action=checkout",{id:data.id,acceptedQuote:true}))).json())
     .toMatchObject({url:"https://checkout.creem.io/ch_routing_fixture"});
-  expect(calls).toEqual({flight:2,checkout:1});
+  expect(calls).toEqual({flight:4,checkout:1});
   expect((await shared.db.query("select verified #>> '{automaticDelivery,evidence,registryVersion}' as registry from arrival_orders.orders where id=$1",[data.id])).rows)
     .toEqual([{registry:active.version}]);
   expect((await webhook("checkout.completed",paidCheckout)).status).toBe(200);

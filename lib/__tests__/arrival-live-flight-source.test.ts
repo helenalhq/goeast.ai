@@ -22,7 +22,16 @@ it("checks the requested date and both possible departure dates, preserving an e
  const f=liveArrivalFlightSource({env,reserve,fetcher,clock:()=>time});
  expect(await f(request)).toMatchObject({kind:"date_specific",flight:"SQ850",terminal:"T2",date:request.date,localTime:"12:10"});
  expect(reserve).toHaveBeenCalledTimes(2);expect(fetcher).toHaveBeenCalledTimes(2);
- expect(await f({...request,date:"2030-08-07"})).toBeNull();
+ expect(await f({...request,date:"2030-07-31"})).toBeNull();
+ expect(fetcher).toHaveBeenCalledTimes(2);
+});
+it.each(["2030-08-03","2030-08-04"])("uses dated provider evidence for %s beyond two days",async date=>{
+ const fetcher=vi.fn(async(input:RequestInfo|URL)=>new URL(String(input)).pathname.endsWith("/"+date)
+   ?Response.json({...raw,flightKey:`SQ850:${date}@SIN-CAN`,
+     arrival:{...raw.arrival,times:{scheduledGate:{utc:date+"T04:10:00Z"}}}})
+   :new Response(null,{status:404}));
+ const lookup=liveArrivalFlightSource({env,fetcher,clock:()=>time});
+ expect(await lookup({...request,date})).toMatchObject({date,terminal:"T2"});
  expect(fetcher).toHaveBeenCalledTimes(2);
 });
 it("does not return a partial result when quota runs out, terminal is missing or flight is cancelled",async()=>{
