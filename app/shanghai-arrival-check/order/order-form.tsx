@@ -128,7 +128,7 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
         <p className="mb-2">US$ {(order.subtotal/100).toFixed(2)} once. Any applicable tax is shown at checkout. Quote expires {formatTime(order.quote_expires)}.</p>
         <label className="mb-4 flex items-center gap-2"><input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/> I confirm this itinerary and delivery time.</label>
         <button className={button} disabled={!confirm||busy} onClick={()=>void post(api+"?action=checkout",{id,acceptedQuote:true})}>Continue to secure payment</button>
-      </>:<p>{intakeOpen?"This quote expired. Contact support for a new quote. Do not reuse a checkout link.":"Checkout is paused. Please do not use a previously opened checkout link."}</p>)}
+      </>:<p>{intakeOpen?"This quote expired. Contact support for a new quote. Do not reuse a checkout link.":"This quote is no longer payable. Please do not reuse its checkout link."}</p>)}
       {order?.state==="ready"&&<div className="flex flex-wrap gap-4">
         <a className="underline" href={api+"?id="+id+"&file=pdf"}>Download your PDF</a>
         <a className="underline" href={api+"?id="+id+"&file=png"}>Save offline address card</a>
@@ -167,7 +167,7 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
         {intakeConflict&&<button type="button" className="mt-3 block min-h-11 underline" onClick={()=>{
           clearAttempt();setIntakeConflict(false);setFailure("Ready for a separate order. Review the new itinerary before submitting.");
         }}>Start a separate submission</button>}
-      </form> : <p role="status">New orders and checkout are paused. You can still open and download existing reports below.</p>}
+      </form> : <p role="status">New quotes are currently unavailable. You can still access your existing orders below or use the <a className="underline" href="/china-arrival-guide">free airport guides</a>.</p>}
       {history.length>0&&<section className={box}>
         <h2 className="text-xl font-bold">My orders</h2>
         <ul>{history.map(o=><li key={o.id} className="mt-3 border-t border-[#cadcd5] pt-2"><a className="underline" href={base+"?id="+o.id}>{o.flight} · {o.date} · {o.airport??"PVG"} · {o.hotel}</a><p className="text-sm">{states[o.state]}</p></li>)}</ul>

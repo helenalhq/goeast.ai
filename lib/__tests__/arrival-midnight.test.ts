@@ -1,5 +1,5 @@
 import {expect,it} from "vitest";
-import {evaluateArrivalEligibility} from "../arrival-live-eligibility.mjs";
+import {evaluateArrivalEligibility,hasPotentialArrivalRoute} from "../arrival-live-eligibility.mjs";
 import {buildVerifiedArrivalReport} from "../arrival-verified-report.mjs";
 
 const trip={airport:"PVG",date:"2026-12-31",flight:"NH967",hotel:"Exact Hotel"};
@@ -50,4 +50,14 @@ it("does not treat 24:00 as a route start, nor assume a wrapped window",()=>{
 it("rejects evidence expiring exactly at the cross-midnight exit",()=>{
   const {result}=check("23:35",[{...route,expiresAt:"2026-12-31T17:05:00Z"}]);
   expect(result).toMatchObject({state:"hold",reason:"ground_stale"});
+});
+
+it("only advertises new quotes if some route overlaps a possible China-time exit",()=>{
+  const retained=(entry:typeof route)=>hasPotentialArrivalRoute({version:"fixture",entries:[entry]},now);
+  const overnight={...route,validFrom:"2027-01-02",validUntil:"2027-01-02"};
+  expect(retained({...overnight,exitFrom:"01:29"})).toBe(true);
+  expect(retained({...overnight,exitFrom:"01:30"})).toBe(false);
+  expect(retained({...overnight,exitFrom:"01:29",expiresAt:"2027-01-01T17:29:00Z"})).toBe(false);
+  expect(retained({...route,validUntil:"2026-12-31",exitBefore:"01:30"})).toBe(false);
+  expect(retained({...route,validUntil:"2026-12-31",exitBefore:"01:31"})).toBe(true);
 });

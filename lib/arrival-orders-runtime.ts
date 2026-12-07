@@ -7,6 +7,7 @@ import { ARRIVAL_PREVIEW_EMAIL, arrivalPreviewAuthOptions, arrivalPreviewRequest
 import { checkoutMetadata, isCreemMode, isId, normalizeTrip, OFFER, LIVE_AUTOMATIC_OFFER, PRICE_CENTS, providerId, packetTemplate, reportTrip, returnUrl, shanghaiDay, signedEvent, validateQuote, verifyCheckout, verifyFreshEvidence, verifyPacket, verifyPaid } from "./arrival-order-binding.mjs";
 import { sql } from "./arrival-order-sql.mjs";
 import airports from "./arrival-airports.json";
+import { hasPotentialArrivalRoute } from "./arrival-live-eligibility.mjs";
 import { sharedLiveFlightChecks } from "./arrival-live-flight-source.mjs";
 import { ARRIVAL_LIVE_PRODUCT, arrivalIntakeOpen, arrivalNoticeSettings } from "./arrival-live-release";
 
@@ -195,12 +196,13 @@ export async function arrivalPageAccess(host:string|null){
   const cfg=config();
   if(!cfg||host!==new URL(cfg.origin).host) return null;
   const user=await buyer(cfg), live=user?await liveAutomaticAccess(cfg):null;
-  return {test:cfg.mode==="test",intakeOpen:legacyNewOrdersOpen(cfg)||!!live,buyer:user,fiveCity:!!live||multiAirportIntake(cfg.mode)};
+  return {test:cfg.mode==="test",intakeOpen:legacyNewOrdersOpen(cfg)||!!live&&hasPotentialArrivalRoute(live.registry),buyer:user,fiveCity:!!live||multiAirportIntake(cfg.mode)};
 }
 export async function arrivalPublicOrderingOpen(host:string|null){
   if(host!=="www.goeast.ai")return false;
   const cfg=config();
-  return cfg?.mode==="live"&&!!await liveAutomaticAccess(cfg);
+  const live=cfg?.mode==="live"?await liveAutomaticAccess(cfg):null;
+  return !!live&&hasPotentialArrivalRoute(live.registry);
 }
 function liveRegistry(){
   const raw=process.env.ARRIVAL_ORDERS_LIVE_REPORT_REGISTRY;
