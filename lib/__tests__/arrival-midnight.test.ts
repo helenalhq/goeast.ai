@@ -1,5 +1,5 @@
 import {expect,it} from "vitest";
-import {evaluateArrivalEligibility,hasPotentialArrivalRoute} from "../arrival-live-eligibility.mjs";
+import {evaluateArrivalEligibility} from "../arrival-live-eligibility.mjs";
 import {buildVerifiedArrivalReport} from "../arrival-verified-report.mjs";
 
 const trip={airport:"PVG",date:"2026-12-31",flight:"NH967",hotel:"Exact Hotel"};
@@ -52,12 +52,19 @@ it("rejects evidence expiring exactly at the cross-midnight exit",()=>{
   expect(result).toMatchObject({state:"hold",reason:"ground_stale"});
 });
 
-it("only advertises new quotes if some route overlaps a possible China-time exit",()=>{
-  const retained=(entry:typeof route)=>hasPotentialArrivalRoute({version:"fixture",entries:[entry]},now);
-  const overnight={...route,validFrom:"2027-01-02",validUntil:"2027-01-02"};
-  expect(retained({...overnight,exitFrom:"01:29"})).toBe(true);
-  expect(retained({...overnight,exitFrom:"01:30"})).toBe(false);
-  expect(retained({...overnight,exitFrom:"01:29",expiresAt:"2027-01-01T17:29:00Z"})).toBe(false);
-  expect(retained({...route,validUntil:"2026-12-31",exitBefore:"01:30"})).toBe(false);
-  expect(retained({...route,validUntil:"2026-12-31",exitBefore:"01:31"})).toBe(true);
+it("quotes a later trip when both the specific route and the dated flight can be verified",()=>{
+  const early=new Date("2026-12-27T10:00:00Z");
+  const registry={version:"later-date",entries:[{...route,reviewedAt:early.toISOString()}]};
+  const flight={...trip,terminal:"T2",localTime:"12:00",origin:"HND",operatingFlight:"NH967",kind:"date_specific",status:"scheduled",
+    source:{name:"Fixture",url:"https://example.test/flight",checkedAt:early.toISOString()}};
+  expect(evaluateArrivalEligibility({trip,flight,registry,now:early,capacity:"available"})).toMatchObject({state:"eligible"});
+  // No stale-date provider request just because the form remains available.
+  expect(evaluateArrivalEligibility({trip:{...trip,date:"2027-01-03"},registry,now:early,capacity:"available"})).toMatchObject({state:"hold",reason:"ground_stale"});
+});
+
+it("chooses a dated route before checking ambiguity between overlapping time windows",()=>{
+  const old={...route,routeId:"previous-day",validUntil:"2026-12-31"};
+  const next={...route,routeId:"next-day",validFrom:"2027-01-01"};
+  expect(check("23:35",[old,next]).result).toMatchObject({state:"eligible",snapshot:{routeId:"next-day"}});
+  expect(check("23:35",[route,next]).result).toMatchObject({state:"hold",reason:"route_ambiguous"});
 });
