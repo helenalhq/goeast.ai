@@ -125,3 +125,24 @@ it("lets an unsupported traveler request their city or airport without sharing t
   expect(url.href).not.toContain("Private");
   expect(fetcher.mock.calls).toHaveLength(1);
 });
+
+it("keeps the free form usable and links to the guide when only this trip cannot be verified",async()=>{
+  sessionStorage.clear();
+  const fetcher=vi.fn(async (_url:string,opts?:RequestInit)=>opts?.method==="POST"
+    ?Response.json({error:"No current directions for this itinerary. No payment was taken."},{status:422})
+    :Response.json({orders:[]}));
+  vi.stubGlobal("fetch",fetcher);
+  render(<OrderForm id="" fiveCity/>);
+  fireEvent.change(screen.getByRole("combobox",{name:"Arrival airport"}),{target:{value:"PVG"}});
+  fireEvent.change(screen.getByLabelText(/arrival date/i),{target:{value:"2026-12-17"}});
+  fireEvent.change(screen.getByLabelText(/flight number/i),{target:{value:"CX368"}});
+  fireEvent.change(screen.getByLabelText(/full hotel name/i),{target:{value:"Fictional Park Hotel"}});
+  fireEvent.click(screen.getByRole("checkbox",{name:/I agree/}));
+  const check=screen.getByRole("button",{name:/check my itinerary for free/i}) as HTMLButtonElement;
+  fireEvent.click(check);
+  expect((await screen.findByRole("alert")).textContent).toContain("No payment was taken.");
+  expect(screen.getByRole("link",{name:"Browse free airport guides"}).getAttribute("href")).toBe("/china-arrival-guide");
+  await waitFor(()=>expect(check.disabled).toBe(false));
+  expect(screen.queryByRole("button",{name:/continue to secure payment/i})).toBeNull();
+  sessionStorage.clear();
+});

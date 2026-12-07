@@ -30,6 +30,7 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
   const [order,setOrder]=useState<Order>();
   const [history,setHistory]=useState<History[]>([]);
   const [failure,setFailure]=useState("");
+  const [showFreeGuides,setShowFreeGuides]=useState(false);
   const [confirm,setConfirm]=useState(false);
   const [busy,setBusy]=useState(false);
   const [intakeConflict,setIntakeConflict]=useState(false);
@@ -73,7 +74,7 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
   }
   async function post(path:string,value:object){
     const intake=path===api;
-    setBusy(true);setFailure("");setIntakeConflict(false);
+    setBusy(true);setFailure("");setShowFreeGuides(false);setIntakeConflict(false);
     try {
       const headers:Record<string,string>={"content-type":"application/json"};
       if(intake){
@@ -85,6 +86,7 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
       const r=await fetch(path,{method:"POST",headers,body:JSON.stringify(value)});
       const data=await r.json();
       if(!r.ok){
+        if(intake&&r.status===422)setShowFreeGuides(true);
         if(intake&&r.status===409){
           setIntakeConflict(true);
           throw new Error("This attempt is already linked to an earlier trip. Check My orders before starting a separate submission.");
@@ -110,7 +112,7 @@ export default function OrderForm({id,intakeOpen=true,fiveCity=false}:{id:string
     void post(api,{date:form.get("date"),flight:form.get("flight"),hotel:form.get("hotel"),airport:fiveCity?form.get("airport"):"PVG",preferences:form.getAll("preferences"),termsAccepted:form.get("terms")==="on"});
   }
   return <>
-    {failure&&<p role="alert" className="mt-4 text-red-800">{failure}</p>}
+    {failure&&<div role="alert" className="mt-4 text-red-800"><p>{failure}</p>{showFreeGuides&&<a className="mt-2 inline-block underline" href="/china-arrival-guide">Browse free airport guides</a>}</div>}
     {id ? <section className={box}>
       <a href={base} className="underline">Back to my orders</a>
       <p className="mt-3 font-semibold" aria-live="polite">{order?states[order.state]:"Loading order…"}</p>

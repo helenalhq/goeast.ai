@@ -275,8 +275,14 @@ it("keeps an eligible city open and delivers while an unrelated city has stale r
     active:{version:"isolated-routing-stale",entries:[expired]},previous:active});
   vi.stubEnv("ARRIVAL_ORDERS_LIVE_REPORT_REGISTRY",rotate);
   await shared.db.query("select arrival_orders.observe_live_automatic_worker($1)",[createHash("sha256").update(rotate).digest("hex")]);
-  expect(await arrivalPublicOrderingOpen("www.goeast.ai")).toBe(false);
-  expect(await arrivalPageAccess("www.goeast.ai")).toMatchObject({intakeOpen:false,fiveCity:true});
+  expect(await arrivalPublicOrderingOpen("www.goeast.ai")).toBe(true);
+  expect(await arrivalPageAccess("www.goeast.ai")).toMatchObject({intakeOpen:true,fiveCity:true});
+  const noCoverage=await arrivalBuyer(new Request(api("orders"),{method:"POST",
+    headers:{origin:root,"content-type":"application/json","idempotency-key":randomUUID()},
+    body:JSON.stringify({airport:"PVG",date:day,flight:"SQ850",hotel,preferences:[],termsAccepted:true})}));
+  expect(noCoverage.status).toBe(422);
+  expect((await noCoverage.json()).error).toMatch(/haven’t verified.*No payment was taken/);
+  expect(calls).toEqual({flight:2,checkout:0});
   expect((await (await arrivalBuyer(new Request(api("orders?id="+data.id)))).json()).order.can_checkout).toBe(true);
   shared.userId=other;
   expect((await arrivalBuyer(request("orders?action=checkout",{id:data.id,acceptedQuote:true}))).status).toBe(409);

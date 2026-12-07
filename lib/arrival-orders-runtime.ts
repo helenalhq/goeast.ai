@@ -7,7 +7,6 @@ import { ARRIVAL_PREVIEW_EMAIL, arrivalPreviewAuthOptions, arrivalPreviewRequest
 import { checkoutMetadata, isCreemMode, isId, normalizeTrip, OFFER, LIVE_AUTOMATIC_OFFER, PRICE_CENTS, providerId, packetTemplate, reportTrip, returnUrl, shanghaiDay, signedEvent, validateQuote, verifyCheckout, verifyFreshEvidence, verifyPacket, verifyPaid } from "./arrival-order-binding.mjs";
 import { sql } from "./arrival-order-sql.mjs";
 import airports from "./arrival-airports.json";
-import { hasPotentialArrivalRoute } from "./arrival-live-eligibility.mjs";
 import { sharedLiveFlightChecks } from "./arrival-live-flight-source.mjs";
 import { ARRIVAL_LIVE_PRODUCT, arrivalIntakeOpen, arrivalNoticeSettings } from "./arrival-live-release";
 
@@ -196,13 +195,15 @@ export async function arrivalPageAccess(host:string|null){
   const cfg=config();
   if(!cfg||host!==new URL(cfg.origin).host) return null;
   const user=await buyer(cfg), live=user?await liveAutomaticAccess(cfg):null;
-  return {test:cfg.mode==="test",intakeOpen:legacyNewOrdersOpen(cfg)||!!live&&hasPotentialArrivalRoute(live.registry),buyer:user,fiveCity:!!live||multiAirportIntake(cfg.mode)};
+  return {test:cfg.mode==="test",intakeOpen:legacyNewOrdersOpen(cfg)||!!live,buyer:user,fiveCity:!!live||multiAirportIntake(cfg.mode)};
 }
 export async function arrivalPublicOrderingOpen(host:string|null){
   if(host!=="www.goeast.ai")return false;
   const cfg=config();
   const live=cfg?.mode==="live"?await liveAutomaticAccess(cfg):null;
-  return !!live&&hasPotentialArrivalRoute(live.registry);
+  // The free check stays open even when every route needs a refresh. The issuer only
+  // quotes and calls the flight provider for individually covered itineraries.
+  return !!live;
 }
 function liveRegistry(){
   const raw=process.env.ARRIVAL_ORDERS_LIVE_REPORT_REGISTRY;
@@ -251,8 +252,8 @@ async function automaticBuyerPost(req:Request,url:URL,cfg:Config,owner:string,ac
     lookup:trip=>flightChecks(owner,trip),save:liveAutomaticQuoteStore(dbAction)});
   if(quote.state==="quoted")return json(quote,201);
   if("reason" in quote&&quote.reason==="invalid_trip")return error(400);
-  if("reason" in quote&&quote.reason==="ground_stale")return json({error:"We do not have up-to-date airport-to-hotel directions for this itinerary. No payment was taken. You can still use the free arrival guide."},422);
-  return json({error:"We could not verify this itinerary for a paid report. No payment was taken. Check the airline and hotel details, try again later, or use the free arrival guide."},422);
+  if("reason" in quote&&quote.reason==="ground_stale")return json({error:"We haven’t verified airport-to-hotel directions for your arrival date and time. We can’t offer a paid report for this itinerary yet. No payment was taken."},422);
+  return json({error:"We could not verify this itinerary for a paid report. No payment was taken. Check the airline and hotel details or try again later."},422);
 }
 async function signInTestBuyer(cfg:Config,req:Request){
   const input=await body(req,2048);
