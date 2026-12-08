@@ -31,21 +31,29 @@ export default function TripCheck(){
       <section className={s.card} id="your-trip">
         <span className={s.kicker}>01 / YOUR PLAN</span><h2>Enter the essentials</h2>
         <p>Up to 3 supported cities and 7 days. This preview checks one onward rail connection. Times are local in China. Never enter passport or payment details.</p>
-        <form className={s.form} onSubmit={e=>{e.preventDefault();show(trip,example);}}>
+        <form className={s.form} onSubmit={e=>{
+          e.preventDefault();
+          const data=new FormData(e.currentTarget);
+          const edited={...trip};
+          for(const field of ["arrivalDate","arrivalTime","endDate","hotel","departureDate","onwardTime"] as const)
+            edited[field]=String(data.get(field)??"");
+          setTrip(edited);
+          show(edited,example && Object.keys(edited).every(key=>edited[key as keyof Trip]===exampleTrip[key as keyof Trip]));
+        }}>
           <div className={s.fields}>{cityFields.map((value,i)=><label key={i}>{i===0?"First city":i===1?"Next city (optional)":"Final city (optional)"}
             <select required={i===0} value={value} onChange={e=>{const list=[...cityFields];list[i]=e.target.value;set("cities",list.filter(Boolean));}}>
               <option value="">Select city</option>{cities.map(c=><option key={c}>{c}</option>)}</select></label>)}</div>
           <div className={s.fields}>
             <label>Landing airport<select required value={trip.airport} onChange={e=>set("airport",e.target.value)}><option value="">Select airport</option>{Object.entries(airports).filter(([,city])=>!trip.cities[0]||city===trip.cities[0]).map(([code,city])=><option value={code} key={code}>{city} · {code}</option>)}</select></label>
-            <label>Landing date<input required type="date" value={trip.arrivalDate} onChange={e=>set("arrivalDate",e.target.value)} /></label>
-            <label>Landing time<input required type="time" value={trip.arrivalTime} onChange={e=>set("arrivalTime",e.target.value)} /></label>
+            <label>Landing date<input required type="date" name="arrivalDate" value={trip.arrivalDate} onChange={e=>set("arrivalDate",e.target.value)} /></label>
+            <label>Landing time<input required type="time" name="arrivalTime" value={trip.arrivalTime} onChange={e=>set("arrivalTime",e.target.value)} /></label>
           </div>
           <div className={s.fields}>
-            <label>Last trip date<input required type="date" value={trip.endDate} onChange={e=>set("endDate",e.target.value)} /></label>
-            <label>Hotel branch (optional)<input maxLength={120} value={trip.hotel} onChange={e=>set("hotel",e.target.value)} placeholder="Property name from booking" autoComplete="off" /></label>
+            <label>Last trip date<input required type="date" name="endDate" value={trip.endDate} onChange={e=>set("endDate",e.target.value)} /></label>
+            <label>Hotel branch (optional)<input maxLength={120} name="hotel" value={trip.hotel} onChange={e=>set("hotel",e.target.value)} placeholder="Property name from booking" autoComplete="off" /></label>
           </div>
           <label>Onward rail departure station (optional)<select value={trip.station} onChange={e=>set("station",e.target.value)}><option value="">No rail connection to check</option>{stations.map(x=><option key={x}>{x}</option>)}</select></label>
-          {trip.station&&<div className={s.fields}><label>Train date<input required type="date" value={trip.departureDate} onChange={e=>set("departureDate",e.target.value)}/></label><label>Train departure<input required type="time" value={trip.onwardTime} onChange={e=>set("onwardTime",e.target.value)}/></label></div>}
+          {trip.station&&<div className={s.fields}><label>Train date<input required type="date" name="departureDate" value={trip.departureDate} onChange={e=>set("departureDate",e.target.value)}/></label><label>Train departure<input required type="time" name="onwardTime" value={trip.onwardTime} onChange={e=>set("onwardTime",e.target.value)}/></label></div>}
           <button className={s.primary} type="submit">Run preliminary check</button>
           <small>Your inputs stay in this tab; this preview does not submit or store them.</small>
         </form>
