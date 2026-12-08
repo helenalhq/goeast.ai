@@ -19,3 +19,18 @@ If an API call times out or the response is unexpected, run `status` on the same
 - Do not promote the test branch as a live product. The staff session, isolated Preview database, test SKU, test webhook, and test notification stay Preview-only.
 - Set up a separately scoped live payment SKU and signed webhook, a live buyer/account path and private order storage with least-privilege fulfillment access, plus production alerting and a reviewed buyer notification, only when authorized. Do not send a real customer message for QA.
 - Confirm the product page's price, supported cities, refund/delivery policy and the actual service promise. Rehearse new payment → order notification → authenticated fulfillment → buyer-only download and the unsupported/failure path. A single successful short test is not a delivery SLA.
+
+## Single-order Preview acceptance credential
+
+When the regular sensitive credential cannot be passed to a QA executor, a
+maintainer can provision a short-lived grant only for a known Creem sandbox
+checkout. Set `HOTEL_PREVIEW_QA_GRANT` only for the `develop` Preview build to
+JSON `{ checkout, expires, digest }`: exact checkout ID, UTC Unix milliseconds,
+and lowercase SHA-256 of a fresh 32-byte random token encoded as 64 hex
+characters. The verifier rejects a missing, expired, incorrectly scoped, or
+over-30-minute grant. Never commit the grant or raw token, never export the
+existing service secret, and do not provision this key for Production.
+Use the raw temporary token with the same operator client; it cannot list the
+queue or touch another checkout. Delete the local token after acceptance and
+remove the Preview config entry. Already-created builds also enforce the
+expiry. This is for QA, not the ongoing worker identity.

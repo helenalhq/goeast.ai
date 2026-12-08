@@ -3,7 +3,7 @@ import { hotelPreviewDb as db } from "@/lib/hotel-preview-db";
 import { hotelPaymentConfigured, startHotelCheckout, syncHotelCheckout } from "@/lib/hotel-payment-runtime";
 import { parseBrief, parseReport, hotelOperatorSql, hotelSql, renderHotelPdf, type Brief, type Report } from "@/lib/hotel-card";
 import { HOTEL_ORIGIN } from "@/lib/hotel-checkout.mjs";
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 export const runtime="nodejs";
 const headers={"cache-control":"private, no-store","x-robots-tag":"noindex, nofollow","x-content-type-options":"nosniff"};
 const json=(v:unknown,status=200)=>Response.json(v,{status,headers});
@@ -15,11 +15,27 @@ async function buyer(){
  const current=(await auth?.auth.getUser())?.data.user;
  return current?.id===process.env.ARRIVAL_ORDERS_TEST_BUYER?current?.id:null;
 }
-function operator(req:Request){
+function operator(req:Request,oneOrder:boolean):{checkout:string|null}|null{
+ const header=req.headers.get("authorization")??"";
  const secret=process.env.ARRIVAL_ORDERS_OPERATOR_TOKEN;
- if(!secret||secret.length<32)return false;
- const actual=Buffer.from(req.headers.get("authorization")??""),expected=Buffer.from("Bearer "+secret);
- return actual.length===expected.length&&timingSafeEqual(actual,expected);
+ if(secret&&secret.length>=32){
+  const actual=Buffer.from(header),expected=Buffer.from("Bearer "+secret);
+  if(actual.length===expected.length&&timingSafeEqual(actual,expected))return {checkout:null};
+ }
+ // This separately scoped, expiring QA grant cannot list orders and does not
+ // rotate the existing operator token. The deployed config only keeps a digest.
+ if(!oneOrder||process.env.VERCEL_ENV!=="preview"||process.env.ARRIVAL_ORDERS_MODE!=="test")return null;
+ const value=process.env.HOTEL_PREVIEW_QA_GRANT;
+ const token=/^Bearer ([a-f0-9]{64})$/.exec(header)?.[1];
+ if(!value||value.length>300||!token)return null;
+ try {
+  const grant=JSON.parse(value),now=Date.now();
+  if(!grant||typeof grant.checkout!=="string"||!/^ch_[A-Za-z0-9]{3,64}$/.test(grant.checkout)||
+    !Number.isSafeInteger(grant.expires)||grant.expires<=now||grant.expires>now+1_800_000||
+    typeof grant.digest!=="string"||!(/^[a-f0-9]{64}$/.test(grant.digest)))return null;
+  if(!timingSafeEqual(createHash("sha256").update(token).digest(),Buffer.from(grant.digest,"hex")))return null;
+  return {checkout:grant.checkout};
+ }catch{return null;}
 }
 async function body(req:Request){
  if(req.headers.get("content-type")?.split(";")[0]!=="application/json"||!req.body)return null;
@@ -40,10 +56,11 @@ export async function GET(req:Request){
  try{
   if(q.get("view")==="queue"||q.get("view")==="operator"){
     if(new URL(req.url).origin!==HOTEL_ORIGIN)return unavailable();
-    if(!operator(req))return error(403,"Unavailable.");
+    const scope=operator(req,q.get("view")==="operator");
+    if(!scope)return error(403,"Unavailable.");
     if(q.get("view")==="queue")return json({requests:(await p.query(hotelOperatorSql.listQueue)).rows});
     if(!uuid(id))return error(404,"Paid request not found.");
-    const order=(await p.query(hotelOperatorSql.byId,[id])).rows[0];
+    const order=(await p.query(hotelOperatorSql.byId,[id,scope.checkout])).rows[0];
     return order?json(order):error(404,"Paid request not found.");
   }
   stage="auth"; const user=await buyer();if(!user)return error(401,"Sign in to the preview test account."); stage="buyer-db";
@@ -66,17 +83,18 @@ export async function POST(req:Request){
   const input=await body(req);if(!input)return error(400,"Invalid request.");
   if(input.action==="claim"||input.action==="publish"){
    if(new URL(req.url).origin!==HOTEL_ORIGIN)return unavailable();
-   if(!operator(req))return error(403,"Unavailable.");
+   const scope=operator(req,true);
+   if(!scope)return error(403,"Unavailable.");
    if(!uuid(input.id))return error(400,"Invalid request ID.");
    if(input.action==="claim"){
-    const row=(await p.query(hotelOperatorSql.claim,[input.id])).rows[0];
+    const row=(await p.query(hotelOperatorSql.claim,[input.id,scope.checkout])).rows[0];
     return row?json(row):error(409,"This request is no longer queued.");
    }
-   const row=(await p.query(hotelOperatorSql.byId,[input.id])).rows[0];
+   const row=(await p.query(hotelOperatorSql.byId,[input.id,scope.checkout])).rows[0];
    if(row?.state!=="claimed")return error(409,"Claim the request before publishing.");
    const report=parseReport(input.report,new Date(row.created_at));
    if(!report)return error(400,"A complete answer and two fresh source checks are required.");
-   return (await p.query(hotelOperatorSql.publish,[input.id,JSON.stringify(report)])).rows[0]?json({id:input.id,state:"ready"}):error(409,"Already published.");
+   return (await p.query(hotelOperatorSql.publish,[input.id,JSON.stringify(report),scope.checkout])).rows[0]?json({id:input.id,state:"ready"}):error(409,"Already published.");
   }
   if(req.headers.get("origin")!==new URL(req.url).origin)return error(403,"Unavailable.");
   if(input.action==="signin"){

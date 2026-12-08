@@ -52,12 +52,12 @@ export const hotelSql={
 
 // A payment row must exist for the operator flow. Old no-charge preview
 // fixtures use hotelSql for tests only and cannot enter the paid work queue.
-const verifiedPayment="exists (select 1 from travel_cards.hotel_payments x where x.id=r.id and x.checkout_id is not null and x.provider_order is not null and x.transaction_id is not null and x.paid_at is not null and x.blocked_at is null)";
+const verifiedPayment=(scope?:number)=>`exists (select 1 from travel_cards.hotel_payments x where x.id=r.id and x.checkout_id is not null and x.provider_order is not null and x.transaction_id is not null and x.paid_at is not null and x.blocked_at is null${scope?` and ($${scope}::text is null or x.checkout_id=$${scope})`:""})`;
 export const hotelOperatorSql={
- byId:`select r.id,r.state,r.brief,r.created_at,r.updated_at from travel_cards.hotel_requests r where r.id=$1 and ${verifiedPayment}`,
- listQueue:`select r.id,r.state,r.brief,r.created_at,r.updated_at from travel_cards.hotel_requests r where r.state in ('queued','claimed') and ${verifiedPayment} order by r.created_at limit 50`,
- claim:`update travel_cards.hotel_requests r set state='claimed',updated_at=now() where r.id=$1 and r.state='queued' and ${verifiedPayment} returning r.id,r.state,r.brief,r.created_at`,
- publish:`update travel_cards.hotel_requests r set state='ready',report=$2::jsonb,updated_at=now() where r.id=$1 and r.state='claimed' and ${verifiedPayment} returning r.id,r.state`,
+ byId:`select r.id,r.state,r.brief,r.created_at,r.updated_at from travel_cards.hotel_requests r where r.id=$1 and ${verifiedPayment(2)}`,
+ listQueue:`select r.id,r.state,r.brief,r.created_at,r.updated_at from travel_cards.hotel_requests r where r.state in ('queued','claimed') and ${verifiedPayment()} order by r.created_at limit 50`,
+ claim:`update travel_cards.hotel_requests r set state='claimed',updated_at=now() where r.id=$1 and r.state='queued' and ${verifiedPayment(2)} returning r.id,r.state,r.brief,r.created_at`,
+ publish:`update travel_cards.hotel_requests r set state='ready',report=$2::jsonb,updated_at=now() where r.id=$1 and r.state='claimed' and ${verifiedPayment(3)} returning r.id,r.state`,
 };
 const latin=(s:string)=>s.normalize("NFKD").replace(/\p{M}/gu,"").replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/[–—−]/g,"-").replace(/[^\x20-\x7E]/g,"?");
 export async function renderHotelPdf(b:Brief,r:Report){
