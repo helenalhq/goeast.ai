@@ -45,15 +45,20 @@ async function body(req:Request){
  }
  try {const v=JSON.parse(Buffer.concat(chunks).toString("utf8"));return v&&typeof v==="object"&&!Array.isArray(v)?v:null;}catch{return null;}
 }
+function fault(stage:string,e:unknown){
+ const code=e&&typeof e==="object"&&"code" in e?String(e.code):"";
+ const safe=/^(?:[A-Z][A-Z0-9_]{1,48}|[0-9][A-Z0-9]{4})$/.test(code)?code:e instanceof Error&&/timeout/i.test(e.message)?"TIMEOUT":"UNCLASSIFIED";
+ console.warn("[hotel-preview]",stage,safe);
+}
 export async function GET(req:Request){
  const p=db();if(!p)return unavailable();
- const q=new URL(req.url).searchParams,id=q.get("id");
+ const q=new URL(req.url).searchParams,id=q.get("id"); let stage="operator";
  try{
   if(q.get("view")==="queue"){
     if(!operator(req))return error(403,"Unavailable.");
     return json({requests:(await p.query(hotelSql.listQueue)).rows});
   }
-  const user=await buyer();if(!user)return error(401,"Sign in to the preview test account.");
+  stage="auth"; const user=await buyer();if(!user)return error(401,"Sign in to the preview test account."); stage="buyer-db";
   if(!id)return json({requests:(await p.query(hotelSql.listOwner,[user])).rows});
   if(!uuid(id))return error(404,"Request not found.");
   const row=(await p.query<{id:string;state:string;brief:Brief;report:Report|null}>(hotelSql.byOwner,[id,user])).rows[0];
@@ -64,7 +69,7 @@ export async function GET(req:Request){
    return new Response(Buffer.from(pdf),{headers:{...headers,"content-type":"application/pdf","content-disposition":'attachment; filename="goeast-hotel-decision.pdf"'}});
   }
   return json(row);
- }catch{console.warn("[hotel-preview] read failed");return error(503,"Preview storage is not available.");}
+ }catch(e){fault(stage,e);return error(503,"Preview storage is not available.");}
 }
 export async function POST(req:Request){
  const p=db();if(!p)return unavailable();
