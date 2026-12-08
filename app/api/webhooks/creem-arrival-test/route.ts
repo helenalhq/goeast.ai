@@ -1,3 +1,5 @@
+import { acceptSignedHotelCheckout, hotelPaymentConfigured, recordSignedHotelBlock } from "@/lib/hotel-payment-runtime";
+import {HOTEL_OFFER,HOTEL_TEST_SKU} from "@/lib/hotel-checkout.mjs";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { arrivalWebhook } from "@/lib/arrival-orders-runtime";
 import { OFFER, isCreemMode, providerId } from "@/lib/arrival-order-binding.mjs";
@@ -39,15 +41,22 @@ export async function POST(request:Request){
     const expected=createHmac("sha256",secret).update(original).digest();
     if(!timingSafeEqual(expected,Buffer.from(signature,"hex"))) return response(401,{error:"invalid signature"});
     const body=new TextDecoder("utf-8",{fatal:true}).decode(original);
-    const event=JSON.parse(body) as {eventType?:string;object?:{mode?:string;product?:string|{id?:string};metadata?:{offer_id?:string};transaction?:{mode?:string;id?:string}}}|null;
+    const event=JSON.parse(body) as {eventType?:string;object?:{mode?:string;product?:string|{id?:string};id?:string;metadata?:{offer_id?:string;order_id?:string};transaction?:{mode?:string;id?:string}}}|null;
     const o=event?.object;
     const formal=()=>arrivalWebhook(new Request(request.url,{method:"POST",headers:{"content-type":"application/json","creem-signature":signature},body:new Uint8Array(original)}));
     if(event?.eventType==="refund.created"||event?.eventType==="dispute.created"){
       const tx=o?.transaction;
-      if(!providerId(tx?.id,"tran_")||(o?.mode!=null&&!isCreemMode(o.mode,"test"))||
+      if(typeof tx?.id!=="string"||!providerId(tx.id,"tran_")||(o?.mode!=null&&!isCreemMode(o.mode,"test"))||
          (tx?.mode!=null&&!isCreemMode(tx.mode,"test"))) return response(200,{ignored:true});
       if(process.env.ARRIVAL_ORDERS_MODE!=="test") return response(503,{error:"arrival orders Test disabled"});
-      return formal();
+      const arrivalResult=await formal();
+      if(!arrivalResult.ok)return arrivalResult;
+      if(hotelPaymentConfigured())await recordSignedHotelBlock(tx.id);
+      return arrivalResult;
+    }
+    if(event?.eventType==="checkout.completed"&&o?.mode==="test"&&
+       (typeof o.product==="string"?o.product:o.product?.id)===HOTEL_TEST_SKU&&o.metadata?.offer_id===HOTEL_OFFER){
+      await acceptSignedHotelCheckout(o);return response(200,{received:true});
     }
     if(event?.eventType!=="checkout.completed"||o?.mode!=="test"||
       (typeof o.product==="string"?o.product:o.product?.id)!==sku) return response(200,{ignored:true});

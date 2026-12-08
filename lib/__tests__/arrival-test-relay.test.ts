@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST } from "../../app/api/webhooks/creem-arrival-test/route";
 
 const formal=vi.hoisted(()=>vi.fn());
+const hotel=vi.hoisted(()=>vi.fn());
+vi.mock("@/lib/hotel-payment-runtime",()=>({acceptSignedHotelCheckout:hotel,hotelPaymentConfigured:()=>false,recordSignedHotelBlock:vi.fn()}));
 vi.mock("@/lib/arrival-orders-runtime",()=>({arrivalWebhook:formal}));
 const secret="arrival-qa-unit-only";
 const payload={eventType:"checkout.completed",object:{mode:"test",product:{id:"prod_6mUIh9LkfcmjyuSLmfByO"},metadata:{offer_id:"shanghai_arrival_qa"}}};
@@ -64,6 +66,17 @@ describe("isolated Creem Arrival Test relay",()=>{
     expect((await POST(req({body,sig:"0".repeat(64)}))).status).toBe(401);
     expect(formal).toHaveBeenCalledTimes(1);
     expect(upstream).not.toHaveBeenCalled();
+  });
+  it("routes only signed matching test hotel events without touching the Arrival handler",async()=>{
+    setup();
+    const object={id:"ch_abc",mode:"test",product:"prod_6MOYGOGV5LieGjAxTNG2PL",metadata:{offer_id:"hotel_decision_card_v1",order_id:"b538d751-dd7d-484f-a4ac-a4e8e4ea4a7b"}};
+    const body=JSON.stringify({eventType:"checkout.completed",object});
+    expect((await POST(req({body,sig:"0".repeat(64)}))).status).toBe(401);
+    expect((await POST(req({body:JSON.stringify({eventType:"checkout.completed",object:{...object,mode:"prod"}})}))).status).toBe(200);
+    expect(hotel).not.toHaveBeenCalled();
+    expect((await POST(req({body}))).status).toBe(200);
+    expect(hotel).toHaveBeenCalledExactlyOnceWith(object);
+    expect(formal).not.toHaveBeenCalled();
   });
   it("is retryable when its fixed upstream is unavailable",async()=>{
     setup();vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response("restricted",{status:403})));

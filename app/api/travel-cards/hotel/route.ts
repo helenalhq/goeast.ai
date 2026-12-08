@@ -1,31 +1,14 @@
-import { createArrivalPreviewClient, arrivalPreviewAuthOptions, ARRIVAL_PREVIEW_EMAIL } from "@/lib/arrival-preview-auth";
-import { SUPABASE_PROD_ROOT_2021_CA } from "@/lib/decision-supabase-ca";
+import { createArrivalPreviewClient, ARRIVAL_PREVIEW_EMAIL } from "@/lib/arrival-preview-auth";
+import { hotelPreviewDb as db } from "@/lib/hotel-preview-db";
+import { hotelPaymentConfigured, startHotelCheckout, syncHotelCheckout } from "@/lib/hotel-payment-runtime";
 import { parseBrief, parseReport, hotelSql, renderHotelPdf, type Brief, type Report } from "@/lib/hotel-card";
 import { randomUUID, timingSafeEqual } from "node:crypto";
-import { Pool } from "pg";
 export const runtime="nodejs";
 const headers={"cache-control":"private, no-store","x-robots-tag":"noindex, nofollow","x-content-type-options":"nosniff"};
 const json=(v:unknown,status=200)=>Response.json(v,{status,headers});
 const error=(s:number,message:string)=>json({error:message},s);
 const uuid=(s:unknown):s is string=>typeof s==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 const unavailable=()=>error(404,"Hotel fulfillment preview is unavailable.");
-let pool:Pool|undefined;
-function db(){
- if(!arrivalPreviewAuthOptions())return null;
- const project=process.env.ARRIVAL_ORDERS_DB_PROJECT;
- // A positive binding guard, not a heuristic: never fall back to the production URL.
- if(project!=="prmwojrejszfdmoqebxb"||!uuid(process.env.ARRIVAL_ORDERS_TEST_BUYER))return null;
- if(pool)return pool;
- try{
-  const u=new URL(process.env.ARRIVAL_ORDERS_DB_URL??"");
-  if(u.protocol!=="postgresql:"||u.port!=="6543"||u.username!=="goeast_arrival_orders_runtime."+project||
-     u.pathname!=="/postgres"||u.search||u.hash||!u.password||!/^aws-\d+-[a-z0-9-]+\.pooler\.supabase\.com$/.test(u.hostname))return null;
-  pool=new Pool({host:u.hostname,port:6543,user:u.username, password:decodeURIComponent(u.password),database:"postgres",
-    ssl:{ca:SUPABASE_PROD_ROOT_2021_CA,rejectUnauthorized:true},max:2,connectionTimeoutMillis:4000,statement_timeout:5000});
-  pool.on("error",()=>console.warn("[hotel-preview] idle db connection"));
-  return pool;
- }catch{return null;}
-}
 async function buyer(){
  const auth=await createArrivalPreviewClient();
  const current=(await auth?.auth.getUser())?.data.user;
@@ -61,6 +44,7 @@ export async function GET(req:Request){
   stage="auth"; const user=await buyer();if(!user)return error(401,"Sign in to the preview test account."); stage="buyer-db";
   if(!id)return json({requests:(await p.query(hotelSql.listOwner,[user])).rows});
   if(!uuid(id))return error(404,"Request not found.");
+  if(q.get("view")!=="pdf"&&hotelPaymentConfigured())await syncHotelCheckout(p,id,user);
   const row=(await p.query<{id:string;state:string;brief:Brief;report:Report|null}>(hotelSql.byOwner,[id,user])).rows[0];
   if(!row)return error(404,"Request not found.");
   if(q.get("view")==="pdf"){
@@ -100,11 +84,17 @@ export async function POST(req:Request){
    return json({signedIn:true});
   }
   const user=await buyer();if(!user)return error(401,"Sign in to the preview test account.");
+  if(input.action==="checkout"){
+   if(!uuid(input.id)||!hotelPaymentConfigured())return error(404,"Checkout is not available.");
+   const checkout=await startHotelCheckout(p,input.id,user);
+   return checkout?json(checkout):error(409,"No test checkout is available for this order.");
+  }
   if(input.action!=="submit")return error(400,"Invalid request.");
   const brief=parseBrief(input.brief);
   if(!brief)return error(400,"Enter two different hotel names, dates in order, a budget, and your priorities in one line.");
   const id=randomUUID();
-  await p.query(hotelSql.submit,[id,user,JSON.stringify(brief)]);
-  return json({id,state:"queued"},201);
+  if(!hotelPaymentConfigured())return error(503,"Test checkout is not configured. No request or charge was created.");
+  await p.query("with request as ("+hotelSql.submit+") insert into travel_cards.hotel_payments(id) select id from request",[id,user,JSON.stringify(brief)]);
+  return json({id,state:"payment_pending"},201);
  }catch{console.warn("[hotel-preview] write failed");return error(503,"Preview storage is not available.");}
 }

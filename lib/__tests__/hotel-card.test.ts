@@ -42,6 +42,7 @@ test("runtime persists the brief, atomically claims once and exposes only owner'
  try {
   await db.exec("create role goeast_arrival_orders_runtime; create role anon; create role authenticated;");
   await db.exec(readFileSync("supabase/travel-cards/install-preview.sql","utf8"));
+  await db.exec(readFileSync("supabase/travel-cards/hotel-payments-preview.sql","utf8"));
   await db.query("set role goeast_arrival_orders_runtime");
   const insert=await db.query(sql.submit,[id,buyer,JSON.stringify(brief)]);
   expect(insert.rows).toEqual([{id}]);
@@ -54,4 +55,22 @@ test("runtime persists the brief, atomically claims once and exposes only owner'
   expect((await db.query(sql.publish,[id,JSON.stringify(report)])).rows).toHaveLength(0);
   expect((await db.query(sql.byOwner,[id,buyer])).rows[0]).toMatchObject({state:"ready",report});
  } finally {await db.close();}
-});
+},20_000);
+test("a paid-mode request stays out of the queue and cannot publish until verified; refunds remove access",async()=>{
+ const db=new PGlite();
+ try{
+  await db.exec("create role goeast_arrival_orders_runtime; create role anon; create role authenticated;");
+  for(const file of ["install-preview.sql","hotel-payments-preview.sql"])await db.exec(readFileSync("supabase/travel-cards/"+file,"utf8"));
+  await db.query("set role goeast_arrival_orders_runtime");
+  await db.query("with request as ("+sql.submit+") insert into travel_cards.hotel_payments(id) select id from request",[id,buyer,JSON.stringify(brief)]);
+  expect((await db.query(sql.byOwner,[id,buyer])).rows[0]).toMatchObject({state:"payment_pending",report:null});
+  expect((await db.query(sql.byOwner,[id,other])).rows).toHaveLength(0);
+  expect((await db.query(sql.claim,[id])).rows).toHaveLength(0);
+  expect((await db.query(sql.listQueue)).rows).toHaveLength(0);
+  await db.query("update travel_cards.hotel_payments set checkout_id='ch_one',checkout_url='url',provider_order='ord_one',transaction_id='tran_one',paid_at=now() where id=$1",[id]);
+  expect((await db.query(sql.claim,[id])).rows).toHaveLength(1);
+  expect((await db.query(sql.publish,[id,JSON.stringify(report)])).rows).toHaveLength(1);
+  await db.query("update travel_cards.hotel_payments set blocked_at=now() where id=$1",[id]);
+  expect((await db.query(sql.byOwner,[id,buyer])).rows[0]).toMatchObject({state:"payment_blocked",report:null});
+ }finally {await db.close();}
+},20_000);

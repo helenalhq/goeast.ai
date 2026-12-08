@@ -36,14 +36,18 @@ export function parseReport(input:unknown,submitted:Date,now=new Date()):Report|
  }
  return {pick:v.pick,decision,reason,tradeoff,nextAction,limits,sources};
 }
+const stateView="case when x.blocked_at is not null then 'payment_blocked' when x.id is not null and x.paid_at is null then 'payment_pending' else r.state end";
+const cleared="not exists (select 1 from travel_cards.hotel_payments x where x.id=r.id and (x.paid_at is null or x.blocked_at is not null))";
 export const hotelSql={
  submit:`insert into travel_cards.hotel_requests(id, owner_id, brief) values($1,$2,$3::jsonb) returning id`,
- byOwner:`select id,state,brief,report,created_at,updated_at from travel_cards.hotel_requests where id=$1 and owner_id=$2`,
- listOwner:`select id,state,brief,created_at from travel_cards.hotel_requests where owner_id=$1 order by created_at desc limit 20`,
- listQueue:`select id,state,brief,created_at,updated_at from travel_cards.hotel_requests where state in ('queued','claimed') order by created_at limit 50`,
- byId:`select id,state,brief,created_at from travel_cards.hotel_requests where id=$1`,
- claim:`update travel_cards.hotel_requests set state='claimed',updated_at=now() where id=$1 and state='queued' returning id,state,brief,created_at`,
- publish:`update travel_cards.hotel_requests set state='ready',report=$2::jsonb,updated_at=now() where id=$1 and state='claimed' returning id,state`,
+ byOwner:`select r.id,${stateView} as state,r.brief,case when x.blocked_at is null then r.report end as report,r.created_at,r.updated_at
+   from travel_cards.hotel_requests r left join travel_cards.hotel_payments x on x.id=r.id where r.id=$1 and r.owner_id=$2`,
+ listOwner:`select r.id,${stateView} as state,r.brief,r.created_at from travel_cards.hotel_requests r
+   left join travel_cards.hotel_payments x on x.id=r.id where r.owner_id=$1 order by r.created_at desc limit 20`,
+ listQueue:`select r.id,r.state,r.brief,r.created_at,r.updated_at from travel_cards.hotel_requests r where r.state in ('queued','claimed') and ${cleared} order by r.created_at limit 50`,
+ byId:`select r.id,r.state,r.brief,r.created_at from travel_cards.hotel_requests r where r.id=$1 and ${cleared}`,
+ claim:`update travel_cards.hotel_requests r set state='claimed',updated_at=now() where id=$1 and state='queued' and ${cleared} returning id,state,brief,created_at`,
+ publish:`update travel_cards.hotel_requests r set state='ready',report=$2::jsonb,updated_at=now() where id=$1 and state='claimed' and ${cleared} returning id,state`,
 };
 const latin=(s:string)=>s.normalize("NFKD").replace(/\p{M}/gu,"").replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/[–—−]/g,"-").replace(/[^\x20-\x7E]/g,"?");
 export async function renderHotelPdf(b:Brief,r:Report){
