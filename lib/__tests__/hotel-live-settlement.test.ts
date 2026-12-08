@@ -5,6 +5,7 @@ import {afterEach,expect,test,vi} from "vitest";
 const h=vi.hoisted(()=>({db:vi.fn()}));
 vi.mock("@/lib/hotel-preview-db",()=>({hotelLiveDb:h.db,hotelPreviewDb:()=>null}));
 import {POST} from "../../app/api/travel-cards/hotel/webhook/route";
+import {GET as retryNotices} from "../../app/api/internal/hotel-payment-notices/route";
 import {startHotelCheckout} from "../hotel-payment-runtime";
 const origin="https://www.goeast.ai", sku="prod_hotelcandidate", id="e0162178-3c9f-4c6e-81d5-364e184c9182",owner="65bc456b-c461-4dda-a4b4-2fd1f4d4c143";
 const cfg={VERCEL_ENV:"production",NEXT_PUBLIC_SUPABASE_URL:"https://vdmpcrgpvjeuozbalbpt.supabase.co",HOTEL_LIVE_ENABLED:"yes",HOTEL_LIVE_INTAKE:"yes",HOTEL_LIVE_OPS_READY:"yes",HOTEL_LIVE_CREEM_KEY:"creem_fake",HOTEL_LIVE_CREEM_PRODUCT:sku,HOTEL_LIVE_WEBHOOK_SECRET:"local_synthetic_signed_webhook_secret",HOTEL_LIVE_NOTICE_FROM:"goeast@chinamed.cc",HOTEL_LIVE_NOTICE_TO:"operator@example.test",HOTEL_LIVE_RESEND_KEY:"re_fake",HOTEL_LIVE_OPERATOR_TOKEN:"long_synthetic_operator_token_for_test"};
@@ -53,5 +54,60 @@ test("signed synthetic live payment persists exactly one operator alert, then a 
   expect((await POST(signed("refund.created",{mode:"prod",transaction:{id:tx,mode:"prod"}}))).status).toBe(200);
   const blocked=await db.query("select blocked_at is not null as blocked from travel_cards.hotel_payments where id=$1",[id]);
   expect(blocked.rows[0]).toEqual({blocked:true});
+ }finally{await db.close();}
+},20_000);
+
+test("signed paid hotel checkout without a matching order survives mail failure and sends one private alert on retry",async()=>{
+ for(const [k,v] of Object.entries(cfg))vi.stubEnv(k,v);
+ vi.stubEnv("HOTEL_LIVE_INTAKE","no");
+ const db=new PGlite();
+ try{
+  await db.exec("create role goeast_hotel_runtime; create role anon; create role authenticated;");
+  await db.exec(readFileSync("supabase/travel-cards/install-live-candidate.sql","utf8"));
+  await db.exec(readFileSync("supabase/travel-cards/install-hotel-payment-exceptions.sql","utf8"));
+  await db.query("set role goeast_hotel_runtime");
+  h.db.mockReturnValue({query:db.query.bind(db)});
+  const send=vi.fn()
+    .mockResolvedValueOnce(Response.json({}, {status:503}))
+    .mockResolvedValue(Response.json({id:"94d6a23c-31cd-44a6-9b8c-8909770eee50"}));
+  vi.stubGlobal("fetch",vi.fn(async (url:string,init:RequestInit)=>{
+   expect(url).toBe("https://api.resend.com/emails");
+   const msg=JSON.parse(init.body as string);
+   expect(msg.to).toEqual(["operator@example.test"]);
+   expect(msg.subject).toBe("[GoEast Hotel Card] Payment needs review ch_Orphanhotel");
+   expect(JSON.stringify(msg)).not.toContain("buyer@example.test");
+   expect(new Headers(init.headers).get("idempotency-key")).toBe("goeast-hotel-live-exception-ch_Orphanhotel");
+   return send();
+  }));
+  const object={id:"ch_Orphanhotel",mode:"prod",status:"completed",product:sku,customer:{email:"buyer@example.test"},order:{id:"ord_Orphanhotel",product:sku,status:"paid"}};
+  const post=(value:unknown,valid=true)=>{
+   const body=JSON.stringify({eventType:"checkout.completed",object:value});
+   const signature=valid?createHmac("sha256",cfg.HOTEL_LIVE_WEBHOOK_SECRET).update(body).digest("hex"):"0".repeat(64);
+   return POST(new Request(origin+"/api/travel-cards/hotel/webhook",{method:"POST",headers:{"creem-signature":signature},body}));
+  };
+  expect((await post(object,false)).status).toBe(401);
+  expect((await post({...object,mode:"test"})).status).toBe(200);
+  expect((await post({...object,product:"prod_other"})).status).toBe(200);
+  expect(send).not.toHaveBeenCalled();
+  expect((await post(object)).status).toBe(503);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect((await db.query("select checkout_id,notice_id from travel_cards.hotel_payment_exceptions")).rows)
+    .toEqual([{checkout_id:"ch_Orphanhotel",notice_id:null}]);
+  const cronUrl=origin+"/api/internal/hotel-payment-notices";
+  const cronSecret="local_synthetic_hotel_notice_cron_secret";
+  vi.stubEnv("CRON_SECRET",cronSecret);
+  expect((await retryNotices(new Request(cronUrl))).status).toBe(404);
+  vi.stubEnv("VERCEL_URL","goeast-verified-deploy.vercel.app");
+  expect((await retryNotices(new Request("https://other.vercel.app/api/internal/hotel-payment-notices",{headers:{authorization:"Bearer "+cronSecret}}))).status).toBe(404);
+  const retry=await retryNotices(new Request(cronUrl,{headers:{authorization:"Bearer "+cronSecret}}));
+  expect(await retry.json()).toEqual({attempted:1,accepted:1});
+  expect((await post({...object,metadata:{offer_id:"hotel_decision_card_v1",hotel_environment:"live",order_id:id}})).status).toBe(503);
+  expect((await post(object)).status).toBe(503);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect((await db.query("select checkout_id,notice_id from travel_cards.hotel_payment_exceptions")).rows)
+    .toEqual([{checkout_id:"ch_Orphanhotel",notice_id:"94d6a23c-31cd-44a6-9b8c-8909770eee50"}]);
+  expect((await db.query("select count(*)::int as n from travel_cards.hotel_payments")).rows).toEqual([{n:0}]);
+  await db.query("set role anon");
+  await expect(db.query("select * from travel_cards.hotel_payment_exceptions")).rejects.toThrow(/permission denied/);
  }finally{await db.close();}
 },20_000);

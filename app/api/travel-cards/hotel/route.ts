@@ -5,6 +5,7 @@ import { parseBrief, parseReport, hotelOperatorSql, hotelSql, renderHotelPdf, ty
 import { HOTEL_ORIGIN, hotelDormantHealthToken, hotelLiveSettings, hotelIntakeOpen } from "@/lib/hotel-checkout.mjs";
 import { createClient } from "@/lib/supabase/server";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
+import {hotelExceptionHealth} from "@/lib/hotel-payment-exceptions";
 export const runtime="nodejs";
 const headers={"cache-control":"private, no-store","x-robots-tag":"noindex, nofollow","x-content-type-options":"nosniff"};
 const json=(v:unknown,status=200)=>Response.json(v,{status,headers});
@@ -63,15 +64,19 @@ export async function GET(req:Request){
  const live=preview?null:hotelLiveSettings(origin);
  if(!preview&&!live){
   // No checkout, customer data or order mutations exist on this preflight path.
-  if(url.pathname!=="/api/travel-cards/hotel"||url.search!=="?view=health"||
+  if(url.pathname!=="/api/travel-cards/hotel"||!["?view=health","?view=payment-health"].includes(url.search)||
      !matchesOperator(req.headers.get("authorization")??"",hotelDormantHealthToken(origin)))return unavailable();
   const dormant=hotelDormantHealthDb(origin);if(!dormant)return unavailable();
-  try {return json((await dormant.query(hotelOperatorSql.health)).rows[0]);}
+  try {return json((await dormant.query(url.search==="?view=payment-health"?hotelExceptionHealth:hotelOperatorSql.health)).rows[0]);}
   catch(e){fault("dormant-health",e);return error(503,"Hotel order service is not available.");}
  }
  const p=selectDb(origin);if(!p)return unavailable();
  const q=url.searchParams,id=q.get("id"); let stage="operator";
  try{
+  if(!preview&&q.get("view")==="payment-health"){
+   if(!operator(req,false))return unavailable();
+   return json((await p.query(hotelExceptionHealth)).rows[0]);
+  }
   if(q.get("view")==="queue"||q.get("view")==="operator"||q.get("view")==="health"){
     const scope=operator(req,q.get("view")==="operator");
     if(!scope)return error(403,"Unavailable.");
@@ -79,7 +84,11 @@ export async function GET(req:Request){
       const health=(await p.query(hotelOperatorSql.health)).rows[0];
       return json(health);
     }
-    if(q.get("view")==="queue")return json({requests:(await p.query(hotelOperatorSql.listQueue)).rows});
+    if(!preview&&q.get("view")==="payment-health"){
+   if(!operator(req,false))return unavailable();
+   return json((await p.query(hotelExceptionHealth)).rows[0]);
+  }
+  if(q.get("view")==="queue")return json({requests:(await p.query(hotelOperatorSql.listQueue)).rows});
     if(!uuid(id))return error(404,"Paid request not found.");
     const order=(await p.query(hotelOperatorSql.byId,[id,scope.checkout])).rows[0];
     return order?json(order):error(404,"Paid request not found.");

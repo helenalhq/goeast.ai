@@ -16,6 +16,7 @@ afterEach(()=>{vi.unstubAllEnvs();vi.resetAllMocks();});
 test("live webhook verifies raw signature, own SKU and production mode; existing payment continues with intake paused",async()=>{
  for(const [k,v] of Object.entries(env))vi.stubEnv(k,v);
  vi.stubEnv("HOTEL_LIVE_INTAKE","no");
+ h.accept.mockResolvedValue(true);
  const object={id:"ch_Testone",mode:"prod",product:sku,metadata:{hotel_environment:"live",offer_id:"hotel_decision_card_v1",order_id:id}};
  expect((await POST(sign({eventType:"checkout.completed",object},"0".repeat(64)))).status).toBe(401);
  expect((await POST(sign({eventType:"checkout.completed",object:{...object,product:"prod_wrong"}}))).status).toBe(200);

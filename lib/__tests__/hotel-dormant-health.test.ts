@@ -47,3 +47,15 @@ test("dormant production health is not enabled by half-configured or preview pay
  expect((await GET(req("?view=health"))).status).toBe(404);
  expect(h.pool).not.toHaveBeenCalled();
 });
+
+test("dormant exception counts only answer authenticated requests and never open intake", async()=>{
+ setup();
+ h.query.mockResolvedValue({rows:[{unresolvedPayments:0,missingExceptionNotices:0}]});
+ expect((await GET(req("?view=payment-health","bad"))).status).toBe(404);
+ const response=await GET(req("?view=payment-health"));
+ expect(response.status).toBe(200);
+ expect(await response.json()).toEqual({unresolvedPayments:0,missingExceptionNotices:0});
+ expect(h.query).toHaveBeenCalledTimes(1);
+ expect(h.buyer).not.toHaveBeenCalled();
+ expect(h.live).not.toHaveBeenCalled();
+});
