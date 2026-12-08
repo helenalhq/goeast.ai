@@ -62,16 +62,7 @@ async function settle(p:Pool,row:PaymentRow,event:unknown){
   if(!providerId(checkout.order?.transaction,"tran_"))throw Error("Paid checkout lacks transaction");
   const txn=await creem("transactions?transaction_id="+encodeURIComponent(checkout.order.transaction));
   const proof=verifiedHotelPayment(row,event,checkout,txn);
-  if(!proof){console.warn("[hotel-payments] payment evidence not matched",JSON.stringify({
-    ckMode:checkout.mode,ckStatus:checkout.status,ckProductMatch:(typeof checkout.product==="string"?checkout.product:checkout.product?.id)===HOTEL_TEST_SKU,
-    ckRequestPresent:!!checkout.request_id,ckRequestMatch:checkout.request_id===row.id,
-    ckMetadataMatch:checkout.metadata?.order_id===row.id,ckOfferMatch:checkout.metadata?.offer_id===metadata(row.id).offer_id,
-    hotelEnv:checkout.metadata?.hotel_environment,orderType:checkout.order?.type,orderStatus:checkout.order?.status,
-    orderCurrency:checkout.order?.currency,orderAmount:checkout.order?.amount,orderSubtotal:checkout.order?.sub_total,
-    txType:txn.type,txMode:txn.mode,txStatus:txn.status,txCurrency:txn.currency,txAmount:txn.amount,txPaid:txn.amount_paid,
-    txTax:txn.tax_amount,txRefund:txn.refunded_amount,txDiscount:txn.discount_amount,txOrderMatch:(typeof txn.order==="string"?txn.order:txn.order?.id)===checkout.order?.id,
-    beforeOrder:Date.parse(txn.created_at)<+row.created_at,hasValidTimestamp:Number.isFinite(Date.parse(txn.created_at)),timestampKind:typeof txn.created_at
-   }));throw Error("Payment evidence not matched");}
+  if(!proof){console.warn("[hotel-payments] payment evidence not matched");throw Error("Payment evidence not matched");}
   await transaction(p,async client=>{
    await client.query("select pg_advisory_xact_lock(hashtextextended($1,71))",[proof.transaction]);
    const blocked=(await client.query("select 1 from travel_cards.hotel_payment_blocks where transaction_id=$1",[proof.transaction])).rows[0];

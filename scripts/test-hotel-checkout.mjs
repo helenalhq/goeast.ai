@@ -14,6 +14,8 @@ const webhook={...completed,order:{id:'ord_a12',transaction:'tran_a12'}};
 const row={id,checkout_id:checkoutId,created_at:new Date('2026-12-08T09:00:00Z')};
 test('payment requires two authentic matching provider records and the same checkout',()=>{
  assert.equal(verifiedHotelPayment(row,webhook,completed,transaction)?.transaction,'tran_a12');
+ assert.equal(verifiedHotelPayment(row,webhook,completed,{...transaction,created_at:Date.parse(transaction.created_at)})?.paidAt,"2026-12-08T09:15:00.000Z");
+ assert.equal(verifiedHotelPayment(row,webhook,completed,{...transaction,created_at:Math.floor(Date.parse(transaction.created_at)/1000)}),null);
  for(const patch of [{currency:'EUR'},{amount:900},{status:'pending'},{refunded_amount:100},{order:'ord_b12'},{mode:'prod'}])assert.equal(verifiedHotelPayment(row,webhook,completed,{...transaction,...patch}),null);
  assert.equal(verifiedHotelPayment({...row,checkout_id:'ch_other'},webhook,completed,transaction),null);
  assert.equal(verifiedHotelPayment(row,{...webhook,order:{...webhook.order,transaction:'tran_other'}},completed,transaction),null);
