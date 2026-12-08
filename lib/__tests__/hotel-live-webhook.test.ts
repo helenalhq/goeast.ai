@@ -31,3 +31,30 @@ test("live webhook verifies raw signature, own SKU and production mode; existing
  expect((await POST(sign({eventType:"refund.created",object:{mode:"test",transaction:{mode:"test",id:"tran_Testone"}}}))).status).toBe(200);
  expect(h.block).not.toHaveBeenCalled();
 });
+
+test("Creem can test real signing credentials before the product exists, without starting fulfillment",async()=>{
+ for(const [k,v] of Object.entries(env))vi.stubEnv(k,v);
+ for(const key of ["HOTEL_LIVE_ENABLED","HOTEL_LIVE_INTAKE","HOTEL_LIVE_OPS_READY"])vi.stubEnv(key,"no");
+ vi.stubEnv("HOTEL_LIVE_CREEM_PRODUCT","");
+ const simulated={id:"evt_Dashboardtest",eventType:"checkout.completed",object:{id:"ch_Dashboardtest",mode:"test",product:"prod_dashboardfixture"}};
+ const probe=await POST(sign(simulated));
+ expect(probe.status).toBe(200);
+ expect(await probe.json()).toEqual({received:true,dryRun:true});
+ expect((await POST(sign(simulated,"a".repeat(64)))).status).toBe(401);
+ const unchanged={...simulated,object:{...simulated.object,mode:"prod",metadata:{offer_id:"hotel_decision_card_v1"}}};
+ expect((await POST(sign(unchanged))).status).toBe(503);
+ expect((await POST(sign(simulated,undefined,"https://preview.goeast.ai/api/travel-cards/hotel/webhook"))).status).toBe(404);
+ vi.stubEnv("HOTEL_LIVE_INTAKE","yes");
+ expect((await POST(sign(simulated))).status).toBe(404);
+ expect(h.accept).not.toHaveBeenCalled();
+ expect(h.block).not.toHaveBeenCalled();
+});
+
+test("a signed paid live checkout for our product without an order link is a visible error, not an ignored success",async()=>{
+ for(const [k,v] of Object.entries(env))vi.stubEnv(k,v);
+ const unbound={eventType:"checkout.completed",object:{id:"ch_Unboundhotel",mode:"prod",product:{id:sku},order:{status:"paid"}}};
+ const response=await POST(sign(unbound));
+ expect(response.status).toBe(503);
+ expect(await response.json()).toEqual({error:"order binding missing"});
+ expect(h.accept).not.toHaveBeenCalled();
+});
