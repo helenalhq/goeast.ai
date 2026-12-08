@@ -1,0 +1,62 @@
+import { readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import { PDFDocument } from "pdf-lib";
+import { afterEach, expect, test, vi } from "vitest";
+const dependencies = vi.hoisted(() => ({ db: vi.fn(), auth: vi.fn() }));
+vi.mock("@/lib/hotel-preview-db", () => ({ hotelPreviewDb: dependencies.db }));
+vi.mock("@/lib/arrival-preview-auth", () => ({ ARRIVAL_PREVIEW_EMAIL: "placeholder@example.test", createArrivalPreviewClient: dependencies.auth }));
+vi.mock("@/lib/hotel-payment-runtime", () => ({ hotelPaymentConfigured: () => true, startHotelCheckout: vi.fn(), syncHotelCheckout: vi.fn() }));
+import { GET, POST } from "../../app/api/travel-cards/hotel/route";
+import { hotelSql } from "../hotel-card";
+
+const buyer = "65bc456b-c461-4dda-a4b4-2fd1f4d4c143";
+const id = "fb38c382-8cd7-4a51-a26f-cb19a4d33524";
+const control = "18dacd9d-7fa6-4ea4-95ed-cbfbbebdb097";
+const secret = "synthetic-test-operator-only-not-a-key";
+const origin = "https://preview.goeast.ai";
+const api = origin + "/api/travel-cards/hotel";
+const inspect = (uuid:string,token=secret,root=api) => GET(new Request(root+"?view=operator&id="+uuid,{headers:{authorization:"Bearer "+token}}));
+const update = (action:string,uuid:string,report?:unknown) => POST(new Request(api,{method:"POST",headers:{authorization:"Bearer "+secret,"content-type":"application/json"},body:JSON.stringify({action,id:uuid,report})}));
+afterEach(()=>vi.unstubAllEnvs());
+
+test("a synthetic paid order can be looked up, claimed and published by staff, but only its buyer gets the PDF",async()=>{
+ vi.stubEnv("ARRIVAL_ORDERS_OPERATOR_TOKEN",secret);
+ vi.stubEnv("ARRIVAL_ORDERS_TEST_BUYER",buyer);
+ const db = new PGlite();
+ try{
+  dependencies.db.mockReturnValue(db);
+  dependencies.auth.mockResolvedValue({auth:{getUser:async()=>({data:{user:{id:buyer}}})}});
+  await db.exec("create role goeast_arrival_orders_runtime; create role anon; create role authenticated;");
+  for(const file of ["install-preview.sql","hotel-payments-preview.sql"])await db.exec(readFileSync("supabase/travel-cards/"+file,"utf8"));
+  await db.query("set role goeast_arrival_orders_runtime");
+  const brief={city:"Beijing",hotelA:"Grand Hyatt Beijing",hotelB:"Hyatt Regency Beijing Wangjing",checkIn:"2027-02-01",checkOut:"2027-02-06",budget:"USD 250",priority:"Two mornings in Wangjing"};
+  await db.query("with request as ("+hotelSql.submit+") insert into travel_cards.hotel_payments(id) select id from request",[id,buyer,JSON.stringify(brief)]);
+  await db.query(hotelSql.submit,[control,buyer,JSON.stringify(brief)]);
+  const readyPay="update travel_cards.hotel_payments set checkout_id='ch_demo',checkout_url='url',provider_order='ord_demo',transaction_id='tran_demo',paid_at=now() where id=$1";
+  expect((await inspect(id,"incorrect")).status).toBe(403);
+  expect((await inspect(id,secret,"https://goeast.ai/api/travel-cards/hotel")).status).toBe(404);
+  expect((await inspect(control)).status).toBe(404);
+  expect((await update("claim",control)).status).toBe(409);
+  expect((await inspect(id)).status).toBe(404);
+  expect((await update("claim",id)).status).toBe(409);
+  await db.query(readyPay,[id]);
+  const lookedUp=await inspect(id);
+  expect(lookedUp.status).toBe(200);
+  expect(await lookedUp.json()).toMatchObject({id,state:"queued",brief:{city:"Beijing"}});
+  expect((await update("claim",id)).status).toBe(200);
+  expect((await update("claim",id)).status).toBe(409);
+  expect((await update("publish",id,{pick:"B"})).status).toBe(400);
+  const visibleAt=new Date().toISOString();
+  const report={pick:"B",decision:"Choose the hotel nearest to your meetings.",reason:"Your planned morning activities are in Wangjing.",tradeoff:"Choose option A if both meetings move downtown.",nextAction:"Check the same nightly rate and taxes before booking.",limits:"No live price or vacancy was verified.",sources:[{label:"Official hotel A",url:"https://www.hyatt.com/a",checkedAt:visibleAt},{label:"Official hotel B",url:"https://www.hyatt.com/b",checkedAt:visibleAt}]};
+  expect((await update("publish",id,report)).status).toBe(200);
+  expect((await update("publish",id,report)).status).toBe(409);
+  expect(await (await inspect(id)).json()).toMatchObject({state:"ready"});
+  const pdf=await GET(new Request(api+"?id="+id+"&view=pdf"));
+  expect(pdf.status).toBe(200);
+  expect((await PDFDocument.load(await pdf.arrayBuffer())).getTitle()).toContain(brief.hotelB);
+  dependencies.auth.mockResolvedValue({auth:{getUser:async()=>({data:{user:{id:"other"}}})}});
+  expect((await GET(new Request(api+"?id="+id+"&view=pdf"))).status).toBe(401);
+  await db.query("update travel_cards.hotel_payments set blocked_at=now() where id=$1",[id]);
+  expect((await inspect(id)).status).toBe(404);
+ } finally {await db.close();}
+},20_000);

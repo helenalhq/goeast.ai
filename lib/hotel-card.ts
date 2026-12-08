@@ -49,6 +49,16 @@ export const hotelSql={
  claim:`update travel_cards.hotel_requests r set state='claimed',updated_at=now() where id=$1 and state='queued' and ${cleared} returning id,state,brief,created_at`,
  publish:`update travel_cards.hotel_requests r set state='ready',report=$2::jsonb,updated_at=now() where id=$1 and state='claimed' and ${cleared} returning id,state`,
 };
+
+// A payment row must exist for the operator flow. Old no-charge preview
+// fixtures use hotelSql for tests only and cannot enter the paid work queue.
+const verifiedPayment="exists (select 1 from travel_cards.hotel_payments x where x.id=r.id and x.checkout_id is not null and x.provider_order is not null and x.transaction_id is not null and x.paid_at is not null and x.blocked_at is null)";
+export const hotelOperatorSql={
+ byId:`select r.id,r.state,r.brief,r.created_at,r.updated_at from travel_cards.hotel_requests r where r.id=$1 and ${verifiedPayment}`,
+ listQueue:`select r.id,r.state,r.brief,r.created_at,r.updated_at from travel_cards.hotel_requests r where r.state in ('queued','claimed') and ${verifiedPayment} order by r.created_at limit 50`,
+ claim:`update travel_cards.hotel_requests r set state='claimed',updated_at=now() where r.id=$1 and r.state='queued' and ${verifiedPayment} returning r.id,r.state,r.brief,r.created_at`,
+ publish:`update travel_cards.hotel_requests r set state='ready',report=$2::jsonb,updated_at=now() where r.id=$1 and r.state='claimed' and ${verifiedPayment} returning r.id,r.state`,
+};
 const latin=(s:string)=>s.normalize("NFKD").replace(/\p{M}/gu,"").replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/[–—−]/g,"-").replace(/[^\x20-\x7E]/g,"?");
 export async function renderHotelPdf(b:Brief,r:Report){
  const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold);
