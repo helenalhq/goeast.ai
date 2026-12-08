@@ -1,4 +1,4 @@
-import {HOTEL_LIVE_PROJECT,hotelLiveSettings} from "./hotel-checkout.mjs";
+import {HOTEL_LIVE_PROJECT,hotelDormantHealthToken,hotelLiveSettings} from "./hotel-checkout.mjs";
 import {arrivalPreviewAuthOptions} from "./arrival-preview-auth";
 import {SUPABASE_PROD_ROOT_2021_CA} from "./decision-supabase-ca";
 import {Pool} from "pg";
@@ -23,7 +23,12 @@ export function hotelPreviewDb(){
 
 let livePool:Pool|undefined;
 export function hotelLiveDb(origin:string){
- if(!hotelLiveSettings(origin))return null;
+ return hotelLiveSettings(origin)?hotelConfiguredLivePool():null;
+}
+export function hotelDormantHealthDb(origin:string){
+ return hotelDormantHealthToken(origin)?hotelConfiguredLivePool():null;
+}
+function hotelConfiguredLivePool(){
  if(livePool)return livePool;
  try{
   const u=new URL(process.env.HOTEL_LIVE_DB_URL??"");

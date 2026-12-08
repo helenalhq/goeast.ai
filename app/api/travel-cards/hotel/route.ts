@@ -1,8 +1,8 @@
 import { createArrivalPreviewClient, ARRIVAL_PREVIEW_EMAIL } from "@/lib/arrival-preview-auth";
-import { hotelLiveDb, hotelPreviewDb } from "@/lib/hotel-preview-db";
+import { hotelDormantHealthDb, hotelLiveDb, hotelPreviewDb } from "@/lib/hotel-preview-db";
 import { hotelPaymentConfigured, startHotelCheckout, syncHotelCheckout } from "@/lib/hotel-payment-runtime";
 import { parseBrief, parseReport, hotelOperatorSql, hotelSql, renderHotelPdf, type Brief, type Report } from "@/lib/hotel-card";
-import { HOTEL_ORIGIN, hotelLiveSettings, hotelIntakeOpen } from "@/lib/hotel-checkout.mjs";
+import { HOTEL_ORIGIN, hotelDormantHealthToken, hotelLiveSettings, hotelIntakeOpen } from "@/lib/hotel-checkout.mjs";
 import { createClient } from "@/lib/supabase/server";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 export const runtime="nodejs";
@@ -18,14 +18,18 @@ async function buyer(origin:string){
  const current=(await auth?.auth.getUser())?.data.user;
  return current&&uuid(current.id)&&((preview&&current.id===process.env.ARRIVAL_ORDERS_TEST_BUYER)||(!preview&&current.email_confirmed_at))?current.id:null;
 }
+function matchesOperator(header:string,secret:string|null|undefined){
+ if(!secret||secret.length<32)return false;
+ const expected="Bearer "+secret;
+ if(header.length!==expected.length)return false;
+ const actual=Buffer.from(header), encoded=Buffer.from(expected);
+ return actual.length===encoded.length&&timingSafeEqual(actual,encoded);
+}
 function operator(req:Request,oneOrder:boolean):{checkout:string|null}|null{
  const header=req.headers.get("authorization")??"";
  const origin=new URL(req.url).origin;
  const secret=origin===HOTEL_ORIGIN?process.env.ARRIVAL_ORDERS_OPERATOR_TOKEN:hotelLiveSettings(origin)?.opsToken;
- if(secret&&secret.length>=32){
-  const actual=Buffer.from(header),expected=Buffer.from("Bearer "+secret);
-  if(actual.length===expected.length&&timingSafeEqual(actual,expected))return {checkout:null};
- }
+ if(matchesOperator(header,secret))return {checkout:null};
  // This separately scoped, expiring QA grant cannot list orders and does not
  // rotate the existing operator token. The deployed config only keeps a digest.
  if(origin!==HOTEL_ORIGIN||!oneOrder||process.env.VERCEL_ENV!=="preview"||process.env.ARRIVAL_ORDERS_MODE!=="test")return null;
@@ -57,7 +61,14 @@ function fault(stage:string,e:unknown){
 export async function GET(req:Request){
  const url=new URL(req.url),origin=url.origin,preview=origin===HOTEL_ORIGIN;
  const live=preview?null:hotelLiveSettings(origin);
- if(!preview&&!live)return unavailable();
+ if(!preview&&!live){
+  // No checkout, customer data or order mutations exist on this preflight path.
+  if(url.pathname!=="/api/travel-cards/hotel"||url.search!=="?view=health"||
+     !matchesOperator(req.headers.get("authorization")??"",hotelDormantHealthToken(origin)))return unavailable();
+  const dormant=hotelDormantHealthDb(origin);if(!dormant)return unavailable();
+  try {return json((await dormant.query(hotelOperatorSql.health)).rows[0]);}
+  catch(e){fault("dormant-health",e);return error(503,"Hotel order service is not available.");}
+ }
  const p=selectDb(origin);if(!p)return unavailable();
  const q=url.searchParams,id=q.get("id"); let stage="operator";
  try{
