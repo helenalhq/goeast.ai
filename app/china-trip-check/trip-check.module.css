@@ -1,0 +1,16 @@
+.page{max-width:1200px;margin:0 auto;padding:clamp(14px,4vw,50px);color:#132a28}
+.hero{padding:clamp(26px,6vw,76px);border-radius:28px;background:radial-gradient(ellipse at 90% 0%,#285b58,#102e2d 55%);color:#f1faf6}
+.kicker{display:block;font-size:.71rem;letter-spacing:.17em;font-weight:800;margin-bottom:12px;color:#517a71}
+.hero .kicker{color:#9ee5ce}.hero h1{font-size:clamp(2.2rem,6vw,4.6rem);font-weight:750;line-height:1.02;max-width:780px;letter-spacing:-.045em;margin:0 0 16px}
+.hero p{max-width:640px}.actions{display:flex;gap:12px;flex-wrap:wrap;margin:24px 0 12px}
+.primary,.secondary{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;border:1px solid #d0e1db;padding:10px 15px;font-weight:700;min-height:44px}
+.primary{color:#0b2722;background:#a6efd3;border-color:#a6efd3}.secondary{color:inherit;background:transparent}.note{font-size:.84rem;margin-top:15px;opacity:.83}
+.grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;margin:22px 0}
+.card{min-width:0;background:#fff;border:1px solid #d3e3dd;border-radius:20px;padding:clamp(16px,3vw,26px);scroll-margin-top:18px}
+.card h2{font-size:1.5rem;font-weight:750;margin-bottom:8px}.card p{line-height:1.55}.form{display:flex;flex-direction:column;gap:14px;margin-top:18px}
+.fields{display:flex;gap:10px;flex-wrap:wrap}.fields>label{flex:1 1 105px}.form label{display:flex;min-width:0;flex-direction:column;gap:5px;font-size:.84rem;font-weight:680}
+.form input,.form select{min-width:0;width:100%;min-height:44px;padding:7px 9px;border:1px solid #a8c4bb;border-radius:8px;background:#f8fcfa;color:#102e2d}
+.form small{color:#345b52}.finding{border-left:3px solid #218873;padding:10px 12px;margin:14px 0;background:#f3faf7;border-radius:0 10px 10px 0}
+.finding span,.badge{font-size:.76rem;font-weight:750;color:#235e50}.finding h3{font-weight:750;margin:4px 0}.finding a{text-decoration:underline}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media print{.hero,.card:not(.result),.result button{display:none!important}.grid{display:block}.page{padding:0}.result{border:0}}
