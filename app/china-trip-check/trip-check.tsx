@@ -1,6 +1,7 @@
 "use client";
 import { useRef,useState } from "react";
 import { airports,cities,stations,exampleTrip,reviewTrip,tripCheckPrice,type Trip } from "@/lib/trip-check";
+import { airportLinkOverview,connectionEvidence,lastTrainEvidence,railway,sourceReviewedOn,stationOverview } from "@/lib/trip-check-evidence";
 import s from "./trip-check.module.css";
 
 const blank:Trip={cities:[],arrivalDate:"",arrivalTime:"",endDate:"",hotel:"",airport:"",station:"",departureDate:"",onwardTime:""};
@@ -14,13 +15,14 @@ export default function TripCheck(){
     setExample(sample);setResult(reviewTrip(p));
     requestAnimationFrame(()=>{output.current?.focus();output.current?.scrollIntoView({block:"start"});});
   };
+  const evidence = result?.state==="review"?connectionEvidence(trip):null;
   const extra=trip.cities.slice(1);
   const cityFields=[trip.cities[0]||"", extra[0]||"", extra[1]||""];
   return <main className={s.page}>
     <section className={s.hero}>
       <span className={s.kicker}>GOEAST / TRAVEL LAB</span>
       <h1>Will your China itinerary work?</h1>
-      <p>Spot the airport mix-up, tight train connection, or unconfirmed hotel branch before it costs you a booking.</p>
+      <p>Find what to change before you book. See which connections are tight, which details still need proof, and what to do if Plan A fails.</p>
       <div className={s.actions}>
         <a href="#your-trip" className={s.primary}>Check a trip</a>
         <button className={s.secondary} onClick={()=>{setTrip(exampleTrip);show(exampleTrip,true);}}>See a worked example</button>
@@ -62,7 +64,13 @@ export default function TripCheck(){
         <span className={s.kicker}>02 / WHAT TO CHANGE</span><h2>{example?"Worked example":"Your action list"}</h2>
         {example&&<p className={s.badge}>Fictional itinerary · Shanghai → Chengdu</p>}
         {result?<><p>{result.message}</p>
-          {result.findings.map(f=><article key={f.id} className={s.finding}><span>{f.priority}</span><h3>{f.title}</h3><p>{f.detail}</p>{f.source&&<a href={f.source} target="_blank" rel="noreferrer">Airport operator source ↗</a>}</article>)}
+          {evidence&&<div className={s.story}>
+            <div><span>YOUR ITINERARY</span><strong>{trip.arrivalTime} Pudong landing → {trip.onwardTime} Hongqiao train</strong><small>{trip.arrivalDate} → {trip.departureDate} · {evidence.plannedGap} minutes total · China time</small></div>
+            <div><span>WHAT THE SOURCE SAYS</span><strong>About {evidence.baselineRideMinutes} min on the airport train alone</strong><small>{evidence.remainingForOtherSteps>=0 ? "About "+evidence.remainingForOtherSteps+" minutes left in this estimate for all other steps." : "The train ride alone exceeds the planned gap."} Excludes immigration, baggage, waiting, walking to the railway station and gate checks. <a href={airportLinkOverview} target="_blank" rel="noreferrer">Shanghai transport guide ↗</a></small></div>
+            <div><span>WHAT I WOULD CHANGE</span><strong>{evidence.plannedGap<180?"Do not book this tight connection":"Keep a flexible train option"}</strong><small>Look for a later departure from the exact railway station in <a href={railway} target="_blank" rel="noreferrer">12306 ↗</a>. If arrival slips or you cannot confirm the transfer, stay overnight in Shanghai and take a train the next day. No alternate train or room has been confirmed.</small></div>
+            <div className={s.driver}><span>SHOW AT THE RIGHT HUB</span><strong lang="zh-CN">{evidence.driverCard}</strong><small><a href={stationOverview} target="_blank" rel="noreferrer">Station guide ↗</a> · Sources reviewed {sourceReviewedOn}; not a travel-day schedule.</small></div>
+          </div>}
+          {result.findings.map(f=><article key={f.id} className={s.finding}><span>{f.priority}</span><h3>{f.title}</h3><p>{f.detail}</p>{f.id==="late-ground" ? <small>{lastTrainEvidence.map(x=><a key={x.url} href={x.url} target="_blank" rel="noreferrer" style={{display:"block"}}>{x.language}: {x.time} ↗</a>)}</small> : f.source&&<a href={f.source} target="_blank" rel="noreferrer">Shanghai transport guide ↗</a>}</article>)}
           {result.findings.length>0&&<button className={s.secondary} onClick={()=>window.print()}>Print or save summary</button>}
         </>:<p>Enter your route or open the sample. You’ll see what to change first, what still needs confirmation, and where to check it.</p>}
         <p className={s.note}>No bookings, guaranteed connection times, or live support.</p>

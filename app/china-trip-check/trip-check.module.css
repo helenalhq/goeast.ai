@@ -14,3 +14,4 @@
 .finding span,.badge{font-size:.76rem;font-weight:750;color:#235e50}.finding h3{font-weight:750;margin:4px 0}.finding a{text-decoration:underline}
 @media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
 @media print{.hero,.card:not(.result),.result button{display:none!important}.grid{display:block}.page{padding:0}.result{border:0}}
+.story{display:grid;gap:8px;margin:16px 0}.story>div{padding:12px 14px;border-radius:10px;background:#eff7f4;border:1px solid #d3e6de}.story span,.story strong,.story small{display:block}.story span{font-size:.65rem;font-weight:800;letter-spacing:.11em;color:#346356}.story strong{margin:4px 0;font-weight:750}.story small{color:#344c46;line-height:1.45}.story a{text-decoration:underline}.story .driver{background:#f8f1df;border-color:#e9d9ad}.driver strong{font-size:1.06rem}
