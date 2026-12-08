@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { arrivalPreviewAuthOptions } from "@/lib/arrival-preview-auth";
 import PrintCard from "./print-card";
 import s from "./travel-cards.module.css";
 
@@ -33,7 +34,7 @@ export default function Page(){
   </header>
   <nav className={s.products} aria-label="Decision cards">
    <article><span>01 / ARRIVAL · EXISTING</span><h2>Airport to hotel</h2><p>Landing plan, fallback and your hotel’s Chinese address.</p><a href="https://www.goeast.ai/china-arrival-check">View existing Arrival Check ↗</a></article>
-   <article><span>02 / STAY · SAMPLE</span><h2>Which hotel should I book?</h2><p>Pick the base that fits your actual days, not just the best reviews.</p><a href="#hotel-sample">Read the full hotel card ↓</a></article>
+   <article><span>02 / STAY · SAMPLE</span><h2>Which hotel should I book?</h2><p>Pick the base that fits your actual days, not just the best reviews.</p><a href="#hotel-sample">Read the full hotel card ↓</a>{arrivalPreviewAuthOptions()&&<p><a href="/china-travel-cards/hotel">Submit a staff test request ↗</a></p>}</article>
    <article><span>03 / MOVE · SAMPLE</span><h2>How should I get there?</h2><p>Pick the transport and the right station, with a booking date and a fallback.</p><a href="#rail-sample">Read the full rail card ↓</a></article>
   </nav>
   <section className={s.sample} id="hotel-sample"><div className={s.sectionTop}><div><p className={s.kicker}>SAMPLE 01 / STAY</p><h2>Choose Xintiandi for this Shanghai stay</h2></div><PrintCard target="hotel-sample"/></div>

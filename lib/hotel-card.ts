@@ -1,0 +1,79 @@
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+export type Brief={city:string;checkIn:string;checkOut:string;hotelA:string;hotelB:string;priority:string;budget:string};
+type Source={label:string;url:string;checkedAt:string};
+export type Report={pick:"A"|"B";decision:string;reason:string;tradeoff:string;nextAction:string;limits:string;sources:Source[]};
+const record=(v:unknown)=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:null;
+const field=(v:unknown,min:number,max:number)=>typeof v==="string"&&v.trim().length>=min&&v.trim().length<=max&&!/[\p{Cc}\p{Cf}]/u.test(v)?v.trim():null;
+function isoDay(v:unknown){
+ if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v))return null;
+ const dt=new Date(v+"T00:00:00Z");
+ return Number.isFinite(dt.valueOf())&&dt.toISOString().slice(0,10)===v?v:null;
+}
+export function parseBrief(input:unknown,now=new Date()):Brief|null{
+ const v=record(input);if(!v||Object.keys(v).length!==7)return null;
+ const city=field(v.city,2,60),hotelA=field(v.hotelA,3,120),hotelB=field(v.hotelB,3,120),priority=field(v.priority,12,500),budget=field(v.budget,2,80);
+ const checkIn=isoDay(v.checkIn),checkOut=isoDay(v.checkOut);
+ const shanghaiDay=new Date(+now+8*3600_000).toISOString().slice(0,10);
+ if(!city||!hotelA||!hotelB||hotelA.normalize("NFKC").toLowerCase()===hotelB.normalize("NFKC").toLowerCase()||
+    !priority||!budget||!checkIn||!checkOut||checkIn<shanghaiDay||checkOut<=checkIn)return null;
+ return {city,checkIn,checkOut,hotelA,hotelB,priority,budget};
+}
+export function parseReport(input:unknown,submitted:Date,now=new Date()):Report|null{
+ const v=record(input);if(!v||!Array.isArray(v.sources)||v.sources.length<2||v.sources.length>5||!(v.pick==="A"||v.pick==="B"))return null;
+ const decision=field(v.decision,12,200),reason=field(v.reason,12,600),tradeoff=field(v.tradeoff,12,480),nextAction=field(v.nextAction,12,480),limits=field(v.limits,12,300);
+ if(!decision||!reason||!tradeoff||!nextAction||!limits||[decision,reason,tradeoff,nextAction,limits].some(x=>!/[a-z]{2,}/i.test(x)))return null;
+ const sources:Source[]=[];
+ for(const value of v.sources){
+   const s=record(value),label=field(s?.label,3,90),url=field(s?.url,9,240),checkedAt=field(s?.checkedAt,24,24);
+   if(!label||!url||!checkedAt||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(checkedAt))return null;
+   const time=Date.parse(checkedAt);
+   if(!Number.isFinite(time)||new Date(time).toISOString()!==checkedAt||time<Math.max(+submitted,+now-48*3600_000)||time>+now)return null;
+   try{
+     const u=new URL(url);
+     if(u.protocol!=="https:"||u.username||u.password||u.port||!u.hostname.includes(".")||sources.some(a=>new URL(a.url).origin+new URL(a.url).pathname===u.origin+u.pathname))return null;
+   }catch{return null;}
+   sources.push({label,url,checkedAt});
+ }
+ return {pick:v.pick,decision,reason,tradeoff,nextAction,limits,sources};
+}
+export const hotelSql={
+ submit:`insert into travel_cards.hotel_requests(id, owner_id, brief) values($1,$2,$3::jsonb) returning id`,
+ byOwner:`select id,state,brief,report,created_at,updated_at from travel_cards.hotel_requests where id=$1 and owner_id=$2`,
+ listOwner:`select id,state,brief,created_at from travel_cards.hotel_requests where owner_id=$1 order by created_at desc limit 20`,
+ listQueue:`select id,state,brief,created_at,updated_at from travel_cards.hotel_requests where state in ('queued','claimed') order by created_at limit 50`,
+ byId:`select id,state,brief,created_at from travel_cards.hotel_requests where id=$1`,
+ claim:`update travel_cards.hotel_requests set state='claimed',updated_at=now() where id=$1 and state='queued' returning id,state,brief,created_at`,
+ publish:`update travel_cards.hotel_requests set state='ready',report=$2::jsonb,updated_at=now() where id=$1 and state='claimed' returning id,state`,
+};
+const latin=(s:string)=>s.normalize("NFKD").replace(/\p{M}/gu,"").replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/[–—−]/g,"-").replace(/[^\x20-\x7E]/g,"?");
+export async function renderHotelPdf(b:Brief,r:Report){
+ const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold);
+ const pick=r.pick==="A"?b.hotelA:b.hotelB;
+ doc.setTitle(latin("GoEast Hotel Decision | "+pick));doc.setSubject(r.sources.map(s=>s.url).join(" "));doc.setCreator("GoEast");
+ let page=doc.addPage([595,842]),y=786;
+ const ink=rgb(.09,.18,.16),accent=rgb(.02,.42,.31);
+ function line(t:string,size:number,useBold:boolean,color=ink){
+   if(y<60){page=doc.addPage([595,842]);y=786;}
+   page.drawText(t,{x:56,y,size,font:useBold?bold:font,color});y-=size+6;
+ }
+ function block(t:string,size=11,useBold=false,color=ink){
+   let row="";const face=useBold?bold:font;
+   for(const word of latin(t).split(/\s+/)){
+     if(row&&face.widthOfTextAtSize(row+" "+word,size)>480){line(row,size,useBold,color);row="";}
+     let part="";
+     for(const ch of word){if(face.widthOfTextAtSize(part+ch,size)>480){line(part,size,useBold,color);part="";}part+=ch;}
+     if(part)row=row?row+" "+part:part;
+   }
+   if(row)line(row,size,useBold,color);
+ }
+ function section(label:string,value:string){y-=8;block(label,12,true,accent);block(value);}
+ block("GOEAST  /  TRAVEL DECISION CARD",11,true,accent); y-=12;
+ block("Where to stay in "+b.city,24,true);block(b.checkIn+" to "+b.checkOut+" | "+b.budget);
+ section("Recommendation: "+pick,r.decision);
+ section("Why it fits this trip",r.reason);
+ section("When to choose "+(r.pick==="A"?b.hotelB:b.hotelA)+" instead",r.tradeoff);
+ section("Before you book",r.nextAction);
+ section("What was not verified",r.limits);
+ r.sources.forEach((s,i)=>section("Source "+(i+1)+": "+s.label,s.checkedAt+" | "+s.url));
+ return doc.save();
+}
