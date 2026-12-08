@@ -1,0 +1,12 @@
+.page{max-width:1180px;margin:0 auto;padding:clamp(15px,4.5vw,55px);color:#17312c}
+.hero{background:radial-gradient(ellipse at 90% 0%,#27645a,#102f2a 57%);color:#f4fff8;border-radius:28px;padding:clamp(27px,6vw,72px)}
+.hero h1{font-size:clamp(2.15rem,6vw,4.5rem);font-weight:750;letter-spacing:-.046em;line-height:1.01;max-width:800px;margin:10px 0 16px}
+.hero p{max-width:600px}.kicker,.products span{font-size:.72rem;letter-spacing:.15em;font-weight:800;color:#34695a}.hero .kicker{color:#b8f3dc}.actions,.sources{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+.primary,.secondary,.print{display:inline-flex;min-height:44px;align-items:center;padding:8px 14px;border-radius:10px;border:1px solid #96bdb2;font-weight:700}
+.primary{background:#b4f3d9;color:#113629}.secondary,.print{background:transparent;color:inherit}.print{cursor:pointer}.note{font-size:.86rem;opacity:.82}
+.products,.compare{display:grid;gap:12px;margin:18px 0;grid-template-columns:repeat(3,minmax(0,1fr))}.compare{grid-template-columns:repeat(2,minmax(0,1fr))}
+.products article,.compare article,.sample{padding:clamp(14px,3vw,24px);border-radius:17px;background:white;border:1px solid #cbded7;min-width:0}
+.products h2,.sample h3{font-size:1.13rem;font-weight:750;margin:6px 0}.products a,.sample a{text-decoration:underline;color:#126552;text-underline-offset:3px}.products a{display:inline-block;margin-top:9px}.sample{margin:22px 0;scroll-margin-top:24px}
+.sectionTop{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}.sample h2{font-size:clamp(1.6rem,4vw,2.35rem);font-weight:750;letter-spacing:-.035em;margin:4px 0 8px}.context,.limit{color:#465b55;font-size:.92rem}.verdict{background:#e4f5ed;border-left:4px solid #318970;padding:12px 15px;margin:13px 0;border-radius:0 10px 10px 0}.driver{margin:8px 0;background:#faf1dc;padding:8px;border-radius:6px;font-weight:650}.sample ol{list-style:decimal;padding-left:22px;margin:0 0 12px}.sample li{margin-bottom:5px}.sample p,.sample li{line-height:1.5}.sources{font-size:.86rem}
+@media(max-width:720px){.products,.compare{grid-template-columns:1fr}}
+@media print{.page{padding:0}.hero,.products,.print{display:none!important}.sample{border:0;margin:0;padding:0} :global(body[data-go-east-print-card="hotel-sample"]) .sample:not(:global(#hotel-sample)),:global(body[data-go-east-print-card="rail-sample"]) .sample:not(:global(#rail-sample)){display:none}}
