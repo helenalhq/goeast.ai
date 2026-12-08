@@ -3,6 +3,10 @@
     {
       "path": "/api/internal/arrival-fulfillment",
       "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/internal/hotel-payment-notices",
+      "schedule": "*/5 * * * *"
     }
   ]
 }

@@ -98,11 +98,13 @@ export async function acceptSignedHotelCheckout(object:{id?:string;metadata?:{or
  const cfg=merchant(origin);const p=origin===HOTEL_ORIGIN?hotelPreviewDb():hotelLiveDb(origin);
  if(!p||!cfg)throw Error("Hotel order database is unavailable");
  const id=object.metadata?.order_id;
- if(!isId(id)||!providerId(object.id,"ch_"))return;
+ if(!isId(id)||!providerId(object.id,"ch_"))return false;
  const row=(await p.query<PaymentRow>("select * from travel_cards.hotel_payments where id=$1",[id])).rows[0];
- if(!row)return;
+ if(!row)return false;
  if(!row.checkout_id)throw Error("Checkout is still being written");
- if(row.checkout_id===object.id)await settle(p,row,object,cfg);
+ if(row.checkout_id!==object.id)return false;
+ await settle(p,row,object,cfg);
+ return true;
 }
 export async function recordSignedHotelBlock(transactionId:string,origin=HOTEL_ORIGIN){
  // The shared receiver forwards all signed test refunds; non-hotel IDs are harmless and carry no buyer data.

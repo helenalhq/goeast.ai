@@ -2,6 +2,7 @@ import {createHmac,timingSafeEqual} from "node:crypto";
 import {HOTEL_OFFER,hotelDormantHealthToken,hotelLiveSettings} from "@/lib/hotel-checkout.mjs";
 import {isId,providerId} from "@/lib/arrival-order-binding.mjs";
 import {acceptSignedHotelCheckout,recordSignedHotelBlock} from "@/lib/hotel-payment-runtime";
+import {recordHotelPaymentException} from "@/lib/hotel-payment-exceptions";
 export const runtime="nodejs";
 export const maxDuration=35;
 const json=(status:number,body:Record<string,unknown>)=>Response.json(body,{status,headers:{"cache-control":"no-store","x-robots-tag":"noindex, nofollow"}});
@@ -42,10 +43,18 @@ export async function POST(request:Request){
       !isId(o.metadata.order_id)||!providerId(o.id,"ch_")){
     // An actual purchase made outside GoEast's order form needs investigation.
     // Don't pretend this signed hotel payment was handled.
+    await recordHotelPaymentException(o,url.origin,"unbound");
     console.warn("[hotel-live-webhook] hotel checkout missing order binding");
     return json(503,{error:"order binding missing"});
    }
-   await acceptSignedHotelCheckout(o,url.origin);return json(200,{received:true});
+   let accepted:boolean;
+   try{accepted=await acceptSignedHotelCheckout(o,url.origin);}
+   catch(e){await recordHotelPaymentException(o,url.origin,"pending");throw e;}
+   if(!accepted){
+    await recordHotelPaymentException(o,url.origin,"not_found");
+    return json(503,{error:"hotel order not found"});
+   }
+   return json(200,{received:true});
   }
   if(["refund.created","dispute.created"].includes(event?.eventType)&&providerId(o?.transaction?.id,"tran_")&&
      (o?.mode==="prod"||o?.transaction?.mode==="prod")&&(o.mode==null||o.mode==="prod")&&
