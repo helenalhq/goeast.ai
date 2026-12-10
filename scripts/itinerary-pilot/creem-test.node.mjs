@@ -76,6 +76,12 @@ test("dedicated test checkout, provider settlement, one durable event and buyer 
  assert.equal((await website("?view=pdf&id="+q.id)).status,409);
  assert.equal((await website("",{action:"simulate_paid",id:q.id,version:3},{op:true})).status,409);
  assert.equal((await hook(paid())).status,401);
+ const unrelated=paid();
+ unrelated.object.product="prod_OtherTestFixture";
+ unrelated.object.metadata.offer_id="another_product";
+ let skipped=await hook(unrelated,{sign:true});
+ assert.equal(skipped.status,200);
+ assert.deepEqual(await skipped.json(),{received:true,ignored:true});
  assert.equal(reads,0);
  const mismatch=paid();
  mismatch.object.metadata.quote_digest="a".repeat(64);
