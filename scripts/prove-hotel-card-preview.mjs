@@ -9,6 +9,7 @@ try{
  await db.exec("create role goeast_arrival_orders_runtime; create role anon; create role authenticated;");
  await db.exec(readFileSync(new URL("../supabase/travel-cards/install-preview.sql",import.meta.url),"utf8"));
  await db.exec(readFileSync(new URL("../supabase/travel-cards/hotel-payments-preview.sql",import.meta.url),"utf8"));
+ await db.exec(readFileSync(new URL("../supabase/travel-cards/add-hotel-order-window.sql",import.meta.url),"utf8"));
  await db.query("set role goeast_arrival_orders_runtime");
  const t=new Date("2026-12-08T08:50:00.000Z"), fresh=new Date("2026-12-08T08:51:00.000Z");
  const buyer="1e7c0fe0-63cb-44f1-a954-37017c648693",id="a24c68d2-c4f1-428d-9488-7a58e4afdd94";
@@ -16,7 +17,7 @@ try{
    hotelB:"W Shanghai - The Bund",budget:"USD 400 per night all-in",
    priority:"Two adults. Dinner near East Nanjing Road twice. One North Bund walk. Prefer walking back after dinner."},t);
  assert.ok(brief);
- await db.query(sql.submit,[id,buyer,JSON.stringify(brief)]);
+ await db.query(sql.submit,[id,buyer,JSON.stringify(brief),null,null]);
  const one=async(query,args)=>(await db.query(query,args)).rows[0];
  assert.equal((await one(sql.byOwner,[id,buyer])).state,"queued");
  assert.equal((await one(sql.claim,[id])).state,"claimed");

@@ -28,11 +28,11 @@ test("a synthetic paid order can be looked up, claimed and published by staff, b
   dependencies.db.mockReturnValue(db);
   dependencies.auth.mockResolvedValue({auth:{getUser:async()=>({data:{user:{id:buyer}}})}});
   await db.exec("create role goeast_arrival_orders_runtime; create role anon; create role authenticated;");
-  for(const file of ["install-preview.sql","hotel-payments-preview.sql"])await db.exec(readFileSync("supabase/travel-cards/"+file,"utf8"));
+  for(const file of ["install-preview.sql","hotel-payments-preview.sql","add-hotel-order-window.sql"])await db.exec(readFileSync("supabase/travel-cards/"+file,"utf8"));
   await db.query("set role goeast_arrival_orders_runtime");
   const brief={city:"Beijing",hotelA:"Grand Hyatt Beijing",hotelB:"Hyatt Regency Beijing Wangjing",checkIn:"2027-02-01",checkOut:"2027-02-06",budget:"USD 250",priority:"Two mornings in Wangjing"};
-  await db.query("with request as ("+hotelSql.submit+") insert into travel_cards.hotel_payments(id) select id from request",[id,buyer,JSON.stringify(brief)]);
-  await db.query(hotelSql.submit,[control,buyer,JSON.stringify(brief)]);
+  await db.query("with request as ("+hotelSql.submit+") insert into travel_cards.hotel_payments(id) select id from request",[id,buyer,JSON.stringify(brief),new Date(Date.now()+1800000),new Date(Date.now()+43200000)]);
+  await db.query(hotelSql.submit,[control,buyer,JSON.stringify(brief),null,null]);
   const readyPay="update travel_cards.hotel_payments set checkout_id='ch_demo',checkout_url='url',provider_order='ord_demo',transaction_id='tran_demo',paid_at=now() where id=$1";
   expect((await inspect(id,"incorrect")).status).toBe(403);
   expect((await inspect(id,secret,"https://goeast.ai/api/travel-cards/hotel")).status).toBe(404);

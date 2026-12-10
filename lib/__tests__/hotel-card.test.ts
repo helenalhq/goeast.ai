@@ -43,8 +43,9 @@ test("runtime persists the brief, atomically claims once and exposes only owner'
   await db.exec("create role goeast_arrival_orders_runtime; create role anon; create role authenticated;");
   await db.exec(readFileSync("supabase/travel-cards/install-preview.sql","utf8"));
   await db.exec(readFileSync("supabase/travel-cards/hotel-payments-preview.sql","utf8"));
+  await db.exec(readFileSync("supabase/travel-cards/add-hotel-order-window.sql","utf8"));
   await db.query("set role goeast_arrival_orders_runtime");
-  const insert=await db.query(sql.submit,[id,buyer,JSON.stringify(brief)]);
+  const insert=await db.query(sql.submit,[id,buyer,JSON.stringify(brief),new Date(Date.now()+1800000),new Date(Date.now()+43200000)]);
   expect(insert.rows).toEqual([{id}]);
   expect((await db.query(sql.byOwner,[id,other])).rows).toHaveLength(0);
   expect((await db.query(sql.byOwner,[id,buyer])).rows[0]).toMatchObject({state:"queued",report:null});
@@ -60,9 +61,9 @@ test("a paid-mode request stays out of the queue and cannot publish until verifi
  const db=new PGlite();
  try{
   await db.exec("create role goeast_arrival_orders_runtime; create role anon; create role authenticated;");
-  for(const file of ["install-preview.sql","hotel-payments-preview.sql"])await db.exec(readFileSync("supabase/travel-cards/"+file,"utf8"));
+  for(const file of ["install-preview.sql","hotel-payments-preview.sql","add-hotel-order-window.sql"])await db.exec(readFileSync("supabase/travel-cards/"+file,"utf8"));
   await db.query("set role goeast_arrival_orders_runtime");
-  await db.query("with request as ("+sql.submit+") insert into travel_cards.hotel_payments(id) select id from request",[id,buyer,JSON.stringify(brief)]);
+  await db.query("with request as ("+sql.submit+") insert into travel_cards.hotel_payments(id) select id from request",[id,buyer,JSON.stringify(brief),new Date(Date.now()+1800000),new Date(Date.now()+43200000)]);
   expect((await db.query(sql.byOwner,[id,buyer])).rows[0]).toMatchObject({state:"payment_pending",report:null});
   expect((await db.query(sql.byOwner,[id,other])).rows).toHaveLength(0);
   expect((await db.query(sql.claim,[id])).rows).toHaveLength(0);
