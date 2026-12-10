@@ -26,7 +26,7 @@ const stateText:Record<string,string>={
 type RequestStatus={
  id:string;state:string;version:number;reason?:string;mode?:"creem_test"|"creem_live"|"simulation_only";
  brief:{start:string;end:string;cities:string[]};
- offer?:{cents:number;currency:string;deliveryBy:string;expiresAt:string;digest:string;cities:string[];scope?:string};
+ offer?:{cents:number;currency:string;deliveryBy:string;expiresAt:string;digest:string;cities:string[];scope?:string;expired?:boolean;remainingMs?:number};
 };
 const money=(v:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(v/100);
 const dateTime=(v:string)=>new Date(v).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Shanghai"})+" China time";
@@ -49,6 +49,15 @@ export default function ItineraryRequest({initialId,providerTest=false,live=fals
  const [error,setError]=useState("");
  const [agreed,setAgreed]=useState(false);
  const [items,setItems]=useState<OwnOrder[]>([]);
+ const [expiredOffer,setExpiredOffer]=useState("");
+ const offer=current?.offer;
+ const offerExpired=Boolean(live&&offer&&(offer.expired||expiredOffer===offer.digest));
+ useEffect(()=>{
+  if(!live||!offer||offer.expired)return;
+  const delay=offer.remainingMs??Math.max(0,Date.parse(offer.expiresAt)-Date.now());
+  const timer=window.setTimeout(()=>setExpiredOffer(offer.digest),Math.min(delay,3_600_000));
+  return ()=>window.clearTimeout(timer);
+ },[live,offer]);
  useEffect(()=>{
   if(!live||initialId)return;
   let active=true;
@@ -68,7 +77,11 @@ export default function ItineraryRequest({initialId,providerTest=false,live=fals
  async function refresh(){
   if(!current)return;
   setBusy(true);setError("");
-  try{setCurrent(await from(await fetch(api+"?id="+current.id,{cache:"no-store",redirect:"error"})));}
+  try{
+   const result=await from(await fetch(api+"?id="+current.id,{cache:"no-store",redirect:"error"}));
+   if(result.offer?.digest!==current.offer?.digest)setAgreed(false);
+   setCurrent(result);
+  }
   catch(e){setError(e instanceof Error?e.message:"Couldn't refresh the request.");}
   finally{setBusy(false);}
  }
@@ -76,13 +89,14 @@ export default function ItineraryRequest({initialId,providerTest=false,live=fals
   setBusy(true);setError("");
   try{
    const result=await from(await fetch(api,{method:"POST",redirect:"error",headers:{"content-type":"application/json"},body:JSON.stringify(payload)}));
+   setAgreed(false);
    setCurrent(result);
    window.history.replaceState(null,"",page+"?id="+result.id);
   }catch(e){setError(e instanceof Error?e.message:"Couldn't save the request.");}
   finally{setBusy(false);}
  }
  async function openProviderCheckout(){
-  if(!current?.offer||!agreed)return;
+  if(!current?.offer||!agreed||offerExpired)return;
   setBusy(true);setError("");
   try{
    const r=await fetch(api+(live?"/checkout":"/test-checkout"),{method:"POST",redirect:"error",headers:{"content-type":"application/json"},
@@ -93,6 +107,13 @@ export default function ItineraryRequest({initialId,providerTest=false,live=fals
    if(!["https://checkout.creem.io","https://www.creem.io","https://creem.io"].includes(u.origin))throw new Error("Checkout is unavailable.");
    window.location.assign(u.href);
   }catch(e){setError(e instanceof Error?e.message:"Checkout is unavailable.");setBusy(false);}
+ }
+ async function sendClarification(event:FormEvent<HTMLFormElement>){
+  event.preventDefault();
+  if(!current)return;
+  const answer=String(new FormData(event.currentTarget).get("answer")??"").trim().replace(/\s+/g," ");
+  if(!answer)return;
+  await send({action:"clarify",id:current.id,version:current.version,answer});
  }
  async function submit(event:FormEvent<HTMLFormElement>){
   event.preventDefault();
@@ -110,9 +131,16 @@ export default function ItineraryRequest({initialId,providerTest=false,live=fals
    {current?<div className="space-y-4">
     <h2 className="text-xl font-semibold text-slate-950">Your request</h2>
     <p className="text-slate-700">{current.brief.cities.join(" → ")}<br/>{current.brief.start} to {current.brief.end}</p>
-    <p role="status" className="rounded-xl bg-teal-50 p-4 font-medium text-teal-950">{live?(liveLabels[current.state]??stateText[current.state]):current.state==="queued"&&current.mode==="creem_test"?"Test payment verified. Your report is queued.":stateText[current.state]}</p>
+    <p role="status" className="rounded-xl bg-teal-50 p-4 font-medium text-teal-950">{offerExpired&&current.state==="quote_ready"?"This offer expired. No payment has been taken.":offerExpired&&current.state==="test_checkout"?"Keep checking the existing checkout status here. Do not pay again. Contact support if the status doesn’t change.":live?(liveLabels[current.state]??stateText[current.state]):current.state==="queued"&&current.mode==="creem_test"?"Test payment verified. Your report is queued.":stateText[current.state]}</p>
     {current.reason&&<p className="text-sm text-slate-700">{current.reason}</p>}
-    {intakeOpen&&(current.state==="quote_ready"||((providerTest||live)&&current.state==="test_checkout"))&&current.offer&&<div className="space-y-3 rounded-xl border border-slate-200 p-4">
+    {live&&current.state==="submitted"&&<p className="text-sm text-slate-700">No payment has been taken. Save this link and return here to see our question or offer. You can also reopen this request under My requests.</p>}
+    {live&&current.state==="need_info"&&<form className="space-y-3" onSubmit={sendClarification}>
+     <label className="block text-sm font-medium">Add the requested detail<textarea name="answer" className={inputClass} rows={3} maxLength={550} required/></label>
+     <p className="text-sm text-slate-600">Share only the detail we asked for. Don’t enter passport or booking confirmation numbers.</p>
+     <button type="submit" className={buttonClass} disabled={busy}>Send detail</button>
+    </form>}
+    {intakeOpen&&offerExpired&&current.state==="quote_ready"&&<button type="button" className={buttonClass} disabled={busy} onClick={()=>send({action:"refresh_offer",id:current.id,version:current.version})}>Request an updated offer</button>}
+    {intakeOpen&&!offerExpired&&(current.state==="quote_ready"||((providerTest||live)&&current.state==="test_checkout"))&&current.offer&&<div className="space-y-3 rounded-xl border border-slate-200 p-4">
      <p><strong>{money(current.offer.cents)}{live?" one-time":" test offer"}</strong> · One revised PDF</p>
      <p className="text-sm text-slate-700">Route: {current.offer.cities.join(" → ")}</p>
      {current.offer.scope&&<p className="text-sm text-slate-700">{current.offer.scope}</p>}
@@ -153,7 +181,7 @@ export default function ItineraryRequest({initialId,providerTest=false,live=fals
     <li>Stations, what to book first, and what to recheck later.</li>
     <li>Sources and backups for the important connections.</li>
    </ul>
-   <p className="mt-4">{live?"We send a reviewed offer only if we can cover the trip. This service does not book tickets or guarantee schedules or availability.":"You’ll see a price only if we can verify a workable plan. This Preview does not book tickets or charge you."}</p>
+   <p className="mt-4">{live?"Your offer appears here only after we’ve reviewed your trip and confirmed we can help. This service does not book tickets or guarantee schedules or availability.":"You’ll see a price only if we can verify a workable plan. This Preview does not book tickets or charge you."}</p>
   </aside>
  </div>;
 }

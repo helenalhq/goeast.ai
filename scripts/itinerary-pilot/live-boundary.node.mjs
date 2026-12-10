@@ -209,3 +209,71 @@ test("unpaid intake survives lost notice, appears in backlog and can be reviewed
  assert.equal(merchantCalls,0);
  assert.equal(callbacks.length,0);
 });
+
+test("a returning buyer can answer and refresh an expired offer on the same unpaid request",async(t)=>{
+ const p=new PGlite();t.after(()=>p.close());
+ await p.exec("create role anon; create role authenticated; create role goeast_itinerary_live_runtime login; create schema travel_cards; create table travel_cards.hotel_requests(id uuid); create table travel_cards.hotel_payments(id uuid);");
+ await p.exec(await readFile(new URL("../../supabase/itinerary/install-live-candidate.sql",import.meta.url),"utf8"));
+ await p.exec("set role goeast_itinerary_live_runtime");
+ const db=()=>({query:(sql,args)=>p.query(sql.replaceAll("itinerary_preview.requests","itinerary_live.requests"),args)});
+ const owner="5fbc0ebc-0000-4000-8000-000000000031",other="5fbc0ebc-0000-4000-8000-000000000032";
+ let ts="2026-12-10T12:00:00Z", merchantCalls=0;
+ const adapter=gateway.createLiveAdapter({enabled:true,product,secret,apiKey:key,fetcher:async()=>{merchantCalls++;throw Error("Unpaid return must not contact Creem");}});
+ const work={origin:main,now:()=>ts,buyer:async r=>r.headers.get("x-owner-fixture"),db,adapter,
+  operatorToken:operator,notify:{canSend:()=>true},intakeOpen:true};
+ const call=(tail="",body,{buyer=owner,token,ctx=work}={})=>previewHandler(new Request(main+basePath+tail,{
+  method:body?"POST":"GET",headers:{origin:main,"content-type":"application/json","x-owner-fixture":buyer,...(token?{authorization:"Bearer "+token}:{})},
+  body:body?JSON.stringify(body):undefined,
+ }),ctx);
+ const brief={...cases[5].brief,start:"2027-01-13",end:"2027-01-21",fixed:[{description:"Keep Shanghai hotel January 13–15"}]};
+ const order=await (await call("",{action:"submit",brief})).json();
+ const question="Which Shanghai airport does your flight arrive at?";
+ const wait=await (await call("",{action:"review",id:order.id,version:1,decision:{kind:"need_info",reason:question}},{token:operator})).json();
+ assert.equal(wait.state,"need_info");
+ assert.equal((await (await call("?id="+order.id)).json()).reason,question);
+ const answer={action:"clarify",id:order.id,version:wait.version,answer:"Shanghai Pudong (PVG)."};
+ assert.equal((await call("",answer,{buyer:other})).status,404);
+ assert.equal((await call("",{...answer,answer:" "})).status,422);
+ const outcome=await call("",answer);
+ assert.equal(outcome.status,200);
+ const reopened=await outcome.json();
+ assert.equal(reopened.id,order.id);
+ assert.equal(reopened.state,"submitted");
+ assert.deepEqual(reopened.brief.fixed,order.brief.fixed);
+ assert.deepEqual(reopened.brief.clarifications,[{question,answer:answer.answer}]);
+ assert.equal((await call("",answer)).status,409);
+ assert.deepEqual((await (await call("?view=queue&state=submitted",undefined,{token:operator})).json()).items.map(i=>i.id),[order.id]);
+ const grant=adapter.intakeGrant({id:order.id,brief:order.brief,intakeAt:ts},ts);
+ assert.equal((await call("?view=operator&id="+order.id,undefined,{token:grant})).status,404);
+ const offer=()=>({kind:"agent",cents:1990,scope:"Revised route using confirmed Pudong arrival.",deliveryBy:new Date(Date.parse(ts)+3_600_000).toISOString()});
+ const quoted=await (await call("",{action:"review",id:order.id,version:reopened.version,decision:offer()},{token:operator})).json();
+ assert.equal(quoted.state,"quote_ready");
+ assert.equal(quoted.offer.expired,false);
+ const fresh={action:"refresh_offer",id:order.id,version:quoted.version};
+ assert.equal((await call("",fresh)).status,409);
+ ts=quoted.offer.expiresAt;
+ const expired=await (await call("?id="+order.id)).json();
+ assert.equal(expired.offer.expired,true);
+ const expiredCheckout=await gateway.testGatewayHandler(new Request(main+basePath+"/checkout",{
+  method:"POST",headers:{origin:main,"content-type":"application/json","x-owner-fixture":owner},
+  body:JSON.stringify({id:order.id,version:expired.version,quoteDigest:quoted.offer.digest,acknowledged:true}),
+ }),work);
+ assert.equal(expiredCheckout.status,409);
+ assert.match((await expiredCheckout.json()).error,/refresh your request/i);
+ // Even a pending checkout must not be re-quoted (potential real payment).
+ await db().query("update itinerary_preview.requests set state='test_creating' where id=$1",[order.id]);
+ assert.equal((await call("",fresh)).status,409);
+ await db().query("update itinerary_preview.requests set state='quote_ready',test_checkout_id='ch_return_fixture' where id=$1",[order.id]);
+ assert.equal((await call("",fresh)).status,409);
+ await db().query("update itinerary_preview.requests set test_checkout_id=null where id=$1",[order.id]);
+ const resubmitted=await (await call("",fresh)).json();
+ assert.equal(resubmitted.id,order.id);
+ assert.equal(resubmitted.state,"submitted");
+ assert.equal(resubmitted.offer,undefined);
+ assert.deepEqual(resubmitted.brief.clarifications,reopened.brief.clarifications);
+ const revised=await (await call("",{action:"review",id:order.id,version:resubmitted.version,decision:offer()},{token:operator})).json();
+ assert.equal(revised.offer.expired,false);
+ assert.equal(revised.offer.cents,1990);
+ assert.notEqual(revised.offer.digest,quoted.offer.digest);
+ assert.equal(merchantCalls,0);
+});
