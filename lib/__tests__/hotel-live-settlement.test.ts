@@ -6,6 +6,7 @@ const h=vi.hoisted(()=>({db:vi.fn()}));
 vi.mock("@/lib/hotel-preview-db",()=>({hotelLiveDb:h.db,hotelPreviewDb:()=>null}));
 import {POST} from "../../app/api/travel-cards/hotel/webhook/route";
 import {GET as retryNotices} from "../../app/api/internal/hotel-payment-notices/route";
+import {hotelExceptionHealth} from "../hotel-payment-exceptions";
 import {hotelOperatorSql,hotelSql} from "../hotel-card";
 import {startHotelCheckout} from "../hotel-payment-runtime";
 const origin="https://www.goeast.ai", sku="prod_hotelcandidate", id="e0162178-3c9f-4c6e-81d5-364e184c9182",owner="65bc456b-c461-4dda-a4b4-2fd1f4d4c143";
@@ -19,6 +20,7 @@ test.each([false,true])("verified payment is handled exactly once, late=%s; refu
   await db.exec("create role goeast_hotel_runtime; create role anon; create role authenticated;");
   await db.exec(readFileSync("supabase/travel-cards/install-live-candidate.sql","utf8"));
   await db.exec(readFileSync("supabase/travel-cards/add-hotel-order-window.sql","utf8"));
+  await db.exec(readFileSync("supabase/travel-cards/install-hotel-payment-exceptions.sql","utf8"));
   await db.query("set role goeast_hotel_runtime");
   await db.query("with r as (insert into travel_cards.hotel_requests(id,owner_id,brief,pay_by,ready_by) values($1,$2,$3,now()+interval '15 minutes',now()+interval '12 hours') returning id) insert into travel_cards.hotel_payments(id) select id from r",[id,owner,"{}"]);
   const pool={query:db.query.bind(db),connect:async()=>({query:db.query.bind(db),release:()=>{}})};
@@ -58,6 +60,7 @@ test.each([false,true])("verified payment is handled exactly once, late=%s; refu
   const lateQueue=(await db.query(hotelOperatorSql.lateQueue)).rows;
   expect(work.length).toBe(late?0:1);
   expect(lateQueue.length).toBe(late?1:0);
+  expect((await db.query(hotelExceptionHealth)).rows[0]).toMatchObject({unresolvedPayments:late?1:0});
   const view=(await db.query(hotelSql.byOwner,[id,owner])).rows[0];
   expect(view).toMatchObject({state:late?"payment_review":"queued"});
   if(late)expect((await db.query(hotelOperatorSql.claim,[id,null])).rows).toHaveLength(0);

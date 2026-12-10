@@ -12,9 +12,16 @@ const unsettled=`not exists(select 1 from travel_cards.hotel_payments p
  and (p.notice_id is not null or p.blocked_at is not null))`;
 const awaiting=`from travel_cards.hotel_payment_exceptions e where e.notice_id is null
  and e.opened_at>now()-interval '20 hours' and ${unsettled}`;
-export const hotelExceptionHealth=`select count(*)::int as "unresolvedPayments",
- (count(*) filter(where e.notice_id is null))::int as "missingExceptionNotices"
- from travel_cards.hotel_payment_exceptions e where ${unsettled}`;
+export const hotelExceptionHealth=`
+ with review as (
+   select e.checkout_id,e.notice_id::text from travel_cards.hotel_payment_exceptions e where ${unsettled}
+   union all
+   select p.checkout_id,p.notice_id from travel_cards.hotel_payments p
+    where p.late_payment_at is not null and p.blocked_at is null
+ )
+ select count(distinct checkout_id)::int as "unresolvedPayments",
+ (count(distinct checkout_id) filter(where notice_id is null))::int as "missingExceptionNotices"
+ from review`;
 
 async function notify(db:Pool,cfg:Merchant,incident:Incident){
  const key="goeast-hotel-live-exception-"+incident.checkout_id;
