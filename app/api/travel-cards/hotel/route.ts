@@ -2,7 +2,7 @@ import { createArrivalPreviewClient, ARRIVAL_PREVIEW_EMAIL } from "@/lib/arrival
 import { hotelDormantHealthDb, hotelLiveDb, hotelPreviewDb } from "@/lib/hotel-preview-db";
 import { hotelPaymentConfigured, startHotelCheckout, syncHotelCheckout } from "@/lib/hotel-payment-runtime";
 import { parseBrief, parseReport, hotelOperatorSql, hotelSql, renderHotelPdf, type Brief, type Report } from "@/lib/hotel-card";
-import { HOTEL_ORIGIN, hotelDormantHealthToken, hotelLiveSettings, hotelIntakeOpen } from "@/lib/hotel-checkout.mjs";
+import { HOTEL_ORIGIN, hotelDormantHealthToken, hotelLiveSettings, hotelIntakeOpen,hotelCheckoutWindow } from "@/lib/hotel-checkout.mjs";
 import { createClient } from "@/lib/supabase/server";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import {hotelExceptionHealth} from "@/lib/hotel-payment-exceptions";
@@ -77,18 +77,15 @@ export async function GET(req:Request){
    if(!operator(req,false))return unavailable();
    return json((await p.query(hotelExceptionHealth)).rows[0]);
   }
-  if(q.get("view")==="queue"||q.get("view")==="operator"||q.get("view")==="health"){
+  if(q.get("view")==="queue"||q.get("view")==="operator"||q.get("view")==="health"||q.get("view")==="late-payments"){
     const scope=operator(req,q.get("view")==="operator");
     if(!scope)return error(403,"Unavailable.");
     if(q.get("view")==="health"){
       const health=(await p.query(hotelOperatorSql.health)).rows[0];
       return json(health);
     }
-    if(!preview&&q.get("view")==="payment-health"){
-   if(!operator(req,false))return unavailable();
-   return json((await p.query(hotelExceptionHealth)).rows[0]);
-  }
-  if(q.get("view")==="queue")return json({requests:(await p.query(hotelOperatorSql.listQueue)).rows});
+    if(q.get("view")==="late-payments")return json({payments:(await p.query(hotelOperatorSql.lateQueue)).rows});
+    if(q.get("view")==="queue")return json({requests:(await p.query(hotelOperatorSql.listQueue)).rows});
     if(!uuid(id))return error(404,"Paid request not found.");
     const order=(await p.query(hotelOperatorSql.byId,[id,scope.checkout])).rows[0];
     return order?json(order):error(404,"Paid request not found.");
@@ -149,9 +146,11 @@ export async function POST(req:Request){
   if(input.action!=="submit")return error(400,"Invalid request.");
   const brief=parseBrief(input.brief);
   if(!brief)return error(400,"Enter two different hotel names, dates in order, a budget, and your priorities in one line.");
+  const window=hotelCheckoutWindow(brief.checkIn);
+  if(!window)return error(409,"There is not enough time to deliver before check-in. No payment was taken.");
   const id=randomUUID();
   if(!intake)return error(503,"New requests are not open. No request or charge was created.");
-  await p.query("with request as ("+hotelSql.submit+") insert into travel_cards.hotel_payments(id) select id from request",[id,user,JSON.stringify(brief)]);
+  await p.query("with request as ("+hotelSql.submit+") insert into travel_cards.hotel_payments(id) select id from request",[id,user,JSON.stringify(brief),window.payBy,window.readyBy]);
   return json({id,state:"payment_pending"},201);
  }catch{console.warn("[hotel-order] write failed");return error(503,"Hotel order service is not available.");}
 }

@@ -2,8 +2,8 @@ import type {Pool,PoolClient} from "pg";
 import {hotelLiveDb,hotelPreviewDb} from "./hotel-preview-db";
 import {arrivalNoticeSettings} from "./arrival-live-release";
 import {isId,providerId} from "./arrival-order-binding.mjs";
-import {HOTEL_ORIGIN,hotelSandbox,hotelLiveSettings,hotelIntakeOpen,hotelLiveProductMatches,metadata,pendingCheckout,successUrl,verifiedHotelPayment,paidNotice} from "./hotel-checkout.mjs";
-type PaymentRow={id:string;checkout_id:string|null;checkout_url:string|null;created_at:Date;paid_at:Date|null;blocked_at:Date|null;notice_id:string|null;transaction_id:string|null};
+import {HOTEL_ORIGIN,hotelSandbox,hotelLiveSettings,hotelIntakeOpen,hotelLiveProductMatches,metadata,pendingCheckout,successUrl,verifiedHotelPayment,paidNotice,hotelWindowOpen,hotelWasLate} from "./hotel-checkout.mjs";
+type PaymentRow={id:string;checkout_id:string|null;checkout_url:string|null;created_at:Date;paid_at:Date|null;blocked_at:Date|null;notice_id:string|null;transaction_id:string|null;pay_by?:Date|null;ready_by?:Date|null;late_payment_at:Date|null};
 export function hotelPaymentConfigured(){
  return process.env.VERCEL_ENV==="preview"&&process.env.ARRIVAL_ORDERS_ORIGIN===HOTEL_ORIGIN&&
     /^creem_test_[A-Za-z0-9_-]+$/.test(process.env.ARRIVAL_ORDERS_CREEM_KEY??"");
@@ -30,20 +30,20 @@ async function transaction<T>(p:Pool,work:(c:PoolClient)=>Promise<T>){
 export async function startHotelCheckout(p:Pool,id:string,owner:string,origin=HOTEL_ORIGIN){
  const cfg=merchant(origin);
  if(!cfg||!hotelIntakeOpen(cfg))return null;
- // Check the catalog before creating a new live checkout. Never pass a
- // buyer to a differently priced or subscription SKU.
- if(cfg.mode==="live"&&!hotelLiveProductMatches(await creem(cfg,"products?product_id="+encodeURIComponent(cfg.sku)),cfg))
-  throw Error("Hotel catalog item not verified");
  return transaction(p,async client=>{
-  const row=(await client.query<PaymentRow>(`select x.* from travel_cards.hotel_payments x
+  const row=(await client.query<PaymentRow>(`select x.*,r.pay_by,r.ready_by from travel_cards.hotel_payments x
   join travel_cards.hotel_requests r on r.id=x.id where x.id=$1 and r.owner_id=$2 for update of x`,[id,owner])).rows[0];
-  if(!row||row.paid_at||row.blocked_at)return null;
+  if(!row||row.paid_at||row.blocked_at||!hotelWindowOpen({payBy:row.pay_by,readyBy:row.ready_by}))return null;
+  // Do not touch the provider at all for a stale or ineligible request.
+  if(cfg.mode==="live"&&!hotelLiveProductMatches(await creem(cfg,"products?product_id="+encodeURIComponent(cfg.sku)),cfg))
+   throw Error("Hotel catalog item not verified");
+  if(!hotelWindowOpen({payBy:row.pay_by,readyBy:row.ready_by}))return null;
   if(row.checkout_url)return {url:row.checkout_url};
   const response=await creem(cfg,"checkouts",{product_id:cfg.sku,request_id:id,success_url:successUrl(id,cfg),metadata:metadata(id,cfg)});
   const ck=pendingCheckout(id,response,cfg);
   if(!ck)throw Error("Checkout binding did not match");
   await client.query("update travel_cards.hotel_payments set checkout_id=$2,checkout_url=$3 where id=$1",[id,ck.id,ck.url]);
-  return {url:ck.url};
+  return hotelWindowOpen({payBy:row.pay_by,readyBy:row.ready_by})?{url:ck.url}:null;
  });
 }
 async function sendPaidNotice(p:Pool,id:string,cfg:Merchant){
@@ -53,10 +53,14 @@ async function sendPaidNotice(p:Pool,id:string,cfg:Merchant){
   ? (preview?.to.toLowerCase()==="pcliu.fd@gmail.com"?{key:preview.key,to:preview.to,from:"goeast@chinamed.cc"}:null)
   : ("resend" in cfg?{key:cfg.resend,to:cfg.to,from:cfg.from}:null);
  if(!ncfg)return;
- const row=(await p.query(`select id from travel_cards.hotel_payments
+ const row=(await p.query<PaymentRow>(`select id,checkout_id,late_payment_at from travel_cards.hotel_payments
  where id=$1 and paid_at is not null and paid_at>now()-interval '20 hours' and notice_id is null and blocked_at is null`,[id])).rows[0];
  if(!row)return;
- const n=paidNotice(id,cfg);
+ const n=row.late_payment_at
+  ? {subject:(cfg.mode==="test"?"[GoEast Hotel Card Test] ":"[GoEast Hotel Card] ")+"Payment needs review "+row.checkout_id,
+     text:"Payment arrived after the checkout deadline. Verify the checkout and resolve it before starting work. No refund has been issued.",
+     key:"goeast-hotel-"+cfg.mode+"-late-"+id}
+  : paidNotice(id,cfg);
  const response=await fetch("https://api.resend.com/emails",{method:"POST",redirect:"error",signal:AbortSignal.timeout(5000),
   headers:{authorization:"Bearer "+ncfg.key,"content-type":"application/json","idempotency-key":n.key},
   body:JSON.stringify({from:ncfg.from,to:[ncfg.to],subject:n.subject,text:n.text})});
@@ -81,15 +85,16 @@ async function settle(p:Pool,row:PaymentRow,event:unknown,cfg:Merchant){
    await client.query("select pg_advisory_xact_lock(hashtextextended($1,71))",[proof.transaction]);
    const blocked=(await client.query("select 1 from travel_cards.hotel_payment_blocks where transaction_id=$1",[proof.transaction])).rows[0];
    await client.query(`update travel_cards.hotel_payments set provider_order=$2,transaction_id=$3,paid_at=$4,
+      late_payment_at=case when $7::boolean then $4::timestamptz else null end,
       blocked_at=case when $5::boolean then now() else blocked_at end
-      where id=$1 and paid_at is null and checkout_id=$6`,[row.id,proof.order,proof.transaction,proof.paidAt,!!blocked,row.checkout_id]);
+      where id=$1 and paid_at is null and checkout_id=$6`,[row.id,proof.order,proof.transaction,proof.paidAt,!!blocked,row.checkout_id,hotelWasLate(row.pay_by,proof.paidAt)]);
   });
  }
  await sendPaidNotice(p,row.id,cfg);
 }
 export async function syncHotelCheckout(p:Pool,id:string,owner:string,origin=HOTEL_ORIGIN){
  const cfg=merchant(origin);if(!cfg)return;
- const row=(await p.query<PaymentRow>(`select x.* from travel_cards.hotel_payments x join travel_cards.hotel_requests r on r.id=x.id
+ const row=(await p.query<PaymentRow>(`select x.*,r.pay_by from travel_cards.hotel_payments x join travel_cards.hotel_requests r on r.id=x.id
    where x.id=$1 and r.owner_id=$2 and x.checkout_id is not null and (x.paid_at is null or x.notice_id is null)`,[id,owner])).rows[0];
  if(row)try{await settle(p,row,null,cfg);}catch{console.warn("[hotel-payments] buyer refresh could not reconcile");}
 }
@@ -99,7 +104,7 @@ export async function acceptSignedHotelCheckout(object:{id?:string;metadata?:{or
  if(!p||!cfg)throw Error("Hotel order database is unavailable");
  const id=object.metadata?.order_id;
  if(!isId(id)||!providerId(object.id,"ch_"))return false;
- const row=(await p.query<PaymentRow>("select * from travel_cards.hotel_payments where id=$1",[id])).rows[0];
+ const row=(await p.query<PaymentRow>("select x.*,r.pay_by from travel_cards.hotel_payments x join travel_cards.hotel_requests r on r.id=x.id where x.id=$1",[id])).rows[0];
  if(!row)return false;
  if(!row.checkout_id)throw Error("Checkout is still being written");
  if(row.checkout_id!==object.id)return false;

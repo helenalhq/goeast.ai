@@ -36,15 +36,15 @@ export function parseReport(input:unknown,submitted:Date,now=new Date()):Report|
  }
  return {pick:v.pick,decision,reason,tradeoff,nextAction,limits,sources};
 }
-const stateView="case when x.blocked_at is not null then 'payment_blocked' when x.id is not null and x.paid_at is null then 'payment_pending' else r.state end";
-const cleared="not exists (select 1 from travel_cards.hotel_payments x where x.id=r.id and (x.paid_at is null or x.blocked_at is not null))";
+const stateView="case when x.blocked_at is not null then 'payment_blocked' when x.late_payment_at is not null then 'payment_review' when x.id is not null and x.paid_at is null and (r.pay_by is null or r.pay_by<=now()) then 'payment_expired' when x.id is not null and x.paid_at is null then 'payment_pending' else r.state end";
+const cleared="not exists (select 1 from travel_cards.hotel_payments x where x.id=r.id and (x.paid_at is null or x.blocked_at is not null or x.late_payment_at is not null))";
 export const hotelSql={
- submit:`insert into travel_cards.hotel_requests(id, owner_id, brief) values($1,$2,$3::jsonb) returning id`,
- byOwner:`select r.id,${stateView} as state,r.brief,case when x.blocked_at is null then r.report end as report,r.created_at,r.updated_at
+ submit:`insert into travel_cards.hotel_requests(id, owner_id, brief, pay_by, ready_by) values($1,$2,$3::jsonb,$4,$5) returning id`,
+ byOwner:`select r.id,${stateView} as state,r.brief,case when x.blocked_at is null and x.late_payment_at is null then r.report end as report,r.created_at,r.updated_at,r.pay_by as "payBy",r.ready_by as "readyBy"
    from travel_cards.hotel_requests r left join travel_cards.hotel_payments x on x.id=r.id where r.id=$1 and r.owner_id=$2`,
- listOwner:`select r.id,${stateView} as state,r.brief,r.created_at from travel_cards.hotel_requests r
+ listOwner:`select r.id,${stateView} as state,r.brief,r.created_at,r.ready_by as "readyBy" from travel_cards.hotel_requests r
    left join travel_cards.hotel_payments x on x.id=r.id where r.owner_id=$1 order by r.created_at desc limit 20`,
- listQueue:`select r.id,r.state,r.brief,r.created_at,r.updated_at from travel_cards.hotel_requests r where r.state in ('queued','claimed') and ${cleared} order by r.created_at limit 50`,
+ listQueue:`select r.id,r.state,r.brief,r.created_at,r.updated_at,r.ready_by as "readyBy" from travel_cards.hotel_requests r where r.state in ('queued','claimed') and ${cleared} order by r.created_at limit 50`,
  byId:`select r.id,r.state,r.brief,r.created_at from travel_cards.hotel_requests r where r.id=$1 and ${cleared}`,
  claim:`update travel_cards.hotel_requests r set state='claimed',updated_at=now() where id=$1 and state='queued' and ${cleared} returning id,state,brief,created_at`,
  publish:`update travel_cards.hotel_requests r set state='ready',report=$2::jsonb,updated_at=now() where id=$1 and state='claimed' and ${cleared} returning id,state`,
@@ -52,15 +52,19 @@ export const hotelSql={
 
 // A payment row must exist for the operator flow. Old no-charge preview
 // fixtures use hotelSql for tests only and cannot enter the paid work queue.
-const verifiedPayment=(scope?:number)=>`exists (select 1 from travel_cards.hotel_payments x where x.id=r.id and x.checkout_id is not null and x.provider_order is not null and x.transaction_id is not null and x.paid_at is not null and x.blocked_at is null${scope?` and ($${scope}::text is null or x.checkout_id=$${scope})`:""})`;
+const verifiedPayment=(scope?:number)=>`exists (select 1 from travel_cards.hotel_payments x where x.id=r.id and x.checkout_id is not null and x.provider_order is not null and x.transaction_id is not null and x.paid_at is not null and x.blocked_at is null and x.late_payment_at is null${scope?` and ($${scope}::text is null or x.checkout_id=$${scope})`:""})`;
 export const hotelOperatorSql={
- health:`select (count(*) filter(where x.paid_at is not null and x.blocked_at is null and r.state<>'ready'))::int as "paidOutstanding",
+ lateQueue:`select x.checkout_id as "checkoutId",x.late_payment_at as "paidAt"
+   from travel_cards.hotel_payments x where x.late_payment_at is not null and x.blocked_at is null
+   order by x.late_payment_at limit 50`,
+ health:`select (count(*) filter(where x.paid_at is not null and x.blocked_at is null and x.late_payment_at is null and r.state<>'ready'))::int as "paidOutstanding",
     (count(*) filter(where x.paid_at is not null and x.blocked_at is null and x.notice_id is null))::int as "missingNotice",
     (count(*) filter(where x.paid_at is not null and x.blocked_at is not null))::int as "blockedPayments",
-    min(x.paid_at) filter(where x.paid_at is not null and x.blocked_at is null and r.state<>'ready') as "oldestOutstanding"
+    (count(*) filter(where x.late_payment_at is not null and x.blocked_at is null))::int as "latePayments",
+    min(x.paid_at) filter(where x.paid_at is not null and x.blocked_at is null and x.late_payment_at is null and r.state<>'ready') as "oldestOutstanding"
     from travel_cards.hotel_payments x join travel_cards.hotel_requests r on r.id=x.id`,
  byId:`select r.id,r.state,r.brief,r.created_at,r.updated_at from travel_cards.hotel_requests r where r.id=$1 and ${verifiedPayment(2)}`,
- listQueue:`select r.id,r.state,r.brief,r.created_at,r.updated_at from travel_cards.hotel_requests r where r.state in ('queued','claimed') and ${verifiedPayment()} order by r.created_at limit 50`,
+ listQueue:`select r.id,r.state,r.brief,r.created_at,r.updated_at,r.ready_by as "readyBy" from travel_cards.hotel_requests r where r.state in ('queued','claimed') and ${verifiedPayment()} order by r.created_at limit 50`,
  claim:`update travel_cards.hotel_requests r set state='claimed',updated_at=now() where r.id=$1 and r.state='queued' and ${verifiedPayment(2)} returning r.id,r.state,r.brief,r.created_at`,
  publish:`update travel_cards.hotel_requests r set state='ready',report=$2::jsonb,updated_at=now() where r.id=$1 and r.state='claimed' and ${verifiedPayment(3)} returning r.id,r.state`,
 };

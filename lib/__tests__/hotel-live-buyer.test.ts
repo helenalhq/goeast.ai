@@ -21,6 +21,7 @@ test("synthetic live-path buyer needs a confirmed account, valid payment, and ow
  try{
   await db.exec("create role goeast_hotel_runtime; create role anon; create role authenticated;");
   await db.exec(readFileSync("supabase/travel-cards/install-live-candidate.sql","utf8"));
+  await db.exec(readFileSync("supabase/travel-cards/add-hotel-order-window.sql","utf8"));
   expect((await db.query("select has_schema_privilege('authenticated','travel_cards','USAGE') as access")).rows[0]).toEqual({access:false});
   await db.query("set role goeast_hotel_runtime");
   h.liveDb.mockReturnValue(db);
@@ -40,7 +41,14 @@ test("synthetic live-path buyer needs a confirmed account, valid payment, and ow
   const health=()=>new Request(url+"?view=health",{headers:qaHeader});
   expect((await GET(new Request(url+"?view=health"))).status).toBe(403);
   expect(await (await GET(health())).json()).toMatchObject({paidOutstanding:1,missingNotice:1,blockedPayments:0});
+  // The mail provider may accept but never deliver. The protected queue
+  // must still be authoritative, independent of its notice receipt.
+  await db.query("update travel_cards.hotel_payments set notice_id='mock-provider-accepted' where id=$1",[id]);
+  expect((await GET(new Request(url+"?view=queue"))).status).toBe(403);
+  const queue=()=>new Request(url+"?view=queue",{headers:qaHeader});
+  expect(await (await GET(queue())).json()).toMatchObject({requests:[{id,state:"queued",readyBy:expect.any(String)}]});
   expect((await call("claim",{id},true)).status).toBe(200);
+  expect((await call("claim",{id},true)).status).toBe(409);
   const now=new Date().toISOString();
   const report={pick:"B",decision:"Choose the district closer to the early events.",reason:"Your scheduled mornings are in Century City.",tradeoff:"Switch to the central hotel if the event moves.",nextAction:"Check the hall entrance and compare taxes.",limits:"Live prices and availability were not verified.",sources:[{label:"Official A",url:"https://www.hyatt.com/a",checkedAt:now},{label:"Official B",url:"https://www.fairmont.com/b",checkedAt:now}]};
   expect((await call("publish",{id,report},true)).status).toBe(200);

@@ -6,19 +6,21 @@ const h=vi.hoisted(()=>({db:vi.fn()}));
 vi.mock("@/lib/hotel-preview-db",()=>({hotelLiveDb:h.db,hotelPreviewDb:()=>null}));
 import {POST} from "../../app/api/travel-cards/hotel/webhook/route";
 import {GET as retryNotices} from "../../app/api/internal/hotel-payment-notices/route";
+import {hotelOperatorSql,hotelSql} from "../hotel-card";
 import {startHotelCheckout} from "../hotel-payment-runtime";
 const origin="https://www.goeast.ai", sku="prod_hotelcandidate", id="e0162178-3c9f-4c6e-81d5-364e184c9182",owner="65bc456b-c461-4dda-a4b4-2fd1f4d4c143";
 const cfg={VERCEL_ENV:"production",NEXT_PUBLIC_SUPABASE_URL:"https://vdmpcrgpvjeuozbalbpt.supabase.co",HOTEL_LIVE_ENABLED:"yes",HOTEL_LIVE_INTAKE:"yes",HOTEL_LIVE_OPS_READY:"yes",HOTEL_LIVE_CREEM_KEY:"creem_fake",HOTEL_LIVE_CREEM_PRODUCT:sku,HOTEL_LIVE_WEBHOOK_SECRET:"local_synthetic_signed_webhook_secret",HOTEL_LIVE_NOTICE_FROM:"goeast@chinamed.cc",HOTEL_LIVE_NOTICE_TO:"operator@example.test",HOTEL_LIVE_RESEND_KEY:"re_fake",HOTEL_LIVE_OPERATOR_TOKEN:"long_synthetic_operator_token_for_test"};
 afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();vi.resetAllMocks();});
 
-test("signed synthetic live payment persists exactly one operator alert, then a signed refund blocks fulfillment",async()=>{
+test.each([false,true])("verified payment is handled exactly once, late=%s; refund blocks the paid row",async(late)=>{
  for(const [k,v] of Object.entries(cfg))vi.stubEnv(k,v);
  const db=new PGlite();
  try{
   await db.exec("create role goeast_hotel_runtime; create role anon; create role authenticated;");
   await db.exec(readFileSync("supabase/travel-cards/install-live-candidate.sql","utf8"));
+  await db.exec(readFileSync("supabase/travel-cards/add-hotel-order-window.sql","utf8"));
   await db.query("set role goeast_hotel_runtime");
-  await db.query("with r as (insert into travel_cards.hotel_requests(id,owner_id,brief) values($1,$2,$3) returning id) insert into travel_cards.hotel_payments(id) select id from r",[id,owner,"{}"]);
+  await db.query("with r as (insert into travel_cards.hotel_requests(id,owner_id,brief,pay_by,ready_by) values($1,$2,$3,now()+interval '15 minutes',now()+interval '12 hours') returning id) insert into travel_cards.hotel_payments(id) select id from r",[id,owner,"{}"]);
   const pool={query:db.query.bind(db),connect:async()=>({query:db.query.bind(db),release:()=>{}})};
   h.db.mockReturnValue(pool);
   const ck="ch_hotelcandidate",tx="tran_hotelcandidate",ord="ord_hotelcandidate";
@@ -36,12 +38,13 @@ test("signed synthetic live payment persists exactly one operator alert, then a 
    if(url==="https://api.creem.io/v1/transactions?transaction_id="+tx)return Response.json(txn);
    if(url==="https://api.resend.com/emails"){
     const payload=JSON.parse(init.body as string);send(payload);
-    expect(payload.to).toEqual([cfg.HOTEL_LIVE_NOTICE_TO]);expect(payload.subject).toBe("[GoEast Hotel Card] Paid "+id);
+    expect(payload.to).toEqual([cfg.HOTEL_LIVE_NOTICE_TO]);expect(payload.subject).toBe(late?"[GoEast Hotel Card] Payment needs review "+ck:"[GoEast Hotel Card] Paid "+id);
     return Response.json({id:"94d6a23c-31cd-44a6-9b8c-8909770eee50"});
    }
    throw Error("Unexpected fixture origin");
   }));
   expect(await startHotelCheckout(pool as never,id,owner,origin)).toEqual({url:checkout.checkout_url});
+  if(late) txn.created_at=Date.now()+16*60_000;
   const signed=(type:string,object:unknown)=>{
    const body=JSON.stringify({eventType:type,object});
    return new Request(origin+"/api/travel-cards/hotel/webhook",{method:"POST",headers:{"creem-signature":createHmac("sha256",cfg.HOTEL_LIVE_WEBHOOK_SECRET).update(body).digest("hex")},body});
@@ -51,6 +54,13 @@ test("signed synthetic live payment persists exactly one operator alert, then a 
   expect(send).toHaveBeenCalledTimes(1);
   const before=await db.query("select transaction_id,paid_at is not null as paid,notice_id from travel_cards.hotel_payments where id=$1",[id]);
   expect(before.rows[0]).toEqual({transaction_id:tx,paid:true,notice_id:"94d6a23c-31cd-44a6-9b8c-8909770eee50"});
+  const work=(await db.query(hotelOperatorSql.listQueue)).rows;
+  const lateQueue=(await db.query(hotelOperatorSql.lateQueue)).rows;
+  expect(work.length).toBe(late?0:1);
+  expect(lateQueue.length).toBe(late?1:0);
+  const view=(await db.query(hotelSql.byOwner,[id,owner])).rows[0];
+  expect(view).toMatchObject({state:late?"payment_review":"queued"});
+  if(late)expect((await db.query(hotelOperatorSql.claim,[id,null])).rows).toHaveLength(0);
   expect((await POST(signed("refund.created",{mode:"prod",transaction:{id:tx,mode:"prod"}}))).status).toBe(200);
   const blocked=await db.query("select blocked_at is not null as blocked from travel_cards.hotel_payments where id=$1",[id]);
   expect(blocked.rows[0]).toEqual({blocked:true});
@@ -64,6 +74,7 @@ test("signed paid hotel checkout without a matching order survives mail failure 
  try{
   await db.exec("create role goeast_hotel_runtime; create role anon; create role authenticated;");
   await db.exec(readFileSync("supabase/travel-cards/install-live-candidate.sql","utf8"));
+  await db.exec(readFileSync("supabase/travel-cards/add-hotel-order-window.sql","utf8"));
   await db.exec(readFileSync("supabase/travel-cards/install-hotel-payment-exceptions.sql","utf8"));
   await db.query("set role goeast_hotel_runtime");
   h.db.mockReturnValue({query:db.query.bind(db)});
@@ -111,3 +122,17 @@ test("signed paid hotel checkout without a matching order survives mail failure 
   await expect(db.query("select * from travel_cards.hotel_payment_exceptions")).rejects.toThrow(/permission denied/);
  }finally{await db.close();}
 },20_000);
+
+test("expired window refuses both a new and a saved Creem link",async()=>{
+ for(const [k,v] of Object.entries(cfg))vi.stubEnv(k,v);
+ const fake=vi.fn();
+ vi.stubGlobal("fetch",fake);
+ for(const checkout_url of [null,"https://checkout.creem.io/ch_oldhotel"]){
+  const query=vi.fn(async (sql:string)=>({rows:sql.includes("for update")?[{
+    id,checkout_url,paid_at:null,blocked_at:null,pay_by:new Date(Date.now()-60_000),ready_by:new Date(Date.now()+3600_000)
+  }]:[]}));
+  const pool={connect:async()=>({query,release:()=>{}})};
+  expect(await startHotelCheckout(pool as never,id,owner,origin)).toBeNull();
+ }
+ expect(fake).not.toHaveBeenCalled();
+});
