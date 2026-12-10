@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { arrivalPreviewAuthOptions, createArrivalPreviewClient } from "@/lib/arrival-preview-auth";
-import { hotelPreviewDb } from "@/lib/hotel-preview-db";
+import { Pool } from "pg";
+import { SUPABASE_PROD_ROOT_2021_CA } from "@/lib/decision-supabase-ca";
 
 export const itineraryOrigin="https://preview.goeast.ai";
 
@@ -13,9 +14,24 @@ export async function itineraryPreviewBuyer(){
  const user=(await auth?.auth.getUser())?.data.user;
  return user?.id&&user.id===process.env.ARRIVAL_ORDERS_TEST_BUYER?user.id:null;
 }
-// Shares the established connection to the same isolated Preview database,
-// not hotel tables, live secrets, or the hotel SKU.
-export const itineraryPreviewDb=hotelPreviewDb;
+let pool:Pool|undefined;
+// The same isolated Preview database, but a dedicated login which cannot touch
+// Arrival or Hotel. No fallback to an expired shared login or a live DSN.
+export function itineraryPreviewDb(){
+ if(!itineraryPreviewEnabled(itineraryOrigin))return null;
+ if(pool)return pool;
+ try{
+  const u=new URL(process.env.ITINERARY_PREVIEW_DB_URL??"");
+  if(u.protocol!=="postgresql:"||u.port!=="6543"||
+     u.username!=="goeast_itinerary_preview_runtime.prmwojrejszfdmoqebxb"||
+     u.hostname!=="aws-0-ap-northeast-1.pooler.supabase.com"||
+     u.pathname!=="/postgres"||u.search||u.hash||!u.password)return null;
+  pool=new Pool({host:u.hostname,port:6543,user:u.username,password:decodeURIComponent(u.password),database:"postgres",
+    ssl:{ca:SUPABASE_PROD_ROOT_2021_CA,rejectUnauthorized:true},max:2,connectionTimeoutMillis:4000,query_timeout:5000});
+  pool.on("error",()=>console.warn("[itinerary-preview] idle database connection"));
+  return pool;
+ }catch{return null;}
+}
 
 export function itineraryPreviewOperator(req:Request){
  const token=/^Bearer ([a-f0-9]{64})$/.exec(req.headers.get("authorization")??"")?.[1];
