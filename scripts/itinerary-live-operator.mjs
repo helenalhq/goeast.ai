@@ -3,16 +3,17 @@ import {readFileSync} from "node:fs";
 const [action,id]=process.argv.slice(2);
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const master=/^[a-f0-9]{64}$/, intake=/^iq1\.[a-f0-9]{64}$/, paid=/^li1\.[a-f0-9]{64}$/;
-const summary=["health","queue"].includes(action);
+const summary=["health","queue","intake_queue"].includes(action);
 const recover=["recover_claim","recover_publish","recover_hold"].includes(action);
-if(!["status","review","claim","publish","hold","health","queue","recover_claim","recover_publish","recover_hold"].includes(action)||
+if(!["status","review","claim","publish","hold","health","queue","intake_queue","recover_claim","recover_publish","recover_hold"].includes(action)||
  (summary?Boolean(id):!uuid.test(id??"")))process.exit(2);
 async function call(step,auth,data){
  const url=new URL("https://www.goeast.ai/api/travel-cards/itinerary");
  const headers={authorization:"Bearer "+auth};
  const request={headers,redirect:"error",cache:"no-store",signal:AbortSignal.timeout(24000)};
- if(["status","health","queue"].includes(step)){
-  url.searchParams.set("view",step==="status"?"operator":step);
+ if(["status","health","queue","intake_queue"].includes(step)){
+  url.searchParams.set("view",step==="status"?"operator":step==="intake_queue"?"queue":step);
+  if(step==="intake_queue")url.searchParams.set("state","submitted");
   if(step==="status")url.searchParams.set("id",id);
  }else{
   request.method="POST";headers["content-type"]="application/json";
@@ -41,9 +42,16 @@ try{
    out=await call(step,out.grant,{version:out.version,eventId:out.event.id,draft,reason});
   }
  }else out=await call(action,token,{version,eventId,decision,draft,reason});
- if(summary){
-  const {items,checkedAt,checkoutCreationUnknown,checkoutNeedsCheck,paidOpen,notificationNotAccepted,noticeAcceptedButUnclaimed,deliveryOverdue,paymentReview}=out;
-  console.log(JSON.stringify(action==="queue"?{items}:{checkedAt,checkoutCreationUnknown,checkoutNeedsCheck,paidOpen,notificationNotAccepted,noticeAcceptedButUnclaimed,deliveryOverdue,paymentReview}));
+ if(action==="health"){
+  const {checkedAt,checkoutCreationUnknown,checkoutNeedsCheck,paidOpen,notificationNotAccepted,noticeAcceptedButUnclaimed,deliveryOverdue,paymentReview}=out;
+  const {waiting,noticeNotAccepted,noticeAcceptedUnreviewed,oldestAt}=out.intake??{};
+  if(![checkoutCreationUnknown,checkoutNeedsCheck,paidOpen,notificationNotAccepted,noticeAcceptedButUnclaimed,deliveryOverdue,paymentReview,waiting,noticeNotAccepted,noticeAcceptedUnreviewed].every(n=>Number.isInteger(n)&&n>=0)||
+     waiting!==noticeNotAccepted+noticeAcceptedUnreviewed||(waiting===0?oldestAt!==null:!Number.isFinite(Date.parse(oldestAt))))throw Error("Invalid health response.");
+  console.log(JSON.stringify({checkedAt,checkoutCreationUnknown,checkoutNeedsCheck,paidOpen,notificationNotAccepted,noticeAcceptedButUnclaimed,deliveryOverdue,paymentReview,
+   intake:{waiting,noticeNotAccepted,noticeAcceptedUnreviewed,oldestAt}}));
+ }else if(summary){
+  if(!Array.isArray(out.items))throw Error("Invalid queue response.");
+  console.log(JSON.stringify({items:out.items.map(({id,version,state,created_at})=>({id,version,state,created_at}))}));
  }else{
   const {state,mode,brief,offer,paidAt,reportPrepared,event,claimedAt,fulfilledAt}=out;
   console.log(JSON.stringify({id,version:out.version,state,mode,brief,offer,paidAt,reportPrepared,event,claimedAt,fulfilledAt}));

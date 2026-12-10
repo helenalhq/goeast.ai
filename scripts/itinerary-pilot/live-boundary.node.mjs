@@ -141,3 +141,71 @@ test("production-shaped intake through authorized quote, payment and PDF; disput
  assert.equal((await previewHandler(req("?view=pdf&id="+a.id),ctx)).status,409);
  assert.equal(captured.size,2);
 });
+
+test("unpaid intake survives lost notice, appears in backlog and can be reviewed once without checkout",async(t)=>{
+ const p=new PGlite();t.after(()=>p.close());
+ await p.exec("create role anon; create role authenticated; create role goeast_itinerary_live_runtime login; create schema travel_cards; create table travel_cards.hotel_requests(id uuid); create table travel_cards.hotel_payments(id uuid);");
+ await p.exec(await readFile(new URL("../../supabase/itinerary/install-live-candidate.sql",import.meta.url),"utf8"));
+ const owner="5fbc0ebc-0000-4000-8000-000000000001";
+ await p.query(`insert into itinerary_live.requests(id,owner_id,state,packet,created_at)
+  select k,$1,'payment_review',jsonb_build_object('id',k)::text,'2026-11-12T01:00:00Z'
+  from generate_series(1,25) as s(n)
+  cross join lateral (select ('1fbc0ebc-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid k) a`,[owner]);
+ await p.exec("set role goeast_itinerary_live_runtime");
+ const db=()=>({query:(sql,args)=>p.query(sql.replaceAll("itinerary_preview.requests","itinerary_live.requests"),args)});
+ let acceptMail=false, merchantCalls=0;
+ const callbacks=[];
+ const adapter=gateway.createLiveAdapter({enabled:true,product,secret,apiKey:key,fetcher:async()=>{
+  merchantCalls++;
+  throw Error("An unpaid review must never contact Creem");
+ }});
+ const notify=createLiveNotice({key:"re_synthetic_fixture_only",fetcher:async()=>{
+  return acceptMail?Response.json({id:"fixture-intake-accepted"}):new Response(null,{status:503});
+ }});
+ const now=()=>"2026-12-10T12:07:00Z";
+ const ctx={origin:main,now,buyer:async()=>owner,db,adapter,notify,operatorToken:operator,schedule:f=>callbacks.push(f)};
+ const call=(path="",payload,token)=>previewHandler(new Request(main+basePath+path,{
+  method:payload?"POST":"GET",
+  headers:{origin:main,"content-type":"application/json",...(token?{authorization:"Bearer "+token}:{})},
+  body:payload?JSON.stringify(payload):undefined,
+ }),ctx);
+ const request={action:"submit",brief:{...cases[5].brief,start:"2027-01-13",end:"2027-01-21"}};
+ const first=await call("",request);
+ assert.equal(first.status,201);
+ const lost=await first.json();
+ await callbacks.shift()();
+ acceptMail=true;
+ const accepted=await (await call("",request)).json();
+ assert.notEqual(accepted.id,lost.id);
+ await callbacks.shift()();
+ assert.equal((await call("?view=health")).status,403);
+ assert.equal((await call("?view=queue&state=submitted")).status,403);
+ const mixed=await (await call("?view=queue",undefined,operator)).json();
+ assert.equal(mixed.items.length,25);
+ assert.ok(mixed.items.every(i=>i.state==="payment_review"));
+ const health=await (await call("?view=health",undefined,operator)).json();
+ assert.equal(health.paidOpen,0);
+ assert.equal(health.paymentReview,0);
+ assert.equal(health.intake.waiting,2);
+ assert.equal(health.intake.noticeNotAccepted,1);
+ assert.equal(health.intake.noticeAcceptedUnreviewed,1);
+ const intakeResponse=await call("?view=queue&state=submitted",undefined,operator);
+ assert.equal(intakeResponse.status,200);
+ assert.match(intakeResponse.headers.get("cache-control"),/no-store/);
+ const {items}=await intakeResponse.json();
+ assert.deepEqual(items.map(i=>i.id),[lost.id,accepted.id]);
+ assert.equal(health.intake.oldestAt,items[0].created_at);
+ assert.ok(items.every(i=>Object.keys(i).sort().join(",")==="created_at,id,state,version"));
+ const decision={action:"review",id:lost.id,version:items[0].version,decision:{kind:"need_info",reason:"Please confirm which airport you arrive at."}};
+ assert.equal((await call("",decision,operator)).status,200);
+ assert.equal((await call("",decision,operator)).status,409);
+ const after=await (await call("?view=health",undefined,operator)).json();
+ assert.deepEqual(after.intake,{waiting:1,noticeNotAccepted:0,noticeAcceptedUnreviewed:1,oldestAt:items[1].created_at});
+ assert.equal(after.paidOpen,0);
+ assert.equal((await (await call("?id="+lost.id)).json()).state,"need_info");
+ assert.equal((await call("",{...decision,id:accepted.id,version:items[1].version},operator)).status,200);
+ assert.deepEqual((await (await call("?view=health",undefined,operator)).json()).intake,
+  {waiting:0,noticeNotAccepted:0,noticeAcceptedUnreviewed:0,oldestAt:null});
+ assert.equal(merchantCalls,0);
+ assert.equal(callbacks.length,0);
+});
