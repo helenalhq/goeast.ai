@@ -17,6 +17,7 @@ after(async()=>{await db.close();await rm(dir,{recursive:true,force:true});});
 await db.exec("create role anon; create role authenticated; create role goeast_arrival_orders_runtime; create schema arrival_auto_preview; create table arrival_auto_preview.flightbyte_probe_budget(dummy int); create function arrival_auto_preview.reserve_flightbyte_probe() returns boolean language sql as 'select false';");
 const migration=await readFile(new URL("../../supabase/itinerary/install-preview.sql",import.meta.url),"utf8");
 await db.exec(migration);
+await db.exec("set role goeast_arrival_orders_runtime");
 const operator="u".repeat(48);
 const getBuyer=async req=>req.headers.get("x-test-session");
 let stamp=now;
@@ -64,6 +65,7 @@ test("preview intake, private evidence quote, exact simulated settlement and dow
  const two=await Promise.all([1,2].map(()=>call("",{action:"claim",id,version:4,eventId:event.id},{op:true})));
  assert.deepEqual(two.map(x=>x.status).sort(),[200,409]);
  await db.close();db=new PGlite(dbname);
+ await db.exec("set role goeast_arrival_orders_runtime");
  assert.equal((await call("",{action:"publish",id,version:5,eventId:event.id},{op:true})).status,200);
  res=await call("?id="+id+"&view=pdf");
  assert.equal(res.status,200);
