@@ -80,6 +80,21 @@ export default function TermsPage() {
           information, not a booking or a guarantee of a transport service.
         </p>
 
+        <h3 id="china-itinerary-review">GoEast China Itinerary Review</h3>
+        <p>
+          Itinerary Review is a one-time service, not a subscription. It is free
+          to submit a trip. If we can review it, your offer shows the price, scope,
+          and delivery deadline before you choose whether to pay through Creem.
+          Sign in to the same GoEast account to download your report.
+        </p>
+        <p>
+          If we miss the agreed deadline or the report materially differs from your
+          accepted offer, contact <a href="mailto:help@goeast.ai">help@goeast.ai</a> with
+          your order reference so we can correct it or arrange a refund through Creem.
+          Your statutory rights are unaffected. We do not book travel or guarantee
+          future schedules, inventory, or boarding.
+        </p>
+
         <h2>5. Intellectual Property</h2>
         <p>
           All content, trademarks, logos, and materials on GoEast.ai are owned

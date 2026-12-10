@@ -1,3 +1,5 @@
+import { itineraryLiveContext } from "@/lib/itinerary-preview/live-runtime";
+import { itineraryLiveOrigin } from "@/lib/itinerary-preview/live-settings.mjs";
 import { ARRIVAL_HUB, SHANGHAI_SAMPLE } from "@/lib/arrival-guides";
 import { arrivalFiveCityVisible, arrivalPublicOrderingOpen } from "@/lib/arrival-orders-runtime";
 import { hotelPublicEntryOpen } from "@/lib/hotel-checkout.mjs";
@@ -154,6 +156,7 @@ function Hexagram({ lines }: { lines: number[] }) {
 
 export default async function HomePage() {
   const host=(await headers()).get("host");
+  const itineraryOpen=host==="www.goeast.ai"&&Boolean(itineraryLiveContext(itineraryLiveOrigin)?.intakeOpen);
   const orderingOpen=await arrivalPublicOrderingOpen(host);
   const journeys = getAllJourneys();
   const featured = getFeaturedSkills();
@@ -218,6 +221,15 @@ export default async function HomePage() {
         }}
       />
       <ArrivalHomeHero fiveCity={arrivalFiveCityVisible()} orderingClosed={!orderingOpen} hotelOrderingOpen={hotelPublicEntryOpen(host)} />
+      {itineraryOpen&&<section aria-labelledby="home-itinerary-title" className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-teal-200 bg-teal-50 px-4 py-5 sm:px-5">
+          <div>
+            <h2 id="home-itinerary-title" className="font-serif text-lg font-bold text-ink">Already have a China itinerary?</h2>
+            <p className="mt-1 text-sm text-warm">Get your route revised around booked flights, real transfers, and what to book next. US$19.90 per trip.</p>
+          </div>
+          <Link href="/china-travel-cards/itinerary" className="inline-flex min-h-11 items-center rounded-lg bg-teal-800 px-4 text-sm font-semibold text-white hover:bg-teal-900">Review my itinerary <span aria-hidden="true" className="ml-2">→</span></Link>
+        </div>
+      </section>}
       <section aria-labelledby="home-readings-title" className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sand bg-white px-4 py-4 sm:px-5">
           <div>
