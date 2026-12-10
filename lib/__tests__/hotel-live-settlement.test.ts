@@ -1,16 +1,20 @@
 import {readFileSync} from "node:fs";
 import {createHmac} from "node:crypto";
+import {PDFDocument} from "pdf-lib";
 import {PGlite} from "@electric-sql/pglite";
 import {afterEach,expect,test,vi} from "vitest";
 const h=vi.hoisted(()=>({db:vi.fn()}));
+vi.mock("@/lib/supabase/server",()=>({createClient:async()=>({auth:{getUser:async()=>({data:{user:{id:owner,email_confirmed_at:"2026-12-10T00:00:00Z"}}})}})}));
 vi.mock("@/lib/hotel-preview-db",()=>({hotelLiveDb:h.db,hotelPreviewDb:()=>null}));
 import {POST} from "../../app/api/travel-cards/hotel/webhook/route";
+import {GET as operatorGet,POST as operatorPost} from "../../app/api/travel-cards/hotel/route";
 import {GET as retryNotices} from "../../app/api/internal/hotel-payment-notices/route";
 import {hotelExceptionHealth} from "../hotel-payment-exceptions";
 import {hotelOperatorSql,hotelSql} from "../hotel-card";
 import {startHotelCheckout} from "../hotel-payment-runtime";
+const syntheticBrief={city:"Chengdu",hotelA:"Grand Hyatt Chengdu",hotelB:"Fairmont Chengdu",checkIn:"2099-01-25",checkOut:"2099-01-28",budget:"USD 220",priority:"Two mornings in Century City"};
 const origin="https://www.goeast.ai", sku="prod_hotelcandidate", id="e0162178-3c9f-4c6e-81d5-364e184c9182",owner="65bc456b-c461-4dda-a4b4-2fd1f4d4c143";
-const cfg={VERCEL_ENV:"production",NEXT_PUBLIC_SUPABASE_URL:"https://vdmpcrgpvjeuozbalbpt.supabase.co",HOTEL_LIVE_ENABLED:"yes",HOTEL_LIVE_INTAKE:"yes",HOTEL_LIVE_OPS_READY:"yes",HOTEL_LIVE_CREEM_KEY:"creem_fake",HOTEL_LIVE_CREEM_PRODUCT:sku,HOTEL_LIVE_WEBHOOK_SECRET:"local_synthetic_signed_webhook_secret",HOTEL_LIVE_NOTICE_FROM:"goeast@chinamed.cc",HOTEL_LIVE_NOTICE_TO:"operator@example.test",HOTEL_LIVE_RESEND_KEY:"re_fake",HOTEL_LIVE_OPERATOR_TOKEN:"long_synthetic_operator_token_for_test"};
+const cfg={VERCEL_ENV:"production",NEXT_PUBLIC_SUPABASE_URL:"https://vdmpcrgpvjeuozbalbpt.supabase.co",HOTEL_LIVE_ENABLED:"yes",HOTEL_LIVE_INTAKE:"yes",HOTEL_LIVE_OPS_READY:"yes",HOTEL_LIVE_CREEM_KEY:"creem_fake",HOTEL_LIVE_CREEM_PRODUCT:sku,HOTEL_LIVE_WEBHOOK_SECRET:"local_synthetic_signed_webhook_secret",HOTEL_LIVE_NOTICE_FROM:"goeast@chinamed.cc",HOTEL_LIVE_NOTICE_TO:"pcliu.fd@gmail.com",HOTEL_LIVE_RESEND_KEY:"re_fake",HOTEL_LIVE_OPERATOR_TOKEN:"long_synthetic_operator_token_for_test"};
 afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();vi.resetAllMocks();});
 
 test.each([false,true])("verified payment is handled exactly once, late=%s; refund blocks the paid row",async(late)=>{
@@ -22,7 +26,7 @@ test.each([false,true])("verified payment is handled exactly once, late=%s; refu
   await db.exec(readFileSync("supabase/travel-cards/add-hotel-order-window.sql","utf8"));
   await db.exec(readFileSync("supabase/travel-cards/install-hotel-payment-exceptions.sql","utf8"));
   await db.query("set role goeast_hotel_runtime");
-  await db.query("with r as (insert into travel_cards.hotel_requests(id,owner_id,brief,pay_by,ready_by) values($1,$2,$3,now()+interval '15 minutes',now()+interval '12 hours') returning id) insert into travel_cards.hotel_payments(id) select id from r",[id,owner,"{}"]);
+  await db.query("with r as (insert into travel_cards.hotel_requests(id,owner_id,brief,pay_by,ready_by) values($1,$2,$3,now()+interval '15 minutes',now()+interval '12 hours') returning id) insert into travel_cards.hotel_payments(id) select id from r",[id,owner,JSON.stringify(syntheticBrief)]);
   const pool={query:db.query.bind(db),connect:async()=>({query:db.query.bind(db),release:()=>{}})};
   h.db.mockReturnValue(pool);
   const ck="ch_hotelcandidate",tx="tran_hotelcandidate",ord="ord_hotelcandidate";
@@ -63,10 +67,44 @@ test.each([false,true])("verified payment is handled exactly once, late=%s; refu
   expect((await db.query(hotelExceptionHealth)).rows[0]).toMatchObject({unresolvedPayments:late?1:0});
   const view=(await db.query(hotelSql.byOwner,[id,owner])).rows[0];
   expect(view).toMatchObject({state:late?"payment_review":"queued"});
-  if(late)expect((await db.query(hotelOperatorSql.claim,[id,null])).rows).toHaveLength(0);
+  const mail=send.mock.calls[0]?.[0]?.text as string;
+  expect(mail).not.toContain(cfg.HOTEL_LIVE_OPERATOR_TOKEN);
+  const grant=/^Work grant: (gh1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/m.exec(mail)?.[1];
+  const endpoint=origin+"/api/travel-cards/hotel";
+  const read=(query:string,token=grant)=>operatorGet(new Request(endpoint+query,{headers:{authorization:"Bearer "+token}}));
+  const command=(action:string,target:string,report?:object)=>operatorPost(new Request(endpoint,{method:"POST",headers:{authorization:"Bearer "+grant,"content-type":"application/json"},body:JSON.stringify({action,id:target,report})}));
+  if(late){
+    expect(grant).toBeUndefined();
+    expect((await db.query(hotelOperatorSql.claim,[id,null])).rows).toHaveLength(0);
+  }else{
+   expect(grant).toBeTruthy();
+   expect((await read("?view=queue")).status).toBe(403);
+   expect((await read("?view=health")).status).toBe(403);
+   expect((await read("?view=late-payments")).status).toBe(403);
+   expect((await read("?view=operator&id="+owner)).status).toBe(403);
+   expect((await read("?view=operator&id="+id,grant!.slice(0,-2)+(grant!.at(-2)==="A"?"B":"A")+grant!.slice(-1))).status).toBe(403);
+   expect((await command("claim",owner)).status).toBe(403);
+   expect(await (await read("?view=operator&id="+id)).json()).toMatchObject({id,state:"queued"});
+   expect((await command("publish",id,{})).status).toBe(409);
+   expect((await command("claim",id)).status).toBe(200);
+   expect((await command("claim",id)).status).toBe(409);
+   expect((await command("publish",id,{})).status).toBe(400);
+   const checkedAt=new Date().toISOString();
+   const report={pick:"B",decision:"Book Fairmont if total price stays in your budget.",reason:"Both events are in Century City, so prioritize arrival simplicity.",tradeoff:"Pick Grand Hyatt instead if events move downtown.",nextAction:"Compare taxes and confirm the first venue entrance.",limits:"Live rates and room availability were not verified.",sources:[{label:"Official hotel A",url:"https://www.hyatt.com/a",checkedAt},{label:"Official hotel B",url:"https://www.fairmont.com/b",checkedAt}]};
+   expect((await command("publish",id,report)).status).toBe(200);
+   expect((await command("publish",id,report)).status).toBe(409);
+   expect(await (await read("?view=operator&id="+id)).json()).toMatchObject({id,state:"ready"});
+   const pdf=await operatorGet(new Request(endpoint+"?view=pdf&id="+id));
+   expect(pdf.status).toBe(200);
+   expect((await PDFDocument.load(await pdf.arrayBuffer())).getTitle()).toContain("Fairmont Chengdu");
+  }
   expect((await POST(signed("refund.created",{mode:"prod",transaction:{id:tx,mode:"prod"}}))).status).toBe(200);
   const blocked=await db.query("select blocked_at is not null as blocked from travel_cards.hotel_payments where id=$1",[id]);
   expect(blocked.rows[0]).toEqual({blocked:true});
+  if(!late){
+    expect((await read("?view=operator&id="+id)).status).toBe(404);
+    expect((await command("publish",id,{})).status).toBe(409);
+  }
  }finally{await db.close();}
 },20_000);
 
@@ -87,7 +125,7 @@ test("signed paid hotel checkout without a matching order survives mail failure 
   vi.stubGlobal("fetch",vi.fn(async (url:string,init:RequestInit)=>{
    expect(url).toBe("https://api.resend.com/emails");
    const msg=JSON.parse(init.body as string);
-   expect(msg.to).toEqual(["operator@example.test"]);
+   expect(msg.to).toEqual([cfg.HOTEL_LIVE_NOTICE_TO]);
    expect(msg.subject).toBe("[GoEast Hotel Card] Payment needs review ch_Orphanhotel");
    expect(JSON.stringify(msg)).not.toContain("buyer@example.test");
    expect(new Headers(init.headers).get("idempotency-key")).toBe("goeast-hotel-live-exception-ch_Orphanhotel");

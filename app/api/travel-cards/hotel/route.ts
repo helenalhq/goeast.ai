@@ -3,6 +3,7 @@ import { hotelDormantHealthDb, hotelLiveDb, hotelPreviewDb } from "@/lib/hotel-p
 import { hotelPaymentConfigured, startHotelCheckout, syncHotelCheckout } from "@/lib/hotel-payment-runtime";
 import { parseBrief, parseReport, hotelOperatorSql, hotelSql, renderHotelPdf, type Brief, type Report } from "@/lib/hotel-card";
 import { HOTEL_ORIGIN, hotelDormantHealthToken, hotelLiveSettings, hotelIntakeOpen,hotelCheckoutWindow } from "@/lib/hotel-checkout.mjs";
+import { verifyHotelWorkGrant } from "@/lib/hotel-work-grant.mjs";
 import { createClient } from "@/lib/supabase/server";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import {hotelExceptionHealth} from "@/lib/hotel-payment-exceptions";
@@ -26,11 +27,13 @@ function matchesOperator(header:string,secret:string|null|undefined){
  const actual=Buffer.from(header), encoded=Buffer.from(expected);
  return actual.length===encoded.length&&timingSafeEqual(actual,encoded);
 }
-function operator(req:Request,oneOrder:boolean):{checkout:string|null}|null{
+function operator(req:Request,oneOrder:boolean,id?:unknown):{checkout:string|null}|null{
  const header=req.headers.get("authorization")??"";
  const origin=new URL(req.url).origin;
  const secret=origin===HOTEL_ORIGIN?process.env.ARRIVAL_ORDERS_OPERATOR_TOKEN:hotelLiveSettings(origin)?.opsToken;
  if(matchesOperator(header,secret))return {checkout:null};
+ if(origin!==HOTEL_ORIGIN&&oneOrder&&uuid(id)&&header.startsWith("Bearer "))
+  return verifyHotelWorkGrant(header.slice(7),id,secret);
  // This separately scoped, expiring QA grant cannot list orders and does not
  // rotate the existing operator token. The deployed config only keeps a digest.
  if(origin!==HOTEL_ORIGIN||!oneOrder||process.env.VERCEL_ENV!=="preview"||process.env.ARRIVAL_ORDERS_MODE!=="test")return null;
@@ -78,7 +81,7 @@ export async function GET(req:Request){
    return json((await p.query(hotelExceptionHealth)).rows[0]);
   }
   if(q.get("view")==="queue"||q.get("view")==="operator"||q.get("view")==="health"||q.get("view")==="late-payments"){
-    const scope=operator(req,q.get("view")==="operator");
+    const scope=operator(req,q.get("view")==="operator",id);
     if(!scope)return error(403,"Unavailable.");
     if(q.get("view")==="health"){
       const health=(await p.query(hotelOperatorSql.health)).rows[0];
@@ -112,7 +115,7 @@ export async function POST(req:Request){
  try{
   const input=await body(req);if(!input)return error(400,"Invalid request.");
   if(input.action==="claim"||input.action==="publish"){
-   const scope=operator(req,true);
+   const scope=operator(req,true,input.id);
    if(!scope)return error(403,"Unavailable.");
    if(!uuid(input.id))return error(400,"Invalid request ID.");
    if(input.action==="claim"){

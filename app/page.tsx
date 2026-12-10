@@ -1,5 +1,6 @@
 import { ARRIVAL_HUB, SHANGHAI_SAMPLE } from "@/lib/arrival-guides";
 import { arrivalFiveCityVisible, arrivalPublicOrderingOpen } from "@/lib/arrival-orders-runtime";
+import { hotelPublicEntryOpen } from "@/lib/hotel-checkout.mjs";
 import { headers } from "next/headers";
 import ArrivalHomeHero from "@/components/ArrivalHomeHero";
 import Link from "next/link";
@@ -152,7 +153,8 @@ function Hexagram({ lines }: { lines: number[] }) {
 }
 
 export default async function HomePage() {
-  const orderingOpen=await arrivalPublicOrderingOpen((await headers()).get("host"));
+  const host=(await headers()).get("host");
+  const orderingOpen=await arrivalPublicOrderingOpen(host);
   const journeys = getAllJourneys();
   const featured = getFeaturedSkills();
   const totalSkills = getAllSkills().length;
@@ -215,7 +217,7 @@ export default async function HomePage() {
           sameAs: ["https://github.com/helenalhq/goeast.ai"],
         }}
       />
-      <ArrivalHomeHero fiveCity={arrivalFiveCityVisible()} orderingClosed={!orderingOpen} />
+      <ArrivalHomeHero fiveCity={arrivalFiveCityVisible()} orderingClosed={!orderingOpen} hotelOrderingOpen={hotelPublicEntryOpen(host)} />
       <section aria-labelledby="home-readings-title" className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sand bg-white px-4 py-4 sm:px-5">
           <div>

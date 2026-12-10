@@ -48,3 +48,11 @@ it("preserves the production checkout entry and Pudong-only scope when only Pudo
   expect(arrival.getByRole("link", { name: "Check my Pudong trip" }).getAttribute("href")).toBe("/china-arrival-check");
   expect(arrival.getByRole("link", { name: "See an arrival sample" }).getAttribute("href")).toBe("/china-arrival-check#examples");
 });
+
+it("opens the hotel order path when and only when the hotel service is accepting orders", () => {
+  render(<ArrivalHomeHero hotelOrderingOpen />);
+  const hotel=within(screen.getByRole("region",{name:"Which hotel should I book?"}));
+  expect(hotel.getByRole("link",{name:"Compare my hotels"}).getAttribute("href")).toBe("/china-travel-cards/hotel");
+  expect(hotel.getByRole("link",{name:"See a hotel comparison"}).getAttribute("href")).toBe("/china-travel-cards/hotel/sample");
+  expect(hotel.queryByText("Sample only for now")).toBeNull();
+});

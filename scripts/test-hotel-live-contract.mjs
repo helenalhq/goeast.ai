@@ -1,13 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {hotelLiveSettings,hotelIntakeOpen,cleanHotelReturn,metadata,pendingCheckout,verifiedHotelPayment,paidNotice,HOTEL_TEST_SKU} from "../lib/hotel-checkout.mjs";
-const e={VERCEL_ENV:"production",NEXT_PUBLIC_SUPABASE_URL:"https://vdmpcrgpvjeuozbalbpt.supabase.co",HOTEL_LIVE_ENABLED:"yes",HOTEL_LIVE_INTAKE:"yes",HOTEL_LIVE_OPS_READY:"yes",HOTEL_LIVE_CREEM_KEY:"creem_fixture",HOTEL_LIVE_CREEM_PRODUCT:"prod_hotelcandidate",HOTEL_LIVE_WEBHOOK_SECRET:"whsec_fixture_long_enough_to_verify",HOTEL_LIVE_NOTICE_FROM:"goeast@chinamed.cc",HOTEL_LIVE_NOTICE_TO:"operator@example.test",HOTEL_LIVE_RESEND_KEY:"re_fixture",HOTEL_LIVE_OPERATOR_TOKEN:"long_synthetic_operator_token_for_test"};
+const e={VERCEL_ENV:"production",NEXT_PUBLIC_SUPABASE_URL:"https://vdmpcrgpvjeuozbalbpt.supabase.co",HOTEL_LIVE_ENABLED:"yes",HOTEL_LIVE_INTAKE:"yes",HOTEL_LIVE_OPS_READY:"yes",HOTEL_LIVE_CREEM_KEY:"creem_fixture",HOTEL_LIVE_CREEM_PRODUCT:"prod_hotelcandidate",HOTEL_LIVE_WEBHOOK_SECRET:"whsec_fixture_long_enough_to_verify",HOTEL_LIVE_NOTICE_FROM:"goeast@chinamed.cc",HOTEL_LIVE_NOTICE_TO:"pcliu.fd@gmail.com",HOTEL_LIVE_RESEND_KEY:"re_fixture",HOTEL_LIVE_OPERATOR_TOKEN:"long_synthetic_operator_token_for_test"};
 const host="https://www.goeast.ai";
 const id="e0162178-3c9f-4c6e-81d5-364e184c9182";
 const checkoutId="ch_Candidate";
 test("candidate stays closed unless live-only independent settings are complete",()=>{
  const c=hotelLiveSettings(host,e);
  assert.equal(c.mode,"live"); assert.equal(hotelIntakeOpen(c,e),true);
+ assert.equal(hotelIntakeOpen(hotelLiveSettings(host,{...e,HOTEL_LIVE_NOTICE_TO:"misconfigured@example.test"}),e),false);
+ assert.equal(hotelIntakeOpen(hotelLiveSettings(host,{...e,HOTEL_LIVE_NOTICE_FROM:"wrong@example.test"}),e),false);
  assert.equal(hotelIntakeOpen(c,{...e,HOTEL_LIVE_OPS_READY:"no"}),false);
  assert.equal(hotelIntakeOpen(c,{...e,HOTEL_LIVE_INTAKE:"no"}),false);
  for(const patch of [{HOTEL_LIVE_ENABLED:"no"},{HOTEL_LIVE_CREEM_PRODUCT:HOTEL_TEST_SKU},{HOTEL_LIVE_CREEM_KEY:"creem_test_fixture"},{HOTEL_LIVE_NOTICE_TO:""},{HOTEL_LIVE_OPERATOR_TOKEN:"short"},{VERCEL_ENV:"preview"},{NEXT_PUBLIC_SUPABASE_URL:"https://prmwojrejszfdmoqebxb.supabase.co"}])assert.equal(hotelLiveSettings(host,{...e,...patch}),null);

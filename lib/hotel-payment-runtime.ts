@@ -1,8 +1,9 @@
 import type {Pool,PoolClient} from "pg";
 import {hotelLiveDb,hotelPreviewDb} from "./hotel-preview-db";
+import {issueHotelWorkGrant} from "./hotel-work-grant.mjs";
 import {arrivalNoticeSettings} from "./arrival-live-release";
 import {isId,providerId} from "./arrival-order-binding.mjs";
-import {HOTEL_ORIGIN,hotelSandbox,hotelLiveSettings,hotelIntakeOpen,hotelLiveProductMatches,metadata,pendingCheckout,successUrl,verifiedHotelPayment,paidNotice,hotelWindowOpen,hotelWasLate} from "./hotel-checkout.mjs";
+import {HOTEL_ORIGIN,hotelSandbox,hotelLiveSettings,hotelIntakeOpen,hotelLiveProductMatches,hotelWorkNoticeBound,metadata,pendingCheckout,successUrl,verifiedHotelPayment,paidNotice,hotelWindowOpen,hotelWasLate} from "./hotel-checkout.mjs";
 type PaymentRow={id:string;checkout_id:string|null;checkout_url:string|null;created_at:Date;paid_at:Date|null;blocked_at:Date|null;notice_id:string|null;transaction_id:string|null;pay_by?:Date|null;ready_by?:Date|null;late_payment_at:Date|null};
 export function hotelPaymentConfigured(){
  return process.env.VERCEL_ENV==="preview"&&process.env.ARRIVAL_ORDERS_ORIGIN===HOTEL_ORIGIN&&
@@ -53,7 +54,7 @@ async function sendPaidNotice(p:Pool,id:string,cfg:Merchant){
   ? (preview?.to.toLowerCase()==="pcliu.fd@gmail.com"?{key:preview.key,to:preview.to,from:"goeast@chinamed.cc"}:null)
   : ("resend" in cfg?{key:cfg.resend,to:cfg.to,from:cfg.from}:null);
  if(!ncfg)return;
- const row=(await p.query<PaymentRow>(`select id,checkout_id,late_payment_at from travel_cards.hotel_payments
+ const row=(await p.query<PaymentRow>(`select id,checkout_id,paid_at,late_payment_at from travel_cards.hotel_payments
  where id=$1 and paid_at is not null and paid_at>now()-interval '20 hours' and notice_id is null and blocked_at is null`,[id])).rows[0];
  if(!row)return;
  const n=row.late_payment_at
@@ -61,6 +62,12 @@ async function sendPaidNotice(p:Pool,id:string,cfg:Merchant){
      text:"Payment arrived after the checkout deadline. Verify the checkout and resolve it before starting work. No refund has been issued.",
      key:"goeast-hotel-"+cfg.mode+"-late-"+id}
   : paidNotice(id,cfg);
+ // Add the order-scoped grant only to the existing approved private inbox.
+ // No reusable/shared token is disclosed and no exception or Preview email gets a grant.
+ if(hotelWorkNoticeBound(cfg)&&!row.late_payment_at&&"opsToken" in cfg){
+  const grant=issueHotelWorkGrant({id,checkoutId:row.checkout_id,paidAt:row.paid_at},cfg.opsToken);
+  if(grant)n.text+="\nWork grant: "+grant;
+ }
  const response=await fetch("https://api.resend.com/emails",{method:"POST",redirect:"error",signal:AbortSignal.timeout(5000),
   headers:{authorization:"Bearer "+ncfg.key,"content-type":"application/json","idempotency-key":n.key},
   body:JSON.stringify({from:ncfg.from,to:[ncfg.to],subject:n.subject,text:n.text})});

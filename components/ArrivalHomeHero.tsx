@@ -15,7 +15,7 @@ function TripIcon({ kind }: { kind: "arrival" | "hotel" }) {
   );
 }
 
-export default function ArrivalHomeHero({ fiveCity = false, orderingClosed = false }: { fiveCity?: boolean; orderingClosed?: boolean } = {}) {
+export default function ArrivalHomeHero({ fiveCity = false, orderingClosed = false, hotelOrderingOpen = false }: { fiveCity?: boolean; orderingClosed?: boolean; hotelOrderingOpen?: boolean } = {}) {
   return (
     <section id="airport-arrival" aria-labelledby="arrival-home-title" className="border-b border-[#2d584f] bg-[#122f2b] text-white">
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-11">
@@ -64,9 +64,10 @@ export default function ArrivalHomeHero({ fiveCity = false, orderingClosed = fal
             <div className="mt-4 border-t border-[#e6ddc8] pt-3">
               <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-[#4e5548]">
                 <strong className="text-lg text-[#232e25]">US$9.90</strong>
-                <span>one-time · <span className="font-semibold">Sample only for now</span></span>
+                <span>one-time · <span className="font-semibold">{hotelOrderingOpen ? "Your two shortlisted hotels" : "Sample only for now"}</span></span>
               </p>
-              <div className="mt-2">
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+                {hotelOrderingOpen && <Link href="/china-travel-cards/hotel" className={`inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#155548] px-4 text-sm font-bold text-white hover:bg-[#103d34] ${focusDark}`}>Compare my hotels <span aria-hidden="true">→</span></Link>}
                 <Link href="/china-travel-cards/hotel/sample" className={`inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#7b7054] px-4 text-sm font-bold text-[#343d30] hover:bg-[#f1e9d6] ${focusDark}`}>
                   See a hotel comparison <span aria-hidden="true">→</span>
                 </Link>
