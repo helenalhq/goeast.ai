@@ -119,8 +119,19 @@ test("dedicated test checkout, provider settlement, one durable event and buyer 
  assert.equal((await hook(paid("evt_ReplayedWithAnotherId"),{sign:true})).status,200);
  assert.equal((await testFulfillmentJobs(client)).length,0);
  testState="refunded";
+ assert.equal((await (await website("?id="+q.id)).json()).state,"payment_refunded");
  assert.equal((await website("?view=pdf&id="+q.id)).status,409);
- testState="paid";
+ testState="partially_refunded";
+ assert.equal((await (await website("?id="+q.id)).json()).state,"payment_partial_refund");
+ assert.equal((await website("?view=pdf&id="+q.id)).status,409);
+ testState="chargeback";
+ assert.equal((await (await website("?id="+q.id)).json()).state,"payment_disputed");
+ assert.equal((await website("?view=pdf&id="+q.id)).status,409);
+ testState="paid"; forceReadFailure=true;
+ assert.equal((await (await website("?id="+q.id)).json()).state,"payment_checking");
+ assert.equal((await website("?view=pdf&id="+q.id)).status,409);
+ forceReadFailure=false;
+ assert.equal((await (await website("?id="+q.id)).json()).state,"ready");
 });
 test("signed Test payment after quote expiry is parked, never dispatched",async()=>{
  checkout="ch_ItiTestLate02";providerOrder="ord_ItiTestLate02";txn="tran_ItiTestLate02";
