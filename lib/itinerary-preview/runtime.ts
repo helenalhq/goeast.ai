@@ -7,7 +7,7 @@ export const itineraryOrigin="https://preview.goeast.ai";
 
 export function itineraryPreviewEnabled(origin:string){
  return origin===itineraryOrigin&&process.env.VERCEL_GIT_COMMIT_REF==="develop"&&
-  process.env.ITINERARY_PREVIEW_ENABLED==="simulation-only"&&!!arrivalPreviewAuthOptions();
+  ["simulation-only","creem-test"].includes(process.env.ITINERARY_PREVIEW_ENABLED??"")&&!!arrivalPreviewAuthOptions();
 }
 export async function itineraryPreviewBuyer(){
  const auth=await createArrivalPreviewClient();

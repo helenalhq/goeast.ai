@@ -9,6 +9,10 @@ const stateText:Record<string,string>={
  need_info:"We need one more detail before we can offer a price.",
  unavailable:"We couldn’t verify a workable plan. No payment was made.",
  quote_ready:"Your itinerary can be revised. Review the scope before accepting the test offer.",
+ test_creating:"The Test checkout is being prepared. If it does not open, refresh status before trying again.",
+ test_checkout:"Your Test checkout is ready. No real payment is taken in this Preview.",
+ test_fulfilling:"The Test payment is verified and the report is being prepared.",
+ payment_review:"This Test payment needs review. No report was issued.",
  awaiting_simulation:"Offer accepted. Waiting for the Preview payment simulation. No money was taken.",
  queued:"Simulated payment recorded. The report is queued.",
  claimed:"Your revised itinerary is being prepared.",
@@ -16,7 +20,7 @@ const stateText:Record<string,string>={
  revoked:"This simulated order is closed. The download is no longer available.",
 };
 type RequestStatus={
- id:string;state:string;version:number;reason?:string;
+ id:string;state:string;version:number;reason?:string;mode?:"creem_test"|"simulation_only";
  brief:{start:string;end:string;cities:string[]};
  offer?:{cents:number;currency:string;deliveryBy:string;expiresAt:string;digest:string;cities:string[]};
 };
@@ -30,7 +34,7 @@ async function from(response:Response):Promise<RequestStatus>{
  return value;
 }
 
-export default function ItineraryRequest({initialId}:{initialId:string}){
+export default function ItineraryRequest({initialId,providerTest=false}:{initialId:string;providerTest?:boolean}){
  const [current,setCurrent]=useState<RequestStatus|null>(null);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
@@ -59,6 +63,19 @@ export default function ItineraryRequest({initialId}:{initialId:string}){
   }catch(e){setError(e instanceof Error?e.message:"Couldn't save the request.");}
   finally{setBusy(false);}
  }
+ async function openTestCheckout(){
+  if(!current?.offer||!agreed)return;
+  setBusy(true);setError("");
+  try{
+   const r=await fetch(api+"/test-checkout",{method:"POST",redirect:"error",headers:{"content-type":"application/json"},
+    body:JSON.stringify({id:current.id,version:current.version,quoteDigest:current.offer.digest,acknowledged:true})});
+   const result=await r.json();
+   if(!r.ok||result.mode!=="creem_test"||typeof result.url!=="string")throw new Error(result.error||"Test checkout is unavailable.");
+   const u=new URL(result.url);
+   if(!["https://checkout.creem.io","https://www.creem.io","https://creem.io"].includes(u.origin))throw new Error("Test checkout is unavailable.");
+   window.location.assign(u.href);
+  }catch(e){setError(e instanceof Error?e.message:"Test checkout is unavailable.");setBusy(false);}
+ }
  async function submit(event:FormEvent<HTMLFormElement>){
   event.preventDefault();
   const data=new FormData(event.currentTarget);
@@ -71,14 +88,14 @@ export default function ItineraryRequest({initialId}:{initialId:string}){
    {current?<div className="space-y-4">
     <h2 className="text-xl font-semibold text-slate-950">Your request</h2>
     <p className="text-slate-700">{current.brief.cities.join(" → ")}<br/>{current.brief.start} to {current.brief.end}</p>
-    <p role="status" className="rounded-xl bg-teal-50 p-4 font-medium text-teal-950">{stateText[current.state]}</p>
+    <p role="status" className="rounded-xl bg-teal-50 p-4 font-medium text-teal-950">{current.state==="queued"&&current.mode==="creem_test"?"Test payment verified. Your report is queued.":stateText[current.state]}</p>
     {current.reason&&<p className="text-sm text-slate-700">{current.reason}</p>}
-    {current.state==="quote_ready"&&current.offer&&<div className="space-y-3 rounded-xl border border-slate-200 p-4">
+    {(current.state==="quote_ready"||(providerTest&&current.state==="test_checkout"))&&current.offer&&<div className="space-y-3 rounded-xl border border-slate-200 p-4">
      <p><strong>{money(current.offer.cents)} test offer</strong> · One revised PDF</p>
      <p className="text-sm text-slate-700">Route: {current.offer.cities.join(" → ")}</p>
      <p className="text-sm text-slate-700">Accept by {dateTime(current.offer.expiresAt)}. Test delivery by {dateTime(current.offer.deliveryBy)}.</p>
      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={agreed} onChange={e=>setAgreed(e.target.checked)}/>I understand that no money will be charged.</label>
-     <button type="button" className={buttonClass} disabled={busy||!agreed} onClick={()=>send({action:"accept",id:current.id,version:current.version,quoteDigest:current.offer?.digest,acknowledged:agreed})}>Accept simulated offer</button>
+     <button type="button" className={buttonClass} disabled={busy||!agreed} onClick={()=>providerTest?openTestCheckout():send({action:"accept",id:current.id,version:current.version,quoteDigest:current.offer?.digest,acknowledged:agreed})}>{providerTest?"Open Creem Test checkout":"Accept simulated offer"}</button>
     </div>}
     <div className="flex flex-wrap items-center gap-3">
      {current.state==="ready"&&<a className={buttonClass} href={api+"?view=pdf&id="+current.id}>Download revised PDF</a>}

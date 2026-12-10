@@ -132,3 +132,41 @@ const blocked=[
  {id:"10-unclear-branch-needs-info",brief:{start:"2027-03-13",end:"2027-03-26",cities:["Beijing","Xi'an","Chengdu","Chongqing","Zhangjiajie","Shanghai"],fixed:[{id:"departure",description:"Booked Shanghai international departure, airport and local time not supplied."}],goal:"Confirm a same-day Zhangjiajie to Shanghai airport connection for the last day."},decision:{kind:"need_info",reason:"Which Shanghai airport and local departure time appear on the booked ticket? We cannot recommend a same-day transfer without those two details. No payment is due."},evidence:[S.air,S.zs]}
 ];
 export const cases=[...yes,...blocked];
+
+// Date-window case: only the first leg has an applicable advance request pilot.
+// Historical route examples document station pairs, never upcoming service.
+S.jinghu=source("China State Railway via CARS: eligible reservation requests, 30 to 17 days",
+ "https://www.rails.cn/html/news/2/2026/20260930_69393.html","rule");
+S.regularRail=source("12306: ordinary sale window is 15 days including travel day, stations release at different times",
+ "https://help.12306.cn/cms/answer/h5/001531826595438842083440b580b2e0","rule");
+S.shDirect=source("12306: Shanghai Hongqiao to Hangzhou East recent service notice (route example only)",
+ "https://kyfw.12306.cn/mormhweb/zxdt_news/202612/t20261209_46723.html");
+S.hhDirect=source("12306: Hangzhou West to Huangshan North corridor example (past dates)",
+ "https://hzfw.12306.cn/mormhweb/zxdt_news/202307/t20230703_39570.html");
+S.huangshanShanghai=source("12306: Huangshan North to Shanghai Hongqiao station-pair example (past date)",
+ "https://hzfw.12306.cn/mormhweb/zxdt_news/202309/t20230921_40028.html");
+export const mixedWindow=build("11-mixed-rail-window","2026-12-26",[
+ ["Beijing",["Arrival; keep sightseeing optional.","Keep a flexible day in Beijing."],"Separate the inbound flight from the rail transfer."],
+ ["Shanghai",["Take a dated service only after you have a ticket.","Keep one city day flexible.","Plan New Year's Eve locally.","Stay local to avoid a holiday return crunch.","Pack bags and reconfirm the next exact station."],"The Dec 28 timetable change is real; the new timetable is not a seat confirmation."],
+ ["Hangzhou",["Arrive at Hangzhou East; check the hotel location.","Keep the lake day flexible and check transfer options to Hangzhou West."],"Use a separate transfer to Hangzhou West before the Huangshan leg."],
+ ["Huangshan",["Arrive Huangshan North and plan the separate ground transfer.","Keep one full day for the mountain if operating conditions allow.","Keep this day unbooked as a weather or Shanghai transfer buffer."],"Leave flexibility to move the Shanghai return forward."],
+ ["Shanghai",["Clear the intercity leg a day before the flight; sleep in Shanghai."],"Keep the fixed Jan 8 Pudong departure off the rail transfer day."]
+],[
+ {...E.bh,action:"Check the separate 12306 reservation tab now if eligible; Dec 28 has a new timetable. Verify exact stations and the departure at regular sale.",backup:"Use a later confirmed daytime train; if necessary retain the prior Beijing night without shortening the PVG buffer.",reservationSourceId:"jinghu",sourceIds:["bh","jinghu","regularRail"]},
+ edge("Shanghai Hongqiao","Hangzhou East","shDirect","Recheck Jan 2 availability at the ordinary sale window. A December operator example does not promise the January service.","Use a dated service at another station only after checking the hotel journey."),
+ edge("Hangzhou West","Huangshan North","hhDirect","Search Jan 4 from Hangzhou West; do not assume Hangzhou East is the departure at purchase.","If no viable direct train is listed, recheck another departure day before locking mountain tickets."),
+ edge("Huangshan North","Shanghai Hongqiao","huangshanShanghai","Look up dated Jan 7 services when tickets open. Do not infer a 2027 departure from the past route listing.","If the only viable transport is earlier, move the rail leg to Jan 6 and add a Shanghai night rather than depending on same-day travel to PVG.")
+],{
+ goal:"Keep the Shanghai Pudong international departure on Jan 8 and distinguish ordinary railway sales from advance reservation requests.",
+ summary:"Keep Jan 8 at Pudong fixed. Return to Shanghai on Jan 7 or earlier. The Dec 28 Beijing-Shanghai rail leg has a special reservation request option, but the January legs need their own date and station checks.",
+ lock:["Keep the Jan 8 Shanghai Pudong international departure (traveler-provided)."],
+ extra:["regularRail","air"],
+ bookings:[
+  ["2026-12-10","Check whether 12306 shows an eligible Dec 28 Beijing-Shanghai reservation request. Do not make a non-refundable decision based on a request.","jinghu"],
+  ["2026-12-14","Recheck the actual Beijing South departure and opening time; no train number is promised by the corridor announcement.","bh"],
+  ["2026-12-19","Check Jan 2 Shanghai Hongqiao to Hangzhou East. Check the release time for the actual station.","regularRail"],
+  ["2026-12-21","Check Jan 4 Hangzhou West to Huangshan North; arrange a separately timed trip to Hangzhou West if required.","regularRail"],
+  ["2026-12-24","Check Jan 7 Huangshan North to Shanghai. Move earlier if needed rather than relying on a same-day rail-air connection.","regularRail"],
+  ["2027-01-07","Confirm the booked PVG terminal and ground travel with Shanghai Airport before departure.","air"]
+ ]
+});
