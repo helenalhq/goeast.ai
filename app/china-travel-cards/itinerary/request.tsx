@@ -22,7 +22,7 @@ const stateText:Record<string,string>={
 type RequestStatus={
  id:string;state:string;version:number;reason?:string;mode?:"creem_test"|"simulation_only";
  brief:{start:string;end:string;cities:string[]};
- offer?:{cents:number;currency:string;deliveryBy:string;expiresAt:string;digest:string;cities:string[]};
+ offer?:{cents:number;currency:string;deliveryBy:string;expiresAt:string;digest:string;cities:string[];scope?:string};
 };
 const money=(v:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(v/100);
 const dateTime=(v:string)=>new Date(v).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Shanghai"})+" China time";
@@ -93,6 +93,7 @@ export default function ItineraryRequest({initialId,providerTest=false}:{initial
     {(current.state==="quote_ready"||(providerTest&&current.state==="test_checkout"))&&current.offer&&<div className="space-y-3 rounded-xl border border-slate-200 p-4">
      <p><strong>{money(current.offer.cents)} test offer</strong> · One revised PDF</p>
      <p className="text-sm text-slate-700">Route: {current.offer.cities.join(" → ")}</p>
+     {current.offer.scope&&<p className="text-sm text-slate-700">{current.offer.scope}</p>}
      <p className="text-sm text-slate-700">Accept by {dateTime(current.offer.expiresAt)}. Test delivery by {dateTime(current.offer.deliveryBy)}.</p>
      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={agreed} onChange={e=>setAgreed(e.target.checked)}/>I understand that no money will be charged.</label>
      <button type="button" className={buttonClass} disabled={busy||!agreed} onClick={()=>providerTest?openTestCheckout():send({action:"accept",id:current.id,version:current.version,quoteDigest:current.offer?.digest,acknowledged:agreed})}>{providerTest?"Open Creem Test checkout":"Accept simulated offer"}</button>

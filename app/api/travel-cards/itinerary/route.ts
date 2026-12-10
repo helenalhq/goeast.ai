@@ -1,4 +1,4 @@
-import { itineraryTestAdapter } from "@/lib/itinerary-preview/test-runtime";
+import { itineraryAgentNotice, itineraryTestAdapter } from "@/lib/itinerary-preview/test-runtime";
 import { previewHandler } from "@/lib/itinerary-preview/handler.mjs";
 import { itineraryOrigin, itineraryPreviewEnabled, itineraryPreviewBuyer, itineraryPreviewDb, itineraryPreviewOperator } from "@/lib/itinerary-preview/runtime";
 
@@ -13,6 +13,7 @@ function handle(request:Request){
   buyer:itineraryPreviewBuyer,
   operatorToken:itineraryPreviewOperator(request),
   adapter:itineraryTestAdapter(origin),
+  notify:itineraryAgentNotice(origin),
   now:()=>new Date().toISOString(),
  });
 }
