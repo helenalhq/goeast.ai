@@ -9,7 +9,8 @@ const focus = "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visi
 const offer = `inline-flex min-h-11 items-center rounded-lg bg-[#155548] px-3.5 py-2 text-sm font-bold text-white hover:bg-[#103d34] ${focus}`;
 const sample = `inline-flex min-h-11 items-center rounded px-1 py-1 text-sm font-semibold text-[#155548] underline underline-offset-4 ${focus}`;
 const card = "flex min-w-0 flex-col rounded-2xl border border-[#d9e6df] bg-[#f9fcfa] p-4 text-[#12352e] shadow-md sm:p-5";
-const title = "mt-2.5 text-xl leading-tight font-bold tracking-tight";
+const title = "mt-2.5 scroll-mt-24 text-xl leading-tight font-bold tracking-tight";
+const jumpLink = "inline-flex min-h-11 items-center justify-center rounded-lg border border-[#5e8a7e] bg-[#204139] px-1.5 text-center text-xs font-semibold text-[#e4f4ed] hover:bg-[#31574e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c9f5df]";
 const price = "mt-3 flex flex-wrap items-baseline gap-x-2 border-t border-[#d7e7de] pt-2.5 text-sm text-[#334e46]";
 
 function TripIcon({ kind }: { kind: TravelServiceId }) {
@@ -54,6 +55,12 @@ export default function ArrivalHomeHero({ fiveCity = false, orderingClosed = fal
               Browse free guides <span aria-hidden="true">↓</span>
             </Link>
           </div>
+
+          <nav aria-label="Jump to a trip service" className={`mb-3 grid gap-1.5 md:hidden ${showItinerary ? "grid-cols-3" : "grid-cols-2"}`}>
+            <Link href="#arrival-home-offer-title" className={jumpLink}>Airport transfer</Link>
+            <Link href="#hotel-home-offer-title" className={jumpLink}>Hotel choice</Link>
+            {showItinerary && <Link href="#home-itinerary-title" className={jumpLink}>Itinerary review</Link>}
+          </nav>
 
           <div role="group" aria-label="Personalized trip planning" className={`grid gap-3 sm:gap-4 ${showItinerary ? "md:grid-cols-3" : "sm:grid-cols-2"}`}>
             <section aria-labelledby="arrival-home-offer-title" className={card}>

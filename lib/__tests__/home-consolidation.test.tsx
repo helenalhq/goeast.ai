@@ -84,3 +84,16 @@ it("records each offer and example with a comparable home source, retaining the 
   }
   expect(runtime.log).toHaveBeenCalledWith("arrival_home_offer_clicked", { source: "home_hero" });
 });
+
+it("offers a direct jump to each available decision on narrow screens", async () => {
+  const { container } = render(await HomePage());
+  const jump = within(screen.getByRole("navigation", { name: "Jump to a trip service" }));
+  for (const [label, id] of [
+    ["Airport transfer", "arrival-home-offer-title"],
+    ["Hotel choice", "hotel-home-offer-title"],
+    ["Itinerary review", "home-itinerary-title"],
+  ]) {
+    expect(jump.getByRole("link", { name: label }).getAttribute("href")).toBe("#" + id);
+    expect(container.querySelector("#" + id)).toBeTruthy();
+  }
+});
