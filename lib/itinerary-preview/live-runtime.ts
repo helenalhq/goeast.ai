@@ -2,12 +2,11 @@ import {Pool} from "pg";
 import {createClient} from "@/lib/supabase/server";
 import {SUPABASE_PROD_ROOT_2021_CA} from "@/lib/decision-supabase-ca";
 import {createLiveNotice} from "./agent-notice.mjs";
-import {itineraryLiveSettings,itineraryLivePoolOptions} from "./live-settings.mjs";
+import {itineraryLiveSettings,itineraryLivePoolOptions,itineraryIntakeSmokeSettings} from "./live-settings.mjs";
 import {testGatewayHandler} from "./creem-test.mjs";
 
 let livePool:Pool|undefined;
-function liveDb(settings:ReturnType<typeof itineraryLiveSettings>){
- if(!settings)return null;
+function liveDb(){
  const options=itineraryLivePoolOptions(process.env.ITINERARY_LIVE_DB_URL);
  if(!options)return null;
  if(!livePool){
@@ -31,11 +30,18 @@ export async function itineraryLiveBuyer(){
 }
 export function itineraryLiveContext(origin:string){
  const s=itineraryLiveSettings(origin);
- const p=liveDb(s);
- if(!s||!p)return null;
+ if(!s)return null;
+ const p=liveDb();if(!p)return null;
  const notice=createLiveNotice({key:process.env.ITINERARY_LIVE_NOTICE_KEY})??undefined;
  return {origin,db:()=>p,buyer:itineraryLiveBuyer,operatorToken:s.operator,
   adapter:s.adapter,notify:notice,intakeOpen:s.open&&Boolean(notice),now:()=>new Date().toISOString()};
+}
+export function itineraryIntakeSmokeContext(origin:string){
+ const s=itineraryIntakeSmokeSettings(origin,process.env);
+ if(!s)return null;
+ const notify=createLiveNotice({key:process.env.ITINERARY_LIVE_NOTICE_KEY});
+ if(!notify)return null;
+ return {...s,origin,db:liveDb,notify,now:()=>new Date().toISOString()};
 }
 export function itineraryLiveCheckout(req:Request){
  const ctx=itineraryLiveContext(new URL(req.url).origin);
