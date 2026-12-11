@@ -111,6 +111,15 @@ export default async function ChinaTravelGuidePage() {
         </nav>
       </div>
 
+      <section className="mx-auto max-w-6xl px-4 sm:px-6 mb-5">
+        <Link href="/china-culture-map" className="group flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#bfaa8c] bg-[#f4e9d8] px-5 py-4 text-[#223e34] hover:bg-[#efe0cb]">
+          <span><small className="block font-mono font-bold tracking-widest uppercase text-[#8c4c37]">GoEast field guide</small>
+          <strong className="block font-serif text-2xl">See more in the places you already picked</strong>
+          <span className="text-sm">From Zhuangzi’s bridge in Beijing to the mountain temples near Chengdu.</span></span>
+          <span className="font-bold text-sm underline underline-offset-4">Open the Culture Map →</span>
+        </Link>
+      </section>
+
       {/* Before-you-go checklist */}
       <section className="max-w-4xl mx-auto px-4 py-12">
         <div className="bg-white rounded-xl border border-sand p-6 md:p-8">

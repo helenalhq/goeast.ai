@@ -493,6 +493,9 @@ export default async function HomePage() {
           >
             Explore all philosophers →
           </Link>
+          <Link href="/china-culture-map" className="inline-block mx-3 mt-3 min-h-11 text-sm font-bold text-teal-900 underline underline-offset-4">
+            See their ideas on the China Culture Map →
+          </Link>
         </div>
       </section>
 

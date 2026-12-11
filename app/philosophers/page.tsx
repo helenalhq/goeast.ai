@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getAllPhilosophers } from "@/lib/philosophers";
 import { SCHOOLS } from "@/lib/types";
 import PhilosopherCardDeep from "@/components/PhilosopherCardDeep";
@@ -62,6 +63,10 @@ export default function PhilosophersPage() {
       {/* CitationSnippet */}
       <section className="max-w-3xl mx-auto px-4 pt-8">
         <CitationSnippet text="Explore profiles of 11 major Chinese philosophers from the 11th century BCE to the 16th century CE. Each profile covers core concepts, notable quotes, and modern influence." />
+      </section>
+
+      <section className="max-w-3xl mx-auto px-4 pt-4">
+        <Link href="/china-culture-map" className="block rounded-xl border border-[#cbbba4] bg-[#f4e9d8] p-4 font-bold text-teal-900 hover:bg-[#efe0cb]">Find these ideas at places you can visit →</Link>
       </section>
 
       {/* School sections */}

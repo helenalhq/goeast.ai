@@ -45,7 +45,10 @@ export type AnalyticsEvent =
   | "arrival_home_offer_clicked"
   | "arrival_order_start_clicked"
   | "arrival_trip_submitted"
-  | "travel_service_link_clicked";
+  | "travel_service_link_clicked"
+  | "culture_atlas_city_selected"
+  | "culture_atlas_stop_selected"
+  | "culture_atlas_guide_clicked";
 
 type AnalyticsData = Record<string, string | number | boolean>;
 

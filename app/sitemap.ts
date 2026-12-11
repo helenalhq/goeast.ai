@@ -12,6 +12,7 @@ import { getAllPatterns } from "@/lib/ziwei-patterns";
 import { ARRIVAL_HUB, ARRIVAL_REVIEWED, BEIJING_TRANSFER_REVIEWED, SHANGHAI_SAMPLE, arrivalCities, cityArrivalPath } from "@/lib/arrival-guides";
 import { ITINERARY_PATH, itineraryDiscoveryOpen } from "@/lib/itinerary-preview/discovery";
 import { HOTEL_SAMPLE_PATH } from "@/lib/travel-service-discovery";
+import { ATLAS_REVIEWED, CULTURE_ATLAS_PATH } from "@/lib/cultural-atlas";
 import fs from "fs";
 import path from "path";
 
@@ -125,7 +126,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   return [
     ...(itineraryDiscoveryOpen() ? [{ url: baseUrl + ITINERARY_PATH, lastModified: new Date("2026-12-11") }] : []),
-    ...(process.env.VERCEL_ENV === "production" ? [{ url: baseUrl + HOTEL_SAMPLE_PATH, lastModified: new Date("2026-12-11") }] : []),
+    ...(process.env.VERCEL_ENV === "production" ? [{ url: baseUrl + HOTEL_SAMPLE_PATH, lastModified: new Date("2026-12-11") }, { url: baseUrl + CULTURE_ATLAS_PATH, lastModified: new Date(ATLAS_REVIEWED) }] : []),
     ...[ARRIVAL_HUB, SHANGHAI_SAMPLE, ...arrivalCities.map(city => cityArrivalPath(city.slug))].map(route => ({
       url: baseUrl + route,
       lastModified: new Date(route === cityArrivalPath("beijing") ? BEIJING_TRANSFER_REVIEWED : ARRIVAL_REVIEWED),

@@ -13,6 +13,7 @@ import { generateFAQs, generateFAQJsonLd } from "@/lib/faq-templates";
 import RelatedContent from "@/components/RelatedContent";
 import { getRelatedContent } from "@/lib/cross-references";
 import type { Metadata } from "next";
+import { atlasHrefForThinker } from "@/lib/cultural-atlas";
 
 export async function generateStaticParams() {
   return getPhilosopherSlugs().map((slug) => ({ slug }));
@@ -50,6 +51,7 @@ export default async function PhilosopherDetailPage({
   const philosopher = await getPhilosopherWithHtml(slug);
   if (!philosopher) notFound();
 
+  const atlasHref = atlasHrefForThinker(slug);
   const school = SCHOOLS.find((s) => s.id === philosopher.school);
   const portrait = philosopher.portrait_slug ? getPhilosopherImage(philosopher.portrait_slug) : null;
   const relatedConcepts = getAllGlossary().filter((c) => c.school === philosopher.school).slice(0, 8);
@@ -127,6 +129,10 @@ export default async function PhilosopherDetailPage({
         </nav>
 
         <CitationSnippet text={generateCitationSnippet({ type: "philosopher", data: philosopher })} />
+        {atlasHref && <aside className="my-6 rounded-xl border border-[#cbbba4] bg-[#f4e9d8] px-4 py-3">
+          <p className="text-sm text-[#604835]">Going to China?</p>
+          <Link className="inline-flex min-h-11 items-center font-bold text-teal-900 underline underline-offset-4" href={atlasHref}>See a place that brings this idea to life →</Link>
+        </aside>}
 
         {/* Biography */}
         {philosopher.biography && (
@@ -200,7 +206,7 @@ export default async function PhilosopherDetailPage({
           <section className="mb-10 p-4 bg-cream rounded-lg border border-sand">
             <h3 className="text-lg font-semibold text-ink mb-2">Read the Story</h3>
             <p className="text-sm text-warm/70 mb-3">
-              Experience {philosopher.name}'s philosophy through Sophie's narrative journey.
+              Experience {philosopher.name}’s philosophy through Sophie’s narrative journey.
             </p>
             <Link
               href={`/sophies-journey/${philosopher.journey_slug}`}
