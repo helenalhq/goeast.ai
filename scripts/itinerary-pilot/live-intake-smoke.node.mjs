@@ -45,3 +45,43 @@ test("one authenticated synthetic production request is durable before one notic
  assert.equal((await call("?view=operator&id="+id,"POST",sends[0].grant)).status,404);
  assert.equal((await call("?view=operator&id="+id,"GET","iq1."+"0".repeat(64))).status,404);
 });
+
+test("private checkout rehearsal is restricted to one exact production fixture and never opens public intake",()=>{
+ const checkoutEnv={...v,ITINERARY_LIVE_SMOKE:"checkout|"+id+"|"+exp,
+ ITINERARY_LIVE_CREEM_PRODUCT:"prod_FixtureOnly900",ITINERARY_LIVE_CREEM_KEY:"creem_live_synthetic_local_only",
+ ITINERARY_LIVE_WEBHOOK_SECRET:"synthetic-local-signature-only"};
+ const pre=(url=live+path+"/checkout",token=op,env=checkoutEnv,method="POST",origin=live)=>
+  cfg.itineraryCheckoutSmokeId(new Request(url,{method,headers:{origin,authorization:"Bearer "+token}}),env,Date.parse(now));
+ assert.equal(pre(),id);
+ assert.equal(pre(live+path+"/webhook"),null);
+ assert.equal(pre(live+path+"/checkout?other=1"),null);
+ assert.equal(pre(live+path+"/checkout","e".repeat(64)),null);
+ assert.equal(pre(live+path+"/checkout",op,{...checkoutEnv,ITINERARY_LIVE_OPEN:"yes"}),null);
+ assert.equal(pre(live+path+"/checkout",op,checkoutEnv,"GET"),null);
+ assert.equal(pre(live+path+"/checkout",op,checkoutEnv,"POST","https://preview.goeast.ai"),null);
+ assert.equal(pre(live+path+"/checkout",op,{...checkoutEnv,ITINERARY_LIVE_SMOKE:"checkout|"+id+"|"+Date.parse(now)}),null);
+});
+
+test("only that marked fictional record may reach a pending Creem checkout with public intake closed",async(t)=>{
+ const {review}=await import("../../lib/itinerary-pilot/flow.mjs");
+ const {testGatewayHandler}=await import("../../lib/itinerary-preview/creem-test.mjs");
+ const p=new PGlite(); t.after(()=>p.close());
+ await p.exec("create schema itinerary_preview;create table itinerary_preview.requests(id uuid primary key,owner_id uuid not null,state text not null,packet text not null,version int default 1,updated_at timestamptz default now(),test_checkout_id text,test_transaction_id text)");
+ const work=review({id,state:"submitted",brief:{start:"2027-01-10",end:"2027-01-13",cities:["Beijing","Shanghai"],fixed:[],goal:"No-charge synthetic checkout"},submittedOn:"2026-12-11"},
+  {kind:"agent",cents:1990,scope:"Internal test",deliveryBy:"2026-12-11T01:30:00Z"},{today:"2026-12-11",now});
+ work.expiresAt="2026-12-11T01:15:00Z";work.syntheticLaunchCheck=true;
+ await p.query("insert into itinerary_preview.requests(id,owner_id,state,packet) values($1,$1,'quote_ready',$2)",[id,JSON.stringify(work)]);
+ let calls=0;
+ const dep={origin:live,adapter:{origin:live,mode:"prod",workMode:"creem_live",cents:1990,product:"prod_OnlyFixture910",validUrl:()=>true,
+  async verifyProduct(){return true},async checkout(){calls++; return {checkoutId:"ch_OnlyFixture910",url:"https://checkout.creem.io/ch_OnlyFixture910"};}},
+  db:()=>p,now:()=>now,buyer:async()=>id,notify:{canSend:()=>true},intakeOpen:false};
+ const req=(id1)=>new Request(live+path+"/checkout",{method:"POST",headers:{origin:live,"content-type":"application/json"},body:JSON.stringify({id:id1,quoteDigest:work.digest,acknowledged:true,version:1})});
+ assert.equal((await testGatewayHandler(req(id),dep)).status,503);
+ assert.equal((await testGatewayHandler(req(id),{...dep,intakeOpen:true})).status,404);
+ assert.equal((await testGatewayHandler(req("1a1c4f04-0d30-4904-a563-97c7c9835b41"),{...dep,checkoutSmokeId:id})).status,404);
+ assert.equal((await testGatewayHandler(req(id),{...dep,checkoutSmokeId:id})).status,200);
+ assert.equal((await testGatewayHandler(req(id),{...dep,checkoutSmokeId:id})).status,200);
+ assert.equal(calls,1);
+ const r=(await p.query("select state,packet::jsonb->>'syntheticLaunchCheck' as synthetic,test_transaction_id from itinerary_preview.requests where id=$1",[id])).rows[0];
+ assert.deepEqual(r,{state:"test_checkout",synthetic:"true",test_transaction_id:null});
+});

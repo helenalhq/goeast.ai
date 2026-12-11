@@ -2,7 +2,7 @@ import {Pool} from "pg";
 import {createClient} from "@/lib/supabase/server";
 import {SUPABASE_PROD_ROOT_2021_CA} from "@/lib/decision-supabase-ca";
 import {createLiveNotice} from "./agent-notice.mjs";
-import {itineraryLiveSettings,itineraryLivePoolOptions,itineraryIntakeSmokeSettings} from "./live-settings.mjs";
+import {itineraryLiveSettings,itineraryLivePoolOptions,itineraryIntakeSmokeSettings,itineraryCheckoutSmokeId} from "./live-settings.mjs";
 import {testGatewayHandler} from "./creem-test.mjs";
 
 let livePool:Pool|undefined;
@@ -46,5 +46,6 @@ export function itineraryIntakeSmokeContext(origin:string){
 export function itineraryLiveCheckout(req:Request){
  const ctx=itineraryLiveContext(new URL(req.url).origin);
  if(!ctx)return new Response(null,{status:404});
- return testGatewayHandler(req,ctx);
+ const smokeId=itineraryCheckoutSmokeId(req,process.env);
+ return testGatewayHandler(req,smokeId?{...ctx,checkoutSmokeId:smokeId}:ctx);
 }
