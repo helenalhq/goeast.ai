@@ -49,3 +49,11 @@ it.each([
     .toBe(pathname === "/pricing" ? "#travel-services" : "/pricing#travel-services");
   expect(nav.queryByRole("link", { name: "Submit" })).toBeNull();
 });
+
+it("keeps the sign-in header focused instead of promoting skill submissions", () => {
+  context.pathname = "/login";
+  render(<Header />);
+  const nav = within(screen.getByRole("navigation"));
+  expect(nav.getByRole("link", { name: "GoEast.ai" })).toBeTruthy();
+  expect(nav.queryByRole("link", { name: "Submit" })).toBeNull();
+});

@@ -10,6 +10,7 @@ import type { User } from "@supabase/supabase-js";
 export default function Header() {
   const pathname = usePathname();
   const isHome = pathname === "/";
+  const isSignIn = pathname === "/login";
   const isTravel = isTravelNavigation(pathname);
   const tripServicesHref = isHome ? "#airport-arrival" : pathname === "/pricing" ? "#travel-services" : TRIP_SERVICES_HREF;
   const [user, setUser] = useState<User | null>(null);
@@ -74,13 +75,13 @@ export default function Header() {
               </Link>
               <Link
                 href="/iching"
-                className="text-warm hover:text-china-red transition-colors"
+                className={`text-warm hover:text-china-red transition-colors ${isSignIn ? "hidden md:inline-block" : ""}`}
               >
                 I Ching
               </Link>
               <Link
                 href="/ziwei"
-                className="text-warm hover:text-china-red transition-colors"
+                className={`text-warm hover:text-china-red transition-colors ${isSignIn ? "hidden md:inline-block" : ""}`}
               >
                 Zi Wei
               </Link>
@@ -157,7 +158,7 @@ export default function Header() {
               >
                 Sign In
               </Link>
-              {!isTravel && (
+              {!isTravel && !isSignIn && (
                 <Link
                   href="/submit"
                   className="bg-china-red text-white px-4 py-1.5 rounded-sm text-sm hover:bg-china-red/90 transition-colors"
