@@ -27,10 +27,11 @@ test("one authenticated synthetic production request is durable before one notic
   const rows=await read();assert.equal(rows.length,1);assert.equal(rows[0].state,"submitted");assert.equal(rows[0].packet.syntheticLaunchCheck,true);
   sends.push(x);return {id:"test-accepted-one"};
  }},schedule:x=>jobs.push(x)};
- const call=(url,method,token)=>flow.itineraryIntakeSmoke(new Request(live+path+url,{method,headers:token?{authorization:"Bearer "+token}:{}}),opts);
+ const call=(url,method,token,wire)=>flow.itineraryIntakeSmoke(new Request(live+path+url,{method,headers:token?{authorization:"Bearer "+token}:{},...(wire===undefined?{}:{body:new ReadableStream({start(c){if(wire)c.enqueue(new TextEncoder().encode(wire));c.close();}}),duplex:"half"})}),opts);
  assert.equal((await call("?view=smoke-intake","POST")).status,404);
  assert.equal((await call("?view=smoke-intake&id=dc381cb8-39e0-4a72-9b8c-afdf8dce1ded","POST",op)).status,404);
- assert.equal((await call("?view=smoke-intake&id="+id,"POST",op)).status,201);
+ assert.equal((await call("?view=smoke-intake&id="+id,"POST",op,"nonempty")).status,404);
+ assert.equal((await call("?view=smoke-intake&id="+id,"POST",op,"")).status,201);
  assert.equal((await call("?view=smoke-intake&id="+id,"POST",op)).status,409);
  assert.equal((await call("?view=operator&id="+id,"GET",op)).status,404);
  assert.equal(jobs.length,1);
