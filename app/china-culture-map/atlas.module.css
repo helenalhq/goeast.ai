@@ -195,3 +195,8 @@
   .service h3 { font-size: 1.65rem; }
   .heroActions a { font-size: .78rem; }
 }
+@media (min-width: 781px) {
+  .hero { padding-top: 25px; padding-bottom: 22px; }
+  .hero h1 { font-size: clamp(3rem, 5.7vw, 4.8rem); margin: 9px 0 12px; }
+  .heroCopy { max-width: 68ch; }
+}
