@@ -12,3 +12,10 @@ Start from a destination the traveler has already chosen, then show a detail the
 
 ## Acceptance
 All five map pins and the equivalent labeled controls select the same city, switching the stop resets and clears stale URL state, each of the eleven profiles has a valid reverse link, and destination deep links preserve the selected landmark. Desktop and 390px mobile visual QA; also check 320px width, keyboard, contrast, and no accidental overflow. Vercel Preview only; do not change main.
+
+
+## Traveler edition and release scope
+- Put the free atlas beside practical trip planning without taking over the three home product entries. Provide five two-step visit plans and explicit trade-offs in server-rendered text.
+- Keep map and city selectors synchronized; preserve incoming query attribution while link sharing includes only the selected city and landmark. Provide a selectable URL when copy fails.
+- After delivering useful content, connect airport, hotel and whole-route needs to the three existing public examples. Link to paid products only through their established public product pages. Never create an order or bypass an intake gate here.
+- Preview stays noindex, and its example links go to the already-public example pages. The release-approved candidate may fast-forward main after acceptance. Production keeps a single canonical atlas URL in the sitemap.

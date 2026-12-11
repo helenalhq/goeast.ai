@@ -81,13 +81,6 @@
 .sectionLabel .eyebrow { color: #8d4b34; }
 .sectionLabel h2 { font-size: clamp(2rem, 5vw, 3.75rem); line-height: 1; margin: 7px 0 9px; }
 .sectionLabel > p:not(.eyebrow) { color: var(--mist); font-size: .9rem; line-height: 1.6; }
-.cityIndex { margin-top: 18px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; border: 1px solid var(--line); border-radius: 17px; overflow: hidden; background: var(--line); }
-.cityIndex a { position: relative; min-width: 0; background: #faf6ee; padding: 13px 17px; display: flex; flex-direction: column; gap: 5px; color: var(--mist); font-size: .77rem; }
-.cityIndex a:hover { background: #f0e4d2; }
-.cityIndex a:focus-visible { outline-offset: -4px; }
-.cityIndex a strong { color: var(--ink); font-family: Georgia, serif; font-weight: 400; font-size: 1.37rem; }
-.cityIndex .indexNum { font: 700 .69rem/1.4 ui-monospace, monospace; color: #8f513a; }
-.cityIndex a > span:last-child { position: absolute; top: 12px; right: 13px; color: #8f513a; }
 .tripGrid { margin-top: 19px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 11px; }
 .trip { display: flex; flex-direction: column; align-items: flex-start; color: var(--mist); padding: 18px 16px 14px; background: #fcf8ee; border: 1px solid var(--line); border-radius: 15px; scroll-margin-top: 80px; }
 .trip:target { border-color: #a05b40; box-shadow: 0 0 0 2px #a05b40; }
@@ -118,8 +111,6 @@
   .heroAside { min-width: 126px; }
   .heroAside small { display: none; }
   .portrait { --portrait-w: clamp(68px, 13vw, 110px); }
-  .cityIndex { grid-template-columns: repeat(2, 1fr); }
-  .cityIndex a:last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 492px) {
   .wrap { padding-top: 20px; }
@@ -137,4 +128,70 @@
   .tripGrid { grid-template-columns: minmax(0, 1fr); }
   .fieldLinks { column-gap: 9px; }
   .fieldLinks a { min-height: 44px; }
+}
+
+/* Traveler edition: give every story a visit plan and a clear next action. */
+.heroActions { display: flex; flex-wrap: wrap; gap: 5px 16px; margin-top: 13px; }
+.heroActions a, .noteJump, .visitJump {
+  min-height: 44px; display: inline-flex; align-items: center; gap: 8px;
+  width: fit-content; padding: 7px 12px; border-radius: 8px; font-size: .82rem; font-weight: 700;
+}
+.heroActions a:first-child, .visitJump { background: #25483e; color: #fff7e9; }
+.heroActions a:first-child:hover, .visitJump:hover { background: #366053; }
+.heroActions a:last-child { padding-inline: 3px; text-decoration: underline; text-underline-offset: 4px; }
+.noteJump { color: #fbe1b7; padding-left: 2px; text-decoration: underline; text-underline-offset: 4px; }
+.noteJump:focus-visible { outline-color: #ffe2ae !important; }
+.visitJump { margin-top: 7px; }
+.share { margin: 8px 0; color: #385448; }
+.share summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 600; width: fit-content; }
+.share summary:focus-visible { outline: 3px solid #ad582f; outline-offset: 3px; }
+.share label { display: block; margin: 2px 0 5px; font-weight: 600; }
+.share > div { display: flex; gap: 6px; }
+.share input { min-width: 0; flex: 1; color: #25483e; background: #fff8eb; padding: 6px 9px; }
+.share input, .share button { border: 1px solid #b1b5a4; border-radius: 6px; min-height: 44px; }
+.share button { padding: 6px 10px; cursor: pointer; font-weight: 700; }
+.share button:hover { background: #e2ebe0; }
+.share input:focus-visible { outline: 2px solid #ad582f; outline-offset: 1px; }
+.share p:not(:empty) { padding-top: 6px; }
+.sectionLabel h2, .tripHelp { scroll-margin-top: 82px; }
+.plans { margin-top: 20px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.plan {
+  grid-column: span 2; display: flex; flex-direction: column; min-width: 0;
+  scroll-margin-top: 84px; padding: clamp(15px, 2vw, 23px); border: 1px solid var(--line);
+  border-radius: 15px; background: #fffaf0;
+}
+.plan:nth-child(-n+2) { grid-column: span 3; }
+.plan:target { border-color: #a65d47; box-shadow: 0 0 0 2px #a65d47; }
+.planTop { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; font-size: .7rem; color: var(--mist); }
+.planTop p { font-weight: 700; font-size: .83rem; }
+.planTop p span:first-child { margin-right: 4px; color: #91452f; font-family: monospace; }
+.plan h3 { margin: 6px 0 9px; font-size: clamp(1.5rem, 3vw, 2.15rem); line-height: 1.04; text-wrap: balance; }
+.plan ol { margin: 0; list-style-type: decimal; padding-inline-start: 1.2rem; color: #40534c; font-size: .88rem; line-height: 1.55; }
+.plan ol li { padding-inline-start: .2rem; margin-top: .42rem; }
+.plan ol li::marker { font-weight: 700; color: #91452f; }
+.planAhead { padding: 9px 0; margin-top: 9px; font-size: .83rem; line-height: 1.55; color: #43574d; border-top: 1px solid var(--line); }
+.planAhead strong { color: #753c2a; }
+.planLinks { display: flex; flex-wrap: wrap; column-gap: 14px; margin-top: auto; }
+.planLinks a, .service a { display: inline-flex; align-items: center; min-height: 44px; font-size: .82rem; color: #245044; text-decoration: underline; text-underline-offset: 4px; }
+.planLinks a:first-child, .serviceOffer a { font-weight: 700; }
+.tripHelp { margin-top: clamp(35px, 6vw, 72px); padding: clamp(16px, 3vw, 34px); border-radius: 20px; background: #e6ede2; border: 1px solid #becdbf; }
+.services { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.service { background: #fffaf0; border: 1px solid #c7cbbc; border-radius: 13px; display: flex; flex-direction: column; padding: clamp(12px, 2vw, 21px); min-width: 0; }
+.service .eyebrow { color: #88412d; }
+.service h3 { margin: 8px 0; font-size: clamp(1.3rem, 2.6vw, 1.94rem); line-height: 1.07; text-wrap: balance; }
+.service p:not(.eyebrow) { font-size: .86rem; line-height: 1.54; color: #40534c; margin-bottom: 7px; }
+.service strong { color: #25483e; }
+.sampleLink { margin-top: auto; gap: .3rem; width: fit-content; }
+.serviceOffer { border-top: 1px solid var(--line); display: flex; flex-direction: column; align-items: flex-start; padding-top: 7px; }
+.serviceOffer > span { font-size: .75rem; color: var(--mist); }
+@media (min-width: 781px) { .noteJump { display: none; } }
+@media (max-width: 850px) {
+  .plans { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .plan, .plan:nth-child(-n+2) { grid-column: auto; }
+  .plan:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 580px) {
+  .plans, .services { grid-template-columns: minmax(0, 1fr); }
+  .service h3 { font-size: 1.65rem; }
+  .heroActions a { font-size: .78rem; }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useState, useSyncExternalStore, type CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { atlasStopHref, cityAtlas, type AtlasCity, type AtlasStop } from "@/lib/cultural-atlas";
@@ -17,21 +17,46 @@ const connections = [
   "M264 248 Q 305 151, 390 92"
 ];
 
+const subscribeOrigin = () => () => {};
+const browserOrigin = () => window.location.origin;
+const publicOrigin = () => "https://www.goeast.ai";
+
+function updateAddress(city: string, stop: string) {
+  const url = new URL(window.location.href);
+  url.searchParams.set("city", city);
+  url.searchParams.set("stop", stop);
+  window.history.replaceState(null, "", url);
+}
+
 export default function AtlasExplorer({ initialCity, initialStop }: { initialCity: AtlasCity; initialStop: AtlasStop }) {
   const [{ city, stop }, setSelection] = useState({ city: initialCity, stop: initialStop });
+  const [copyState, setCopyState] = useState("");
+  const origin = useSyncExternalStore(subscribeOrigin, browserOrigin, publicOrigin);
+  const sharePath = atlasStopHref(city.id, stop.id) + "#field-note";
+  const shareUrl = origin + sharePath;
+  async function copyNote() {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopyState("Link copied.");
+    } catch {
+      setCopyState("Select and copy the link above.");
+    }
+  }
   const number = String(cityAtlas.findIndex(item => item.id === city.id) + 1).padStart(2, "0");
 
   function selectCity(next: AtlasCity, source: "map" | "list") {
     if (next.id === city.id) return;
     setSelection({ city: next, stop: next.stops[0] });
-    window.history.replaceState(window.history.state, "", atlasStopHref(next.id, next.stops[0].id));
+    setCopyState("");
+    updateAddress(next.id, next.stops[0].id);
     logEvent("culture_atlas_city_selected", { city: next.id, source });
   }
 
   function selectStop(next: AtlasStop) {
     if (next.id === stop.id) return;
     setSelection({ city, stop: next });
-    window.history.replaceState(window.history.state, "", atlasStopHref(city.id, next.id));
+    setCopyState("");
+    updateAddress(city.id, next.id);
     logEvent("culture_atlas_stop_selected", { city: city.id, stop: next.id });
   }
 
@@ -87,8 +112,9 @@ export default function AtlasExplorer({ initialCity, initialStop }: { initialCit
             </button>
           ))}
         </div>
+        <a className={styles.noteJump} href="#field-note">Read the {city.name} field note <span aria-hidden="true">↓</span></a>
       </section>
-      <section id="field-note" className={styles.panel} aria-labelledby="fieldNoteTitle">
+      <section id="field-note" tabIndex={-1} className={styles.panel} aria-labelledby="fieldNoteTitle">
         <div className={styles.fieldHeader}><p className={styles.eyebrow}>02 / Field note <span aria-hidden="true">·</span> {number}</p><p className={styles.place}>{city.name} <span lang="zh-CN">{city.zh}</span></p></div>
         {city.stops.length > 1 && (
           <div role="group" aria-label="Choose a landmark" className={styles.stops}>
@@ -112,11 +138,20 @@ export default function AtlasExplorer({ initialCity, initialStop }: { initialCit
           <p className={styles.cnPlace} lang="zh-CN">{stop.placeZh}</p>
           <p><strong>Look for</strong> {stop.lookFor}</p>
           <p><strong>Fit it in</strong> {stop.fit}</p>
+          <a className={styles.visitJump} href={"#visit-" + city.id}>See the {city.name} visit plan <span aria-hidden="true">↓</span></a>
           <ul aria-label="Related thinkers" className={styles.people}>
             {stop.thinkers.map(slug => <li key={slug}><Link href={`/philosophers/${slug}`}>{PHILOSOPHER_SLUGS[slug].name} <span lang="zh-CN">{PHILOSOPHER_SLUGS[slug].name_zh}</span></Link></li>)}
           </ul>
+          <details className={styles.share}>
+            <summary>Share this field note</summary>
+            <label htmlFor="atlas-share-url">Field note link</label>
+            <div><input id="atlas-share-url" value={shareUrl} readOnly onFocus={event => event.target.select()} />
+            <button type="button" onClick={copyNote}>Copy link</button></div>
+            <p aria-live="polite">{copyState}</p>
+          </details>
           <div className={styles.fieldLinks}>
             <Link href={`/china-arrival-guide/${city.id}`} onClick={() => logEvent("culture_atlas_guide_clicked", { city: city.id, stop: stop.id })}>{city.name} airport guide <span aria-hidden="true">↗</span></Link>
+            <a href="#trip-help">Arrival, hotel and itinerary examples <span aria-hidden="true">↓</span></a>
             <a href={stop.source.href} target="_blank" rel="noreferrer">{stop.source.label} <span aria-hidden="true">↗</span></a>
           </div>
         </div>

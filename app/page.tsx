@@ -460,6 +460,18 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {/* Culture Map: an editorial bridge from travel planning to the thinkers */}
+      <section aria-labelledby="home-culture-atlas" className="mx-auto max-w-5xl px-4 pb-4">
+        <Link href="/china-culture-map" className="group grid gap-5 rounded-2xl border border-[#c5b59c] bg-[#f3e6d2] p-5 text-[#1e3b32] transition-colors hover:bg-[#edddc4] focus-visible:outline focus-visible:outline-offset-4 sm:grid-cols-[1fr_auto] sm:items-center sm:p-7">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-widest text-[#91452f]">GoEast field guide · Free</p>
+            <h2 id="home-culture-atlas" className="mt-1 font-serif text-2xl sm:text-3xl">China through its thinkers</h2>
+            <p className="mt-2 max-w-lg text-sm leading-relaxed text-[#40544a]">See a different side of the Summer Palace, Shanghai Museum and three more cities. Choose a stop and find out what to look for.</p>
+          </div>
+          <span className="inline-flex min-h-11 items-center gap-2 justify-self-start rounded-lg bg-[#1e3b32] px-4 py-2 text-sm font-semibold text-[#fff5e5] group-hover:bg-[#315747]">Open the culture map <span aria-hidden="true">→</span></span>
+        </Link>
+      </section>
+
       {/* Journey Timeline */}
       <section id="journey" className="max-w-4xl mx-auto px-4 py-16">
         <h2 className="font-serif text-2xl font-bold text-ink mb-2">The Journey</h2>
@@ -480,7 +492,7 @@ export default async function HomePage() {
           <span className="text-sm text-warm/70">横跨三千年的十一位思想家</span>
         </p>
         <Link href="/china-culture-map" className="mb-6 flex w-fit min-h-11 items-center rounded-lg border border-[#cbbba4] bg-[#f4e9d8] px-4 py-2 text-sm font-bold text-[#26473d] hover:bg-[#efe0cb]">
-          Going to China? Open the Culture Map →
+          See where these thinkers fit your trip →
         </Link>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
           {journeys
