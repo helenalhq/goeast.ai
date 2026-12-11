@@ -1,3 +1,7 @@
+import { headers } from "next/headers";
+import { hotelPublicEntryOpen } from "@/lib/hotel-checkout.mjs";
+import { itineraryDiscoveryOpen } from "@/lib/itinerary-preview/discovery";
+import TravelServiceChoices from "@/components/TravelServiceChoices";
 import ArrivalGuideFeature from "@/components/ArrivalGuideFeature";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -6,9 +10,9 @@ import FAQ from "@/components/FAQ";
 import { generateFAQs, generateFAQJsonLd } from "@/lib/faq-templates";
 
 export const metadata: Metadata = {
-  title: "China Travel Guide for Foreigners (2026) | GoEast.ai",
+  title: "China Travel Guide for First-Time Visitors | GoEast",
   description:
-    "A practical China travel guide for foreigners: payments, transport, hospitals, eSIM, translation apps, and daily life. Bilingual English-Chinese.",
+    "Plan your first China trip: airport transfers, high-speed rail, choosing a hotel, Alipay and eSIM. See worked examples before deciding what to book.",
   alternates: {
     canonical: "/china-travel-guide",
     languages: {
@@ -17,7 +21,7 @@ export const metadata: Metadata = {
     },
   },
   openGraph: {
-    title: "China Travel Guide for Foreigners (2026) | GoEast.ai",
+    title: "China Travel Guide for First-Time Visitors | GoEast",
     description:
       "Practical guides for payments, transport, hospitals, eSIM, and translation in China.",
     type: "website",
@@ -58,7 +62,9 @@ const clusters = [
   },
 ];
 
-export default function ChinaTravelGuidePage() {
+export default async function ChinaTravelGuidePage() {
+  const host = (await headers()).get("host");
+  const available = { arrival: host === "www.goeast.ai" && process.env.VERCEL_ENV === "production", hotel: hotelPublicEntryOpen(host), itinerary: host === "www.goeast.ai" && itineraryDiscoveryOpen() };
   const faqs = generateFAQs({ type: "china_travel_guide" });
 
   return (
@@ -90,6 +96,10 @@ export default function ChinaTravelGuidePage() {
       </section>
 
       <ArrivalGuideFeature />
+
+      <div className="mx-auto max-w-6xl px-4 pt-8 sm:px-6">
+        <TravelServiceChoices source="travel_guide" available={available} />
+      </div>
 
       {/* Before-you-go checklist */}
       <section className="max-w-4xl mx-auto px-4 py-12">

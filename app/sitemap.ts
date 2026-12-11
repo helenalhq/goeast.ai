@@ -10,6 +10,8 @@ import { getAllStars, getAllPalaces } from "@/lib/ziwei-data";
 import { getAllCombinations } from "@/lib/ziwei-combinations";
 import { getAllPatterns } from "@/lib/ziwei-patterns";
 import { ARRIVAL_HUB, ARRIVAL_REVIEWED, SHANGHAI_SAMPLE, arrivalCities, cityArrivalPath } from "@/lib/arrival-guides";
+import { ITINERARY_PATH, itineraryDiscoveryOpen } from "@/lib/itinerary-preview/discovery";
+import { HOTEL_SAMPLE_PATH } from "@/lib/travel-service-discovery";
 import fs from "fs";
 import path from "path";
 
@@ -115,13 +117,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
     const insight = getInsightBySlug(slug);
     return {
       url: `${baseUrl}/insights/${slug}`,
-      lastModified: getContentDate(slug, "insights", insight?.published_at),
+      lastModified: getContentDate(slug, "insights", insight?.updated_at || insight?.published_at),
       changeFrequency: "monthly" as const,
       priority: 0.7,
     };
   });
 
   return [
+    ...(itineraryDiscoveryOpen() ? [{ url: baseUrl + ITINERARY_PATH, lastModified: new Date("2026-12-11") }] : []),
+    ...(process.env.VERCEL_ENV === "production" ? [{ url: baseUrl + HOTEL_SAMPLE_PATH, lastModified: new Date("2026-12-11") }] : []),
     ...[ARRIVAL_HUB, SHANGHAI_SAMPLE, ...arrivalCities.map(city => cityArrivalPath(city.slug))].map(route => ({
       url: baseUrl + route,
       lastModified: new Date(ARRIVAL_REVIEWED),
@@ -223,7 +227,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${baseUrl}/china-travel-guide`,
-      lastModified: new Date(),
+      lastModified: new Date("2026-12-11"),
       changeFrequency: "weekly",
       priority: 0.8,
     },

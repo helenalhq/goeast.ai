@@ -44,7 +44,8 @@ export type AnalyticsEvent =
   | "checkout_started"
   | "arrival_home_offer_clicked"
   | "arrival_order_start_clicked"
-  | "arrival_trip_submitted";
+  | "arrival_trip_submitted"
+  | "travel_service_link_clicked";
 
 type AnalyticsData = Record<string, string | number | boolean>;
 

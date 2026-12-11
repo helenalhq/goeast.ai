@@ -1,13 +1,14 @@
 ---
 slug: china-high-speed-rail-12306-guide
-title: "China High-Speed Rail for Foreigners (2026): 12306 Booking and Travel Workflow"
+title: "How to Book China High-Speed Rail on 12306 as a Foreigner"
 title_zh: "外国人中国高铁指南（2026）：12306 购票与乘车流程"
 philosopher_slug: null
 concept_slugs: []
 published_at: 2026-07-01
+updated_at: 2026-12-11
 takeaways:
-  - High-speed rail is the best intercity transport option for foreigners in China.
-  - Book early during peak periods and keep alternative trains ready.
+  - Foreign travelers can book China trains on 12306 using a valid passport. Tickets usually go on sale 15 calendar days ahead, including the travel date.
+  - Check the release time for your exact departure station, and keep a backup train or travel date.
   - Arrive early at large stations; security and internal walking take longer than expected.
   - Keep train number, departure time, and destination saved offline for easy access.
 faqs:
@@ -39,9 +40,17 @@ how_to:
       text: "Screenshot the train number, departure time, and seat class before leaving Wi-Fi."
 ---
 
-# China High-Speed Rail for Foreigners (2026): 12306 Booking and Travel Workflow
+# How to Book China High-Speed Rail on 12306 as a Foreigner
 
-China's high-speed rail network is one of the best ways to travel between cities. For foreigners, most friction comes from ticket workflow and station process, not the train ride itself.
+Use [China Railway’s official 12306 English website](https://www.12306.cn/en/) to search for trains. Foreign travelers can use eligible valid passports under [12306’s real-name ticketing rules](https://www.12306.cn/en/faq.html). Enter your name as it appears on the passport, and bring the same original document used to book.
+
+## When do China train tickets go on sale?
+
+The [usual presale window is 15 calendar days, including the travel date](https://help.12306.cn/cms/answer/h5/001531826595438842083440b580b2e0). So for a January 2 trip, the ordinary sale date is December 19, not December 18. Tickets don’t all release at midnight: [look up the release time for your departure station](https://www.12306.cn/index/view/infos/sale_time.html) in China time. Holiday, timetable and local adjustments can change the actual release.
+
+## Traveling on or after December 28, 2026?
+
+China Railway [announced a timetable and train-number change from December 28](https://www2.xinhuanet.com/fortune/20261209/28ae8113f2f440efb4aa8d5c58dd18ab/c.html), with tickets under the new timetable scheduled to go on sale in stages from December 14. That does not mean every January departure opens on December 14. Search by **travel date and both exact stations**, not just an old train number. If you’ve already booked, check your current 12306 booking before changing plans.
 
 ## Why this matters
 
@@ -83,7 +92,7 @@ Large stations require longer internal walking time than expected.
 Keep train number, departure time, and destination in offline notes.
 
 ### 4. Weak transfer planning
-For same-day transfers, add conservative time buffer.
+Leave time for both stations and every leg of the transfer, not just the train itself. For example, **Shanghai Hongqiao railway station and Shanghai Pudong Airport are different destinations**. If your plan ends in a morning flight from Pudong, compare a same-day rail connection with returning to Shanghai the prior evening. Check airport check-in and the full door-to-terminal journey, including the transfer between Hongqiao and Pudong; the [Shanghai Airport Link Line](https://www.shairport.com/ensh/syt/index.html) timetable shows only that railway leg.
 
 ## Practical optimization tips
 
@@ -93,7 +102,9 @@ For same-day transfers, add conservative time buffer.
 
 ## Final recommendation
 
-Treat high-speed rail as a system: booking, identity consistency, station timing, and transfer planning. That process mindset prevents almost all avoidable failures.
+Before you lock in a nonrefundable hotel or onward flight, check that your intended train runs on that date from the station you can actually reach, and identify a backup if your first choice sells out.
+
+Sources checked December 11, 2026. Confirm your own travel date, boarding station, train number and baggage needs before you pay.
 
 ## Related guides
 

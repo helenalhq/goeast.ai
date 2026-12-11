@@ -1,4 +1,5 @@
 import { itineraryLiveContext } from "@/lib/itinerary-preview/live-runtime";
+import { ITINERARY_EXAMPLE, ITINERARY_PATH } from "@/lib/itinerary-preview/discovery";
 import { itineraryLiveOrigin } from "@/lib/itinerary-preview/live-settings.mjs";
 import { ARRIVAL_HUB, SHANGHAI_SAMPLE } from "@/lib/arrival-guides";
 import { arrivalFiveCityVisible, arrivalPublicOrderingOpen } from "@/lib/arrival-orders-runtime";
@@ -227,7 +228,10 @@ export default async function HomePage() {
             <h2 id="home-itinerary-title" className="font-serif text-lg font-bold text-ink">Already have a China itinerary?</h2>
             <p className="mt-1 text-sm text-warm">Get your route revised around booked flights, real transfers, and what to book next. US$19.90 per trip.</p>
           </div>
-          <Link href="/china-travel-cards/itinerary" className="inline-flex min-h-11 items-center rounded-lg bg-teal-800 px-4 text-sm font-semibold text-white hover:bg-teal-900">Review my itinerary <span aria-hidden="true" className="ml-2">→</span></Link>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Link href={ITINERARY_PATH} className="inline-flex min-h-11 items-center rounded-lg bg-teal-800 px-4 text-sm font-semibold text-white hover:bg-teal-900">Review my itinerary <span aria-hidden="true" className="ml-2">→</span></Link>
+            <Link href={ITINERARY_EXAMPLE} className="inline-flex min-h-11 items-center rounded-lg px-1 text-sm font-semibold text-teal-950 underline underline-offset-4">See an itinerary example</Link>
+          </div>
         </div>
       </section>}
       <section aria-labelledby="home-readings-title" className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">

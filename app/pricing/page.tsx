@@ -1,3 +1,6 @@
+import { hotelPublicEntryOpen } from "@/lib/hotel-checkout.mjs";
+import { itineraryDiscoveryOpen } from "@/lib/itinerary-preview/discovery";
+import TravelServiceChoices from "@/components/TravelServiceChoices";
 import { arrivalFiveCityVisible, arrivalPublicOrderingOpen } from "@/lib/arrival-orders-runtime";
 import { headers } from "next/headers";
 import type { Metadata } from "next";
@@ -22,12 +25,13 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Pricing — GoEast.ai",
   description:
-    "Compare GoEast.ai pricing: free airport guides, an arrival report priced at US$12.90 per trip for eligible trips, and separate philosophy plans.",
+    "See GoEast pricing for personalized China arrival, hotel comparison and itinerary review reports. Free examples and separate philosophy plans.",
   alternates: { canonical: "/pricing" },
 };
 
 export default async function PricingPage() {
-  const orderingOpen=await arrivalPublicOrderingOpen((await headers()).get("host"));
+  const host=(await headers()).get("host");
+  const orderingOpen=await arrivalPublicOrderingOpen(host);
   const config = getSiteConfig();
   const fiveCity = arrivalFiveCityVisible();
 
@@ -68,6 +72,8 @@ export default async function PricingPage() {
       </div>
 
       <ArrivalOfferCard placement="pricing" fiveCity={fiveCity} orderingClosed={!orderingOpen} />
+
+      <TravelServiceChoices source="pricing" available={{ hotel: hotelPublicEntryOpen(host), itinerary: host === "www.goeast.ai" && itineraryDiscoveryOpen() }} />
 
       <h2 className="mb-5 text-2xl font-bold text-ink">Chinese philosophy plans</h2>
       <div className="grid md:grid-cols-2 gap-6 mb-12">

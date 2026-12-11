@@ -1,3 +1,6 @@
+import { hotelPublicEntryOpen } from "@/lib/hotel-checkout.mjs";
+import { itineraryDiscoveryOpen } from "@/lib/itinerary-preview/discovery";
+import { travelServiceDiscoveryLines } from "@/lib/travel-service-discovery";
 import { arrivalDiscoveryLinks } from "@/lib/arrival-guides";
 import { NextResponse } from "next/server";
 import { CATEGORIES, SCHOOLS } from "@/lib/types";
@@ -9,7 +12,13 @@ import fs from "fs";
 import path from "path";
 import matter from "gray-matter";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const host = request.headers.get("host");
+  const travelChoices = travelServiceDiscoveryLines({
+    arrival: host === "www.goeast.ai" && process.env.VERCEL_ENV === "production",
+    hotel: hotelPublicEntryOpen(host),
+    itinerary: host === "www.goeast.ai" && itineraryDiscoveryOpen(),
+  });
   const skillsDir = path.join(process.cwd(), "content/skills");
   const journeysDir = path.join(process.cwd(), "content/journeys");
 
@@ -21,7 +30,7 @@ export async function GET() {
     "",
   ];
 
-  sections.push("## China Airport Arrivals", "", ...arrivalDiscoveryLinks(), "");
+  sections.push("## China Airport Arrivals", "", ...arrivalDiscoveryLinks(), "", "## Personalized travel reports", "", ...travelChoices, "");
 
   // Skills section
   sections.push("## AI Skills\n");

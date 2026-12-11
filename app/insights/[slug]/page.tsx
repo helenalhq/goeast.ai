@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { ITINERARY_EXAMPLE, itineraryDiscoveryOpen } from "@/lib/itinerary-preview/discovery";
 import { getInsightWithHtml, getInsightSlugs, getInsightBySlug } from "@/lib/insights";
 import { PHILOSOPHER_SLUGS } from "@/lib/types";
 import OracleCta from "@/components/OracleCta";
@@ -174,6 +175,15 @@ export default async function InsightDetailPage({
 
         {/* Content */}
         <div className="prose prose-warm max-w-none mb-10" dangerouslySetInnerHTML={{ __html: insight.content }} />
+
+        {slug === "china-high-speed-rail-12306-guide" && itineraryDiscoveryOpen() && (
+          <aside className="mb-10 rounded-lg border border-teal-200 bg-teal-50 p-5 text-sm leading-relaxed text-teal-950">
+            Not sure your train stations, connections and fixed bookings fit together?{" "}
+            <Link className="font-semibold underline underline-offset-4" href={ITINERARY_EXAMPLE}>
+              See how we revise a sample China itinerary
+            </Link>.
+          </aside>
+        )}
 
         {/* In-article consultation CTA — only on high-traffic philosophy articles */}
         {(insight.slug === "confucius-leadership" || insight.slug === "taoism-vs-confucianism") && (
