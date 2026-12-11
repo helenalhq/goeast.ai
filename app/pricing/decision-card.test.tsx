@@ -5,6 +5,10 @@ import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 import PricingPage from "./page";
 import {isWorkDecisionEntry} from "@/lib/decision-report-entry";
 
+// Pricing is an async Server Component. Pass a real-looking request header
+// with a deterministic arrival boundary; no network or real checkout here.
+vi.mock("next/headers",()=>({headers:async()=>new Headers({host:"www.goeast.ai"})}));
+vi.mock("@/lib/arrival-orders-runtime",()=>({arrivalFiveCityVisible:()=>true,arrivalPublicOrderingOpen:async()=>false}));
 vi.mock("./pricing-client",()=>({default:({children}:{children:React.ReactNode})=><div>{children}</div>}));
 vi.mock("./example-viewed",()=>({default:()=>null}));
 vi.mock("@/components/TryIChingLink",()=>({default:()=>null}));
@@ -32,8 +36,8 @@ beforeEach(()=>{
 afterEach(()=>{cleanup();vi.unstubAllEnvs();vi.unstubAllGlobals();});
 
 describe("pricing: distinct public P1 report",()=>{
-  it("shows the one-time report price and exact CTA separately from unchanged Free and Pro",()=>{
-    render(<PricingPage />);
+  it("shows the one-time report price and exact CTA separately from unchanged Free and Pro",async()=>{
+    render(await PricingPage());
     const arrival=screen.getByRole("region",{name:"China Arrival Check"});
     const philosophy=screen.getByRole("heading",{name:"Chinese philosophy plans"});
     expect(arrival.compareDocumentPosition(philosophy)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -48,9 +52,9 @@ describe("pricing: distinct public P1 report",()=>{
   it.each([["DECISION_REPORT_LIVE_PHASE","canary"],["VERCEL_ENV","preview"],["DECISION_REPORT_LIVE_CHECKOUT_ENABLED",undefined],
     ["DECISION_REPORT_LIVE_PUBLIC_ENABLED",undefined],["DECISION_REPORT_LIVE_CALLBACK_DATABASE_URL",undefined],
     ["DECISION_REPORT_LIVE_MODEL_BUDGET_ACK",undefined],["VERCEL_GIT_COMMIT_REF","develop"]])(
-      "hides the report while %s is not production public checkout", (key,value)=>{
+      "hides the report while %s is not production public checkout", async(key,value)=>{
         vi.stubEnv(key,value);
-        render(<PricingPage />);
+        render(await PricingPage());
         expect(screen.queryByRole("region",{name:"Career Decision Report"})).toBeNull();
         expect(screen.getByRole("heading",{name:"GoEast.ai Pro"})).toBeTruthy();
       });

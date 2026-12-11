@@ -51,51 +51,64 @@ export default function Header() {
           GoEast<span className="text-china-red">.ai</span>
         </Link>
         <div className="flex items-center gap-2 sm:gap-5 text-sm">
-          <Link
-            href="/philosophers"
-            className="text-warm hover:text-china-red transition-colors hidden md:inline-block"
-          >
-            Philosophers
-          </Link>
-          <Link
-            href="/iching"
-            className={`text-warm hover:text-china-red transition-colors ${isHome ? "hidden sm:inline-block" : ""}`}
-          >
-            I Ching
-          </Link>
-          <Link
-            href="/ziwei"
-            className={`text-warm hover:text-china-red transition-colors ${isHome ? "hidden sm:inline-block" : ""}`}
-          >
-            Zi Wei
-          </Link>
-          <Link
-            href="/glossary"
-            className="text-warm hover:text-china-red transition-colors hidden lg:inline-block"
-          >
-            Glossary
-          </Link>
-          <Link
-            href="/insights"
-            className="text-warm hover:text-china-red transition-colors hidden sm:inline-block"
-          >
-            Insights
-          </Link>
-          <Link
-            href="/skills"
-            className="text-warm hover:text-china-red transition-colors hidden lg:inline-block"
-          >
-            Skills
-          </Link>
-          <Link
-            href="/about"
-            className="text-warm hover:text-china-red transition-colors hidden lg:inline-block"
-          >
-            About
-          </Link>
+          {isHome ? (
+            <>
+              <Link href="#arrival-home-guides" className="hidden text-warm transition-colors hover:text-china-red sm:inline-flex">
+                Travel guides
+              </Link>
+              <Link href="/philosophers" className="hidden text-warm transition-colors hover:text-china-red md:inline-flex">
+                Culture &amp; philosophy
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/philosophers"
+                className="text-warm hover:text-china-red transition-colors hidden md:inline-block"
+              >
+                Philosophers
+              </Link>
+              <Link
+                href="/iching"
+                className="text-warm hover:text-china-red transition-colors"
+              >
+                I Ching
+              </Link>
+              <Link
+                href="/ziwei"
+                className="text-warm hover:text-china-red transition-colors"
+              >
+                Zi Wei
+              </Link>
+              <Link
+                href="/glossary"
+                className="text-warm hover:text-china-red transition-colors hidden lg:inline-block"
+              >
+                Glossary
+              </Link>
+              <Link
+                href="/insights"
+                className="text-warm hover:text-china-red transition-colors hidden sm:inline-block"
+              >
+                Insights
+              </Link>
+              <Link
+                href="/skills"
+                className="text-warm hover:text-china-red transition-colors hidden lg:inline-block"
+              >
+                Skills
+              </Link>
+              <Link
+                href="/about"
+                className="text-warm hover:text-china-red transition-colors hidden lg:inline-block"
+              >
+                About
+              </Link>
+            </>
+          )}
           <Link
             href="/pricing"
-            className="text-warm hover:text-china-red transition-colors"
+            className={`text-warm hover:text-china-red transition-colors ${isHome ? "hidden min-[400px]:inline-block" : ""}`}
           >
             Pricing
           </Link>
@@ -138,13 +151,23 @@ export default function Header() {
               >
                 Sign In
               </Link>
-              <Link
-                href="/submit"
-                className="bg-china-red text-white px-4 py-1.5 rounded-sm text-sm hover:bg-china-red/90 transition-colors"
-              >
-                Submit
-              </Link>
+              {!isHome && (
+                <Link
+                  href="/submit"
+                  className="bg-china-red text-white px-4 py-1.5 rounded-sm text-sm hover:bg-china-red/90 transition-colors"
+                >
+                  Submit
+                </Link>
+              )}
             </>
+          )}
+          {isHome && (
+            <Link
+              href="#airport-arrival"
+              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-md bg-[#155548] px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#103d34] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#155548]"
+            >
+              Trip services
+            </Link>
           )}
         </div>
       </nav>

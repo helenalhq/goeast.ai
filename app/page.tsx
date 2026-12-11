@@ -103,7 +103,7 @@ export default async function HomePage() {
 
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <FAQ items={faqs} jsonLd={generateFAQJsonLd(faqs)} />
-        <section id="journey" aria-labelledby="home-culture-library" className="mt-7 scroll-mt-6 border-t border-sand pt-5 pb-8">
+        <section id="journey" aria-labelledby="home-culture-library" className="mt-7 scroll-mt-20 border-t border-sand pt-5 pb-8">
           <h2 id="home-culture-library" className="font-serif text-lg font-bold text-ink">More to explore</h2>
           <ul className="mt-1 flex flex-wrap gap-x-5">
             {cultureLinks.map(([href, label]) => <li key={href}><Link href={href} className="inline-flex min-h-11 items-center rounded text-sm font-medium text-[#405b4b] underline underline-offset-4 hover:text-[#155548] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#155548]">{label}</Link></li>)}

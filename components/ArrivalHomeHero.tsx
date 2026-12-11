@@ -42,7 +42,7 @@ export default function ArrivalHomeHero({ fiveCity = false, orderingClosed = fal
   const showItinerary = itineraryOrderingOpen || preview;
   return (
     <>
-      <section id="airport-arrival" aria-labelledby="arrival-home-title" className="border-b border-[#2d584f] bg-[#122f2b] bg-[radial-gradient(ellipse_at_top_right,#285849_0%,transparent_65%)] text-white">
+      <section id="airport-arrival" aria-labelledby="arrival-home-title" className="scroll-mt-20 border-b border-[#2d584f] bg-[#122f2b] bg-[radial-gradient(ellipse_at_top_right,#285849_0%,transparent_65%)] text-white">
         <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-1 sm:mb-6">
             <div>
@@ -94,7 +94,7 @@ export default function ArrivalHomeHero({ fiveCity = false, orderingClosed = fal
         </div>
       </section>
 
-      <section id="arrival-home-guides" aria-labelledby="free-travel-guides-title" className="mx-auto max-w-6xl scroll-mt-6 px-4 pt-7 sm:px-6 sm:pt-9">
+      <section id="arrival-home-guides" aria-labelledby="free-travel-guides-title" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-7 sm:px-6 sm:pt-9">
         <div className="rounded-2xl border border-[#ded7c7] bg-white p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-x-6">
             <div>
