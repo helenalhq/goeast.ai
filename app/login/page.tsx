@@ -4,6 +4,7 @@ import { useState, Suspense, useEffect, useRef, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { sanitizeNextPath } from "@/lib/auth-redirect";
 import { logEvent } from "@/lib/analytics";
+import { travelSignInService } from "@/lib/travel-journey";
 import { useRouter, useSearchParams } from "next/navigation";
 
 type AuthMode = "login" | "signup" | "email-otp";
@@ -17,7 +18,7 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = sanitizeNextPath(searchParams.get("next"));
-  const isArrivalOrder = next.split(/[?#]/, 1)[0] === "/shanghai-arrival-check/order";
+  const travelService = travelSignInService(next);
   const authError = searchParams.get("error") === "auth";
 
   const [mode, setMode] = useState<AuthMode>("login");
@@ -186,15 +187,15 @@ function LoginForm() {
           className="text-2xl font-bold text-ink text-center mb-2"
           style={{ fontFamily: "Georgia, serif" }}
         >
-          {isArrivalOrder ? "Continue to GoEast Arrival Check" : mode === "login" ? "Welcome Back" : mode === "signup" ? "Create Account" : "Sign in with Email"}
+          {travelService ? `Continue to ${travelService}` : mode === "login" ? "Welcome Back" : mode === "signup" ? "Create Account" : "Sign in with Email"}
         </h1>
         <p className="text-warm text-sm text-center mb-8">
-          {isArrivalOrder
+          {travelService
             ? mode === "email-otp"
-              ? "We’ll send you a one-time verification code to continue to your arrival plan."
+              ? "We’ll send you a one-time verification code. After you sign in, we’ll take you back to this travel service."
               : mode === "signup"
-                ? "Create an account to submit your trip and check your quote. There’s no charge to submit."
-                : "Sign in to submit your trip or view your quote. There’s no charge to submit."
+                ? "Create an account to continue to your travel request. There’s no charge to submit."
+                : "Sign in to start or reopen your travel request. Nothing is charged at sign-in, and there’s no charge to submit."
             : mode === "login"
               ? "Sign in to access your oracle consultations"
               : mode === "signup"

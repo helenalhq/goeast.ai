@@ -40,6 +40,7 @@ export default async function ItineraryPage({searchParams}:PageProps){
    <p className="mt-4 text-lg leading-relaxed text-slate-600">Send us the route you have in mind. We’ll check the connections, protect what’s already booked, and tell you what to book next.</p>
    {live&&<p className="mt-4 font-semibold text-teal-900">{live.intakeOpen?"US$19.90 per trip · Submit first, pay only after you accept a reviewed offer.":"New requests are not open. If you already submitted a trip, you can still check it here."}</p>}
   </header>
+  <div id="start-itinerary-review" className="scroll-mt-24">
   {signedIn?<ItineraryRequest initialId={id} providerTest={providerTest} live={Boolean(live)} intakeOpen={preview||Boolean(live?.intakeOpen)}/>:
    <section className="max-w-md rounded-2xl border border-slate-200 p-6">
     <h2 className="text-xl font-semibold">{preview?"Sign in to the test account":"Sign in to your GoEast account"}</h2>
@@ -49,7 +50,8 @@ export default async function ItineraryPage({searchParams}:PageProps){
      {showExample&&<a href="#example" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-900 underline underline-offset-4">See an itinerary example</a>}
     </div>
    </section>}
-  {showExample&&<ItineraryExample/>}
+  </div>
+  {showExample&&<ItineraryExample showNext={Boolean(live?.intakeOpen)}/>}
   {live&&<footer className="mt-8 flex flex-wrap gap-4 text-sm underline"><Link href="/terms#china-itinerary-review">Terms and refund policy</Link><Link href="/privacy">Privacy</Link><Link href="/contact">Get help</Link></footer>}
  </main>;
 }

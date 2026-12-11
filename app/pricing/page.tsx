@@ -1,14 +1,13 @@
 import { hotelPublicEntryOpen } from "@/lib/hotel-checkout.mjs";
 import { itineraryDiscoveryOpen } from "@/lib/itinerary-preview/discovery";
 import TravelServiceChoices from "@/components/TravelServiceChoices";
-import { arrivalFiveCityVisible, arrivalPublicOrderingOpen } from "@/lib/arrival-orders-runtime";
+import { arrivalPublicOrderingOpen } from "@/lib/arrival-orders-runtime";
 import { headers } from "next/headers";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getSiteConfig } from "@/lib/config";
 import { decisionReportPublicCheckoutConfigured } from "@/lib/decision-report-availability";
 import { WORK_DECISION_ENTRY } from "@/lib/decision-report-entry";
-import ArrivalOfferCard from "@/components/ArrivalOfferCard";
 import JsonLd from "@/components/JsonLd";
 import TryIChingLink from "@/components/TryIChingLink";
 import PricingClient from "./pricing-client";
@@ -33,7 +32,6 @@ export default async function PricingPage() {
   const host=(await headers()).get("host");
   const orderingOpen=await arrivalPublicOrderingOpen(host);
   const config = getSiteConfig();
-  const fiveCity = arrivalFiveCityVisible();
 
   const freeFeatures = [
     "3 AI Oracle consultations per day",
@@ -58,7 +56,7 @@ export default async function PricingPage() {
           name: "Pricing",
           url: "https://www.goeast.ai/pricing",
           description:
-            orderingOpen?"Free airport guides and a US$12.90 arrival report for eligible trips.":"Free airport guides and sample arrival reports. Paid arrival orders are not open.",
+            "Compare one-time China travel reports for airport transfers, hotel choices and itinerary reviews. Philosophy subscriptions are separate.",
         }}
       />
 
@@ -67,15 +65,17 @@ export default async function PricingPage() {
           Simple, transparent pricing
         </h1>
         <p className="text-warm max-w-xl mx-auto">
-          {orderingOpen?"The airport guides for five cities are free. Check whether your trip qualifies for a personalized report before paying.":"The airport guides for five cities are free. The personalized report is not available to order."}
+          Travel reports are one-time purchases. Philosophy readings and membership plans are separate.
         </p>
       </div>
 
-      <ArrivalOfferCard placement="pricing" fiveCity={fiveCity} orderingClosed={!orderingOpen} />
+      <nav aria-label="Pricing categories" className="mb-5 flex flex-wrap gap-x-5 border-b border-sand text-sm font-semibold text-teal-950">
+        <Link href="#travel-services" className="inline-flex min-h-11 items-center underline underline-offset-4">Travel reports</Link>
+        <Link href="#philosophy-plans" className="inline-flex min-h-11 items-center underline underline-offset-4">Philosophy plans and readings</Link>
+      </nav>
+      <TravelServiceChoices source="pricing" preview={process.env.VERCEL_ENV === "preview"} available={{ arrival: orderingOpen, hotel: hotelPublicEntryOpen(host), itinerary: host === "www.goeast.ai" && itineraryDiscoveryOpen() }} />
 
-      <TravelServiceChoices source="pricing" available={{ hotel: hotelPublicEntryOpen(host), itinerary: host === "www.goeast.ai" && itineraryDiscoveryOpen() }} />
-
-      <h2 className="mb-5 text-2xl font-bold text-ink">Chinese philosophy plans</h2>
+      <h2 id="philosophy-plans" className="mb-5 scroll-mt-24 border-t border-sand pt-6 text-2xl font-bold text-ink">Chinese philosophy plans</h2>
       <div className="grid md:grid-cols-2 gap-6 mb-12">
         {/* Free tier */}
         <div className="rounded-xl border border-sand bg-white p-8">

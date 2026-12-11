@@ -3,11 +3,15 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { isTravelNavigation, TRIP_SERVICES_HREF } from "@/lib/travel-journey";
 import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
 
 export default function Header() {
-  const isHome = usePathname() === "/";
+  const pathname = usePathname();
+  const isHome = pathname === "/";
+  const isTravel = isTravelNavigation(pathname);
+  const tripServicesHref = isHome ? "#airport-arrival" : pathname === "/pricing" ? "#travel-services" : TRIP_SERVICES_HREF;
   const [user, setUser] = useState<User | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -51,9 +55,9 @@ export default function Header() {
           GoEast<span className="text-china-red">.ai</span>
         </Link>
         <div className="flex items-center gap-2 sm:gap-5 text-sm">
-          {isHome ? (
+          {isTravel ? (
             <>
-              <Link href="#arrival-home-guides" className="hidden text-warm transition-colors hover:text-china-red sm:inline-flex">
+              <Link href={isHome ? "#arrival-home-guides" : "/china-travel-guide"} className="hidden text-warm transition-colors hover:text-china-red sm:inline-flex">
                 Travel guides
               </Link>
               <Link href="/philosophers" className="hidden text-warm transition-colors hover:text-china-red md:inline-flex">
@@ -106,12 +110,14 @@ export default function Header() {
               </Link>
             </>
           )}
-          <Link
-            href="/pricing"
-            className={`text-warm hover:text-china-red transition-colors ${isHome ? "hidden min-[400px]:inline-block" : ""}`}
-          >
-            Pricing
-          </Link>
+          {(!isTravel || isHome) && (
+            <Link
+              href="/pricing"
+              className={`text-warm hover:text-china-red transition-colors ${isHome ? "hidden min-[400px]:inline-block" : ""}`}
+            >
+              Pricing
+            </Link>
+          )}
 
           {user ? (
             <div className="relative" ref={menuRef}>
@@ -151,7 +157,7 @@ export default function Header() {
               >
                 Sign In
               </Link>
-              {!isHome && (
+              {!isTravel && (
                 <Link
                   href="/submit"
                   className="bg-china-red text-white px-4 py-1.5 rounded-sm text-sm hover:bg-china-red/90 transition-colors"
@@ -161,9 +167,9 @@ export default function Header() {
               )}
             </>
           )}
-          {isHome && (
+          {isTravel && (
             <Link
-              href="#airport-arrival"
+              href={tripServicesHref}
               className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-md bg-[#155548] px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#103d34] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#155548]"
             >
               Trip services

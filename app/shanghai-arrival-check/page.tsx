@@ -44,7 +44,7 @@ export default async function ArrivalPage() {
             </div>
             <aside className="self-center rounded-2xl border border-[#c8e7de] bg-[#f4faf8] p-5 text-[#102e35] sm:p-6" aria-labelledby="examples">
               <p className={styles.kicker}>TWO FICTIONAL SHANGHAI TRIPS</p>
-              <h2 id="examples" className="mt-1 text-2xl font-bold tracking-tight">Same hotel. Different plans.</h2>
+              <h2 id="examples" className="mt-1 scroll-mt-24 text-2xl font-bold tracking-tight">Same hotel. Different plans.</h2>
               <p className="mt-2 text-sm leading-relaxed text-[#425d63]">See how an afternoon arrival and a late-night flight change the advice. These samples illustrate the report format, not live travel guidance.</p>
               <div className="mt-4 grid gap-2.5">
                 <SampleTrigger scenario="late" className={styles.proofItem}><span className={styles.proofTime}>23:35 <small>T2</small></span><span><strong>Late-night arrival</strong><span className="block text-sm text-[#425d63]">Official taxi and offline backup</span></span></SampleTrigger>

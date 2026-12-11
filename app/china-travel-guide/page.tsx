@@ -112,7 +112,7 @@ export default async function ChinaTravelGuidePage() {
       <ArrivalGuideFeature />
 
       <div className="mx-auto max-w-6xl px-4 pt-8 sm:px-6">
-        <TravelServiceChoices source="travel_guide" available={available} />
+        <TravelServiceChoices source="travel_guide" available={available} preview={process.env.VERCEL_ENV === "preview"} />
         <nav aria-labelledby="booking-answers" className="mb-8 rounded-xl border border-sand bg-white p-5">
           <h2 id="booking-answers" className="font-serif text-xl font-bold text-ink">Three questions to answer before you book</h2>
           <ul className="mt-2 space-y-2 text-sm text-teal-900">

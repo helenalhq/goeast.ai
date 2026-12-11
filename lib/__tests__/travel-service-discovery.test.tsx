@@ -31,11 +31,12 @@ it("gives each planning need a clear price and public example, without a checkou
   expect(log).toHaveBeenCalledExactlyOnceWith("travel_service_link_clicked", {service:"hotel", source:"travel_guide", type:"sample"});
 });
 
-it("only links an open offer, and does not duplicate arrival pricing", () => {
+it("shows each available offer once and keeps closed services sample-only", () => {
   render(<TravelServiceChoices source="pricing" available={{ arrival: true, hotel: false, itinerary: false }} />);
-  expect(screen.getAllByRole("article")).toHaveLength(1);
+  expect(screen.getAllByRole("article")).toHaveLength(2);
+  expect(screen.getAllByText("US$12.90 per eligible trip · one-time")).toHaveLength(1);
   expect(screen.queryByRole("link", { name: "Compare my hotels" })).toBeNull();
-  expect(screen.getByRole("link", { name: "See a free example" }).getAttribute("href")).toBe("/china-travel-cards/hotel/sample");
+  expect(within(screen.getByRole("article", {name:"Hotel Decision Card"})).getByRole("link", { name: "See a free example" }).getAttribute("href")).toBe("/china-travel-cards/hotel/sample");
   expect(screen.queryByText("US$9.90 per comparison · one-time")).toBeNull();
 });
 

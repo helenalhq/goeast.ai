@@ -32,3 +32,20 @@ it("leaves non-homepage navigation and skill-submission links alone", () => {
   expect(nav.getByRole("link", { name: "I Ching" }).getAttribute("href")).toBe("/iching");
   expect(nav.queryByRole("link", { name: "Trip services" })).toBeNull();
 });
+
+it.each([
+  "/china-travel-guide",
+  "/china-arrival-guide/beijing",
+  "/china-culture-map",
+  "/insights/china-high-speed-rail-12306-guide",
+  "/china-travel-cards/hotel/sample",
+  "/china-travel-cards/itinerary",
+  "/pricing",
+])("keeps the travel services button where a visitor follows %s", (pathname) => {
+  context.pathname = pathname;
+  render(<Header />);
+  const nav = within(screen.getByRole("navigation"));
+  expect(nav.getByRole("link", { name: "Trip services" }).getAttribute("href"))
+    .toBe(pathname === "/pricing" ? "#travel-services" : "/pricing#travel-services");
+  expect(nav.queryByRole("link", { name: "Submit" })).toBeNull();
+});

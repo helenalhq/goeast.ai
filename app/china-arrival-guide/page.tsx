@@ -37,7 +37,7 @@ export default function ArrivalGuideHub() {
       <section className="rounded-2xl border border-sand bg-white p-6" aria-labelledby="before-flying">
         <h2 id="before-flying" className="text-2xl font-bold">What should I save before flying?</h2>
         <p className="mt-2 max-w-3xl leading-relaxed">Save your flight number, operating airline and airport code, plus your hotel’s exact Chinese address, branch and phone number. Screenshot them. Check the last usable connection after baggage claim, and identify a staffed transport option if your data or mobile payment fails.</p>
-        <p className="mt-4"><Link href={SHANGHAI_SAMPLE} className="font-semibold text-[#12564b] underline underline-offset-4">See a free Shanghai airport-to-hotel report sample</Link></p>
+        <p className="mt-4"><Link href={SHANGHAI_SAMPLE + "#examples"} className="font-semibold text-[#12564b] underline underline-offset-4">See a free Shanghai airport-to-hotel report sample</Link></p>
         <p className="mt-2 text-sm text-ink/75">These guides are free. The Shanghai sample shows a separate personalized report; this guide does not take bookings or payments.</p>
       </section>
     </div>

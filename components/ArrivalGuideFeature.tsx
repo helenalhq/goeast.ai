@@ -15,7 +15,7 @@ export default function ArrivalGuideFeature() {
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3 md:flex-col md:items-start">
           <Link href={ARRIVAL_HUB} className="rounded-lg bg-[#12564b] px-4 py-3 text-sm font-bold text-white hover:bg-[#0b4037] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#12564b]">Find your airport guide →</Link>
-          <Link href={SHANGHAI_SAMPLE} className="py-2 text-sm font-semibold text-[#12564b] underline underline-offset-4">See a free report sample</Link>
+          <Link href={SHANGHAI_SAMPLE + "#examples"} className="py-2 text-sm font-semibold text-[#12564b] underline underline-offset-4">See a free report sample</Link>
         </div>
       </div>
     </section>

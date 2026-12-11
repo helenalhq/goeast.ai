@@ -4,6 +4,8 @@ import { headers } from "next/headers";
 import { hotelPublicEntryOpen } from "@/lib/hotel-checkout.mjs";
 import { HOTEL_SAMPLE_PATH } from "@/lib/travel-service-discovery";
 import HotelDecisionSample from "../../hotel-decision-sample";
+import TravelServiceLink from "@/components/TravelServiceLink";
+import { TRIP_SERVICES_HREF } from "@/lib/travel-journey";
 import styles from "../../travel-cards.module.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -25,9 +27,9 @@ export default async function HotelDecisionSamplePage() {
         <p>A worked Shanghai example with a clear pick, when the other hotel makes sense, and what to confirm before booking.</p>
         <p className={`mt-3 ${styles.note}`}>Free sample. No sign-in needed.{!orderingOpen && " New orders are not open."}</p>
         {orderingOpen && <Link className={`mr-3 mt-4 ${styles.primary}`} href="/china-travel-cards/hotel">Compare my hotels</Link>}
-        <Link className={`mt-4 ${styles.secondary}`} href="/#airport-arrival">Back to travel choices</Link>
+        <Link className={`mt-4 ${styles.secondary}`} href={TRIP_SERVICES_HREF}>Back to travel choices</Link>
       </header>
-      <section id="where-to-stay" className={styles.sample} aria-labelledby="where-to-stay-title">
+      <section id="where-to-stay" className={`scroll-mt-24 ${styles.sample}`} aria-labelledby="where-to-stay-title">
         <h2 id="where-to-stay-title">Should I stay in Xintiandi or near The Bund?</h2>
         <p><strong>Choose based on where you’ll spend most of your time.</strong> Xintiandi fits a trip centered on Fuxing Park, Sinan Mansions and Huaihai Road. A hotel near The Bund makes more sense if the waterfront is the main reason for the stay. If it’s just one evening, compare the travel for your other days before paying more for the waterfront location.</p>
         <h3>Three things to compare before you book</h3>
@@ -42,6 +44,13 @@ export default async function HotelDecisionSamplePage() {
         </p>
       </section>
       <HotelDecisionSample />
+      {orderingOpen && (
+        <section className={styles.sample} aria-labelledby="hotel-sample-next">
+          <h2 id="hotel-sample-next">Want to compare your own hotels?</h2>
+          <p>US$9.90 for one comparison. Sign in to send your two hotels and see the delivery time before you decide whether to pay.</p>
+          <TravelServiceLink href="/china-travel-cards/hotel" service="hotel" source="hotel_sample" type="offer" className={styles.primary}>Compare my hotels</TravelServiceLink>
+        </section>
+      )}
     </main>
   );
 }

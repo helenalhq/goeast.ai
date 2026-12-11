@@ -1,4 +1,6 @@
-export default function ItineraryExample() {
+import TravelServiceLink from "@/components/TravelServiceLink";
+
+export default function ItineraryExample({ showNext = false }: { showNext?: boolean } = {}) {
   return (
     <section id="example" aria-labelledby="example-title" className="mt-9 scroll-mt-24 rounded-2xl border border-teal-200 bg-teal-50/50 p-5 sm:p-7">
       <p className="text-sm font-semibold text-teal-900">Fictional example · Hangzhou to Shanghai</p>
@@ -26,6 +28,12 @@ export default function ItineraryExample() {
         {" · "}
         <a className="font-semibold text-teal-900 underline underline-offset-2" href="https://www.12306.cn/en/">China Railway 12306</a>.
       </p>
+      {showNext && (
+        <div className="mt-6 border-t border-teal-200 pt-4">
+          <p className="text-sm font-medium text-slate-800">Have a route in mind? It’s free to submit. If we can help, you’ll see what we can check and when we’ll deliver before you choose whether to pay US$19.90.</p>
+          <TravelServiceLink href="#start-itinerary-review" service="itinerary" source="itinerary_sample" type="offer" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900">Start my free itinerary submission</TravelServiceLink>
+        </div>
+      )}
     </section>
   );
 }
