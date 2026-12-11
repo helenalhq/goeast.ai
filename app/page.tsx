@@ -23,13 +23,13 @@ import { getAllStars, getAllPalaces } from "@/lib/ziwei-data";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "GoEast — China Airport Arrival Guides, I Ching & Zi Wei",
+  title: "China Travel Planning: Airports, Hotels & Itineraries | GoEast",
   description:
-    "Plan your airport-to-hotel transfer with free guides for Shanghai, Beijing, Guangzhou, Chongqing and Chengdu. See personalized arrival reports or explore I Ching and Zi Wei readings.",
+    "Plan a China trip with free airport and rail guides, hotel comparisons and itinerary examples. Get a personalized report when you need help before booking.",
   openGraph: {
-    title: "GoEast — China Airport Arrival Guides, I Ching & Zi Wei",
+    title: "China Travel Planning: Airports, Hotels & Itineraries | GoEast",
     description:
-      "Free airport arrival guides for five Chinese cities and personalized airport-to-hotel reports. I Ching and Zi Wei readings are also available.",
+      "Free China arrival, hotel and rail examples to help plan a trip. See personalized reports and reviews before you book.",
   },
   alternates: {
     canonical: "/",

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 export const ARRIVAL_HUB = "/china-arrival-guide";
 export const SHANGHAI_SAMPLE = "/china-arrival-check";
 export const ARRIVAL_REVIEWED = "2026-11-29";
+export const BEIJING_TRANSFER_REVIEWED = "2026-12-11";
 const SITE = "https://www.goeast.ai";
 const SHARE_IMAGE = "/images/china-arrival-share.png";
 type Airport = { code: string; name: string; chinese: string; option: string; source: string };

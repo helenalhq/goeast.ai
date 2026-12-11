@@ -64,7 +64,16 @@ export async function getInsightWithHtml(slug: string): Promise<Insight | null> 
     ? (await remark().use(remarkGfm).use(html).process(insight.content_zh)).toString()
     : undefined;
 
-  return { ...insight, content: processed.toString(), content_zh: processedZh };
+  const rendered = processed.toString();
+  // This editorial link target is on an existing public URL. Keep the
+  // markdown sanitizer enabled and attach only the fixed identifier.
+  const content = slug === "china-high-speed-rail-12306-guide"
+    ? rendered.replace(
+      "<h2>Can I take a train from Hangzhou on the morning of a Pudong flight?</h2>",
+      '<h2 id="hangzhou-pudong-flight">Can I take a train from Hangzhou on the morning of a Pudong flight?</h2>',
+    )
+    : rendered;
+  return { ...insight, content, content_zh: processedZh };
 }
 
 export function getAllInsights(): InsightMeta[] {

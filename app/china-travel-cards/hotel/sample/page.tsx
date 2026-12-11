@@ -9,8 +9,8 @@ import styles from "../../travel-cards.module.css";
 export async function generateMetadata(): Promise<Metadata> {
   const publicSample = (await headers()).get("host") === "www.goeast.ai" && process.env.VERCEL_ENV === "production";
   return {
-    title: "Andaz Xintiandi vs Hyatt on the Bund | Shanghai Hotel Comparison",
-    description: "Compare two Shanghai hotels for the same three-night trip. See when to choose Xintiandi or the Bund, what to check before booking, and the official sources.",
+    title: "Xintiandi vs The Bund: Where to Stay in Shanghai | GoEast",
+    description: "Choose between Xintiandi and The Bund for a first Shanghai trip. Compare Andaz Xintiandi and Hyatt on the Bund, with three practical checks before booking.",
     ...(publicSample ? { alternates: { canonical: HOTEL_SAMPLE_PATH } } : { robots: { index: false, follow: false } }),
   };
 }
@@ -27,6 +27,20 @@ export default async function HotelDecisionSamplePage() {
         {orderingOpen && <Link className={`mr-3 mt-4 ${styles.primary}`} href="/china-travel-cards/hotel">Compare my hotels</Link>}
         <Link className={`mt-4 ${styles.secondary}`} href="/#airport-arrival">Back to travel choices</Link>
       </header>
+      <section id="where-to-stay" className={styles.sample} aria-labelledby="where-to-stay-title">
+        <h2 id="where-to-stay-title">Should I stay in Xintiandi or near The Bund?</h2>
+        <p><strong>Choose based on where you’ll spend most of your time.</strong> Xintiandi fits a trip centered on Fuxing Park, Sinan Mansions and Huaihai Road. A hotel near The Bund makes more sense if the waterfront is the main reason for the stay. If it’s just one evening, compare the travel for your other days before paying more for the waterfront location.</p>
+        <h3>Three things to compare before you book</h3>
+        <ol>
+          <li>Put the exact hotel branches and your first activity each day on a map. Compare the routes you’ll repeat, not the map distance to one landmark.</li>
+          <li>Match the same dates, occupancy, taxes and cancellation terms. For a skyline view, confirm the named room category on the hotel’s own booking page.</li>
+          <li>If you arrive late, confirm your hotel’s check-in arrangements and save its Chinese address. Don’t assume similar branch names refer to the same building.</li>
+        </ol>
+        <p className={styles.limit}>Neighborhood references:{" "}
+          <a href="https://english.shanghai.gov.cn/en-Latest-WhatsNew/20261029/c7111612c8b742a8bd6d7baffae3e7b3.html">Shanghai’s Xintiandi and Fuxing Park guide</a>{" · "}
+          <a href="https://english.shanghai.gov.cn/en-ScenicSpots/20231205/584672cc6d044eabb5f7f6fc9049a19f.html">Shanghai’s guide to The Bund</a>. The example below compares two properties, not live prices, room views, or availability.
+        </p>
+      </section>
       <HotelDecisionSample />
     </main>
   );

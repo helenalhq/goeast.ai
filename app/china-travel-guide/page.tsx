@@ -2,6 +2,8 @@ import { headers } from "next/headers";
 import { hotelPublicEntryOpen } from "@/lib/hotel-checkout.mjs";
 import { itineraryDiscoveryOpen } from "@/lib/itinerary-preview/discovery";
 import TravelServiceChoices from "@/components/TravelServiceChoices";
+import { HOTEL_SAMPLE_PATH } from "@/lib/travel-service-discovery";
+import { cityArrivalPath } from "@/lib/arrival-guides";
 import ArrivalGuideFeature from "@/components/ArrivalGuideFeature";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -99,6 +101,14 @@ export default async function ChinaTravelGuidePage() {
 
       <div className="mx-auto max-w-6xl px-4 pt-8 sm:px-6">
         <TravelServiceChoices source="travel_guide" available={available} />
+        <nav aria-labelledby="booking-answers" className="mb-8 rounded-xl border border-sand bg-white p-5">
+          <h2 id="booking-answers" className="font-serif text-xl font-bold text-ink">Three questions to answer before you book</h2>
+          <ul className="mt-2 space-y-2 text-sm text-teal-900">
+            <li><Link className="underline underline-offset-4" href={cityArrivalPath("beijing") + "#pek-vs-pkx"}>Can I transfer between Beijing Capital (PEK) and Daxing (PKX)?</Link></li>
+            <li><Link className="underline underline-offset-4" href={HOTEL_SAMPLE_PATH + "#where-to-stay"}>Should I stay in Xintiandi or near The Bund?</Link></li>
+            <li><Link className="underline underline-offset-4" href="/insights/china-high-speed-rail-12306-guide#hangzhou-pudong-flight">Can I take a Hangzhou train on the morning of a Pudong flight?</Link></li>
+          </ul>
+        </nav>
       </div>
 
       {/* Before-you-go checklist */}

@@ -94,6 +94,16 @@ Keep train number, departure time, and destination in offline notes.
 ### 4. Weak transfer planning
 Leave time for both stations and every leg of the transfer, not just the train itself. For example, **Shanghai Hongqiao railway station and Shanghai Pudong Airport are different destinations**. If your plan ends in a morning flight from Pudong, compare a same-day rail connection with returning to Shanghai the prior evening. Check airport check-in and the full door-to-terminal journey, including the transfer between Hongqiao and Pudong; the [Shanghai Airport Link Line](https://www.shairport.com/ensh/syt/index.html) timetable shows only that railway leg.
 
+## Can I take a train from Hangzhou on the morning of a Pudong flight?
+
+**Move your final night to Shanghai if missing the first workable train would make you miss your airline’s airport arrival target.** A same-day trip may work if you can verify the whole route and a backup from your exact hotel to your terminal.
+
+1. Start with the arrival time recommended by your airline and check the terminal, check-in and bag-drop deadlines for your flight. Don’t use takeoff time or the counter closing time as your target.
+2. Work backward: time to reach the right Hangzhou station and board, train journey, station exit, wait and ride to Pudong, then the walk to your terminal. Check your actual date on [12306](https://www.12306.cn/en/) and use the [airport operator’s timetable](https://www.shairport.com/ensh/syt/index.html) if you plan to take the Airport Link Line.
+3. Check the next usable train or another way to reach Pudong. If neither still gets you there in time, travel to Shanghai the previous day before committing to the last hotel night.
+
+**Flying China Eastern or Shanghai Airlines?** The [airline’s Hangzhou East station service](https://www.ceairgroup.com/ceairgroup/xwzx_158/dhxw_159/202601/t20260129_29550.html) may let eligible travelers reserve flight check-in and baggage drop. Confirm that your actual flight qualifies, along with the cutoff and availability, in the China Eastern app or mini-program. You still need to reach Pudong and clear airport checks. Station bag drop does not protect separately booked rail and air tickets; check the airline’s terms if you buy a combined ticket.
+
 ## Practical optimization tips
 
 - Save destination name in Chinese for taxi/ride-hailing handoff.

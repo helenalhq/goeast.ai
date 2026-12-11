@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { arrivalFiveCityVisible } from "@/lib/arrival-orders-runtime";
 import JsonLd from "@/components/JsonLd";
-import { ARRIVAL_HUB, ARRIVAL_REVIEWED, SHANGHAI_SAMPLE, arrivalCities, arrivalMetadata, cityArrivalPath } from "@/lib/arrival-guides";
+import { ARRIVAL_HUB, ARRIVAL_REVIEWED, BEIJING_TRANSFER_REVIEWED, SHANGHAI_SAMPLE, arrivalCities, arrivalMetadata, cityArrivalPath } from "@/lib/arrival-guides";
 
 type Props = { params: Promise<{ city: string }> };
 export const dynamicParams = false;
@@ -20,8 +20,10 @@ export async function generateMetadata({ params }: Props) {
   return arrivalMetadata(
     cityArrivalPath(city.slug),
     city.slug==="shanghai" ? "Shanghai Airport to Hotel: Pudong (PVG), Hongqiao & Late Arrivals" :
+    city.slug==="beijing" ? "Beijing Airports: PEK vs PKX, Transfers & Hotel Routes" :
       `${city.name} Airport to Hotel Guide (${city.airports.map(a => a.code).join(" & ")})`,
-    city.slug==="shanghai" ? "Compare Shanghai Pudong and Hongqiao airport transfers. Plan your hotel route by train or official taxi, with a late-night and no-data backup." : city.summary,
+    city.slug==="shanghai" ? "Compare Shanghai Pudong and Hongqiao airport transfers. Plan your hotel route by train or official taxi, with a late-night and no-data backup." :
+    city.slug==="beijing" ? "Compare Beijing Capital (PEK) and Daxing (PKX). See which trains serve each airport and what to check before booking a connection between them." : city.summary,
   );
 }
 
@@ -52,6 +54,20 @@ export default async function CityArrivalGuide({ params }: Props) {
           </article>)}
         </div>
       </section>
+      {city.slug === "beijing" && <section className="rounded-xl border border-[#c8ddd5] bg-[#edf7f3] p-5" aria-labelledby="pek-vs-pkx">
+        <h2 id="pek-vs-pkx" className="scroll-mt-24 text-xl font-bold">How far apart are PEK and PKX, and can I transfer between them?</h2>
+        <p className="mt-2 leading-relaxed"><strong>Capital (PEK) and Daxing (PKX) are separate airports.</strong> Beijing’s city government describes them as nearly 70 km apart. Use the actual terminal-to-terminal route for your travel time; the distance alone is not a connection estimate.</p>
+        <ol className="mt-3 list-decimal space-y-2 pl-5">
+          <li>Read both airport codes on your bookings before paying. If the codes differ, allow for an overland transfer, not a move between terminals.</li>
+          <li>Check the inter-airport bus in the right direction and at your actual time. If using a taxi, check traffic and the drop-off terminal. The two airport express trains use different lines and require additional connections.</li>
+          <li>Allow for immigration when applicable, baggage collection, and bag drop and security for the next flight. If you are booking separately, ask the airline what happens if you miss the onward flight before relying on a tight connection.</li>
+        </ol>
+        <p className="mt-3 text-sm">Sources checked <time dateTime={BEIJING_TRANSFER_REVIEWED}>December 11, 2026</time>:{" "}
+          <a href="https://english.beijing.gov.cn/investinginbeijing/Investmentnews/202312/t20231211_3494978.html" className="font-semibold text-[#12564b] underline underline-offset-4">Beijing’s airport overview</a>{" · "}
+          <a href="https://www.bcia.com.cn/jcbs.html" className="font-semibold text-[#12564b] underline underline-offset-4">Capital Airport bus routes</a>{" · "}
+          <a href="https://english.beijing.gov.cn/specials/beijingservice/pkx/trafficsix/index.html" className="font-semibold text-[#12564b] underline underline-offset-4">Daxing ground transport</a>.
+        </p>
+      </section>}
       <section className="rounded-xl border border-sand bg-white p-5" aria-labelledby="late">
         <h2 id="late" className="text-xl font-bold">What if I land after the last train?</h2>
         <p className="mt-2 leading-relaxed">{city.late}</p>

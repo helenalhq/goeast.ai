@@ -17,6 +17,9 @@ import { getRelatedContent } from "@/lib/cross-references";
 import type { Metadata } from "next";
 import { clipText } from "@/lib/text";
 
+const RAIL_GUIDE_SLUG = "china-high-speed-rail-12306-guide";
+const RAIL_SEARCH_DESCRIPTION = "Book China trains with a passport on 12306. Check the 15-day booking window, station release times and whether a Hangzhou train fits a Pudong flight.";
+
 export async function generateStaticParams() {
   return getInsightSlugs().map((slug) => ({ slug }));
 }
@@ -32,7 +35,7 @@ export async function generateMetadata({
   const philosopher = insight.philosopher_slug ? PHILOSOPHER_SLUGS[insight.philosopher_slug] : null;
   // Meta description: prefer the first takeaway as a standalone summary when it
   // fits; prepend the title only when the combined length stays within budget.
-  const description = insight.takeaways?.length
+  const description = slug === RAIL_GUIDE_SLUG ? RAIL_SEARCH_DESCRIPTION : insight.takeaways?.length
     ? clipText(insight.takeaways[0], 155)
     : `${insight.title}. ${philosopher?.name ? `Learn about ${philosopher.name}'s philosophy and its modern applications.` : 'Explore Chinese philosophy concepts and their modern applications.'}`;
   const ogImageUrl = `https://www.goeast.ai/insights/opengraph-image`;
@@ -42,7 +45,7 @@ export async function generateMetadata({
     alternates: { canonical: `/insights/${slug}` },
     openGraph: {
       title: `${insight.title} | GoEast.ai`,
-      description: `${philosopher?.name || 'Chinese philosophy'} meets modern life: ${insight.title}`,
+      description: slug === RAIL_GUIDE_SLUG ? description : `${philosopher?.name || 'Chinese philosophy'} meets modern life: ${insight.title}`,
       type: "article",
       images: [{ url: ogImageUrl, width: 1200, height: 630 }],
       publishedTime: insight.published_at || undefined,
@@ -76,7 +79,7 @@ export default async function InsightDetailPage({
           "@context": "https://schema.org",
           "@type": "Article",
           headline: insight.title,
-          description: insight.takeaways?.length
+          description: slug === RAIL_GUIDE_SLUG ? RAIL_SEARCH_DESCRIPTION : insight.takeaways?.length
             ? clipText(`${insight.title}. ${insight.takeaways[0]}`, 155)
             : `Explore ${philosopher?.name || 'Chinese philosophy'} in the modern world.`,
           url: `https://www.goeast.ai/insights/${insight.slug}`,
@@ -176,7 +179,7 @@ export default async function InsightDetailPage({
         {/* Content */}
         <div className="prose prose-warm max-w-none mb-10" dangerouslySetInnerHTML={{ __html: insight.content }} />
 
-        {slug === "china-high-speed-rail-12306-guide" && itineraryDiscoveryOpen() && (
+        {slug === RAIL_GUIDE_SLUG && itineraryDiscoveryOpen() && (
           <aside className="mb-10 rounded-lg border border-teal-200 bg-teal-50 p-5 text-sm leading-relaxed text-teal-950">
             Not sure your train stations, connections and fixed bookings fit together?{" "}
             <Link className="font-semibold underline underline-offset-4" href={ITINERARY_EXAMPLE}>
