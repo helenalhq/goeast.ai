@@ -479,6 +479,9 @@ export default async function HomePage() {
           <br />
           <span className="text-sm text-warm/70">横跨三千年的十一位思想家</span>
         </p>
+        <Link href="/china-culture-map" className="mb-6 flex w-fit min-h-11 items-center rounded-lg border border-[#cbbba4] bg-[#f4e9d8] px-4 py-2 text-sm font-bold text-[#26473d] hover:bg-[#efe0cb]">
+          Going to China? Open the Culture Map →
+        </Link>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
           {journeys
             .filter((j) => j.philosopher)
@@ -492,9 +495,6 @@ export default async function HomePage() {
             className="text-china-red hover:text-china-red/80 text-sm font-medium transition-colors"
           >
             Explore all philosophers →
-          </Link>
-          <Link href="/china-culture-map" className="inline-block mx-3 mt-3 min-h-11 text-sm font-bold text-teal-900 underline underline-offset-4">
-            See their ideas on the China Culture Map →
           </Link>
         </div>
       </section>
