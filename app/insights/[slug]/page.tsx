@@ -1,8 +1,9 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ITINERARY_EXAMPLE, itineraryDiscoveryOpen } from "@/lib/itinerary-preview/discovery";
+import { itineraryDiscoveryOpen } from "@/lib/itinerary-preview/discovery";
 import { getInsightWithHtml, getInsightSlugs, getInsightBySlug } from "@/lib/insights";
 import { PHILOSOPHER_SLUGS } from "@/lib/types";
+import TravelArticleEntry from "@/components/TravelArticleEntry";
 import OracleCta from "@/components/OracleCta";
 import ZiWeiToolCTA from "@/components/ZiWeiToolCTA";
 import ArticleConsultCTA from "@/components/ArticleConsultCTA";
@@ -176,17 +177,12 @@ export default async function InsightDetailPage({
           </section>
         )}
 
+        {slug !== RAIL_GUIDE_SLUG && <TravelArticleEntry slug={slug} />}
+
         {/* Content */}
         <div className="prose prose-warm max-w-none mb-10" dangerouslySetInnerHTML={{ __html: insight.content }} />
 
-        {slug === RAIL_GUIDE_SLUG && itineraryDiscoveryOpen() && (
-          <aside className="mb-10 rounded-lg border border-teal-200 bg-teal-50 p-5 text-sm leading-relaxed text-teal-950">
-            Not sure your train stations, connections and fixed bookings fit together?{" "}
-            <Link className="font-semibold underline underline-offset-4" href={ITINERARY_EXAMPLE}>
-              See how we revise a sample China itinerary
-            </Link>.
-          </aside>
-        )}
+        {slug === RAIL_GUIDE_SLUG && <TravelArticleEntry slug={slug} itineraryOpen={itineraryDiscoveryOpen()} />}
 
         {/* In-article consultation CTA — only on high-traffic philosophy articles */}
         {(insight.slug === "confucius-leadership" || insight.slug === "taoism-vs-confucianism") && (

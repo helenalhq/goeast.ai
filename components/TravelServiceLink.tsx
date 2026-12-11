@@ -5,7 +5,7 @@ import { logEvent } from "@/lib/analytics";
 
 export default function TravelServiceLink({ href, children, service, source, type, className }: {
   href: string; children: React.ReactNode; service: "arrival" | "hotel" | "itinerary";
-  source: "travel_guide" | "pricing"; type: "offer" | "sample"; className?: string;
+  source: "travel_guide" | "pricing" | "esim_guide" | "maps_guide" | "apps_guide" | "rail_guide"; type: "offer" | "sample"; className?: string;
 }) {
   return <Link href={href} className={className} onClick={() => logEvent("travel_service_link_clicked", { service, source, type })}>{children}</Link>;
 }
