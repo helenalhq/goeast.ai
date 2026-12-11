@@ -50,6 +50,18 @@ const clusters = [
       { href: "/insights/china-high-speed-rail-12306-guide", label: "High-speed rail booking (12306)" },
       { href: "/insights/didi-english-guide-china", label: "How to use DiDi without Chinese" },
       { href: "/insights/china-esim-foreigner-guide", label: "China eSIM setup and backup" },
+      { href: "/insights/google-maps-in-china-alternatives", label: "Navigation apps that work in China" },
+    ],
+  },
+  {
+    title: "Travel Essentials",
+    titleZh: "旅行准备",
+    description: "Get your phone, trip dates and daily essentials sorted.",
+    links: [
+      { href: "/insights/top-10-apps-for-china-travel", label: "Travel apps to install before leaving" },
+      { href: "/insights/china-vpn-travel-guide", label: "Connectivity and VPN travel guide" },
+      { href: "/insights/best-time-to-visit-china", label: "When to visit China" },
+      { href: "/insights/china-food-delivery-foreigner-guide", label: "How to order food delivery in China" },
     ],
   },
   {
@@ -151,7 +163,7 @@ export default async function ChinaTravelGuidePage() {
 
       {/* Topic clusters */}
       <section className="max-w-5xl mx-auto px-4 pb-12">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
           {clusters.map((cluster) => (
             <div key={cluster.title} className="bg-white rounded-xl border border-sand p-5">
               <h2 className="text-base font-semibold text-ink mb-1">{cluster.title}</h2>
