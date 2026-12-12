@@ -207,7 +207,9 @@ it("does not offer public quotes or checkout if the production registry or recen
 it("quotes a day +4 trip through the real endpoint and delivers while an unrelated city has stale routes",async()=>{
   const day=new Date(Date.parse(date())+3*86_400_000).toISOString().slice(0,10),hotel="Public routing fixture";
   const makeRoute=(airport:string,terminal:string)=>({airport,terminal,branch:"isolated-"+airport,routeId:"route-"+airport,aliases:[hotel],
-    validFrom:day,validUntil:day,reviewedAt:iso(-6000),expiresAt:iso(4*86_400_000),exitFrom:"09:00",exitBefore:"17:00",
+    // The fixture's eligibility ends with its local route window, not 96
+    // hours from when the test runs (which can be before this arrival).
+    validFrom:day,validUntil:day,reviewedAt:iso(-6000),expiresAt:new Date(day+"T17:00:00+08:00").toISOString(),exitFrom:"09:00",exitBefore:"17:00",
     cnAddress:"广东省广州市花都区迎宾大道189号",hotelUrl:"https://example.test/hotel",evidenceUrl:"https://example.test/taxi",
     report:{font:"noto-guhgh",hotelName:hotel,cnName:"广州花都皇冠假日酒店",hotelPhone:"+86 20 00000000",
       steps:["Follow the taxi signs","Check with the official taxi desk","Show your driver the Chinese address"]}});

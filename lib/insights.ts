@@ -69,6 +69,9 @@ export async function getInsightWithHtml(slug: string): Promise<Insight | null> 
   // markdown sanitizer enabled and attach only the fixed identifier.
   const content = slug === "china-high-speed-rail-12306-guide"
     ? rendered.replace(
+      "<h2>Can I catch a train from Shanghai Hongqiao after landing at Pudong?</h2>",
+      '<h2 id="pudong-to-hongqiao-train">Can I catch a train from Shanghai Hongqiao after landing at Pudong?</h2>',
+    ).replace(
       "<h2>Can I take a train from Hangzhou on the morning of a Pudong flight?</h2>",
       '<h2 id="hangzhou-pudong-flight">Can I take a train from Hangzhou on the morning of a Pudong flight?</h2>',
     )

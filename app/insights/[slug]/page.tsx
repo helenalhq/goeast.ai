@@ -19,7 +19,7 @@ import type { Metadata } from "next";
 import { clipText } from "@/lib/text";
 
 const RAIL_GUIDE_SLUG = "china-high-speed-rail-12306-guide";
-const RAIL_SEARCH_DESCRIPTION = "Book China trains with a passport on 12306. Check the 15-day booking window, station release times and whether a Hangzhou train fits a Pudong flight.";
+const RAIL_SEARCH_DESCRIPTION = "Book China trains with a passport on 12306. Check the 15-day booking window, station release times and how to plan the Pudong–Hongqiao transfer.";
 
 export async function generateStaticParams() {
   return getInsightSlugs().map((slug) => ({ slug }));
@@ -72,6 +72,10 @@ export default async function InsightDetailPage({
   if (!insight) notFound();
 
   const philosopher = insight.philosopher_slug ? PHILOSOPHER_SLUGS[insight.philosopher_slug] : null;
+  const isRailGuide = slug === RAIL_GUIDE_SLUG;
+  const railFollowOn = isRailGuide ? insight.content.indexOf('<h2 id="hangzhou-pudong-flight">') : -1;
+  const articleLead = railFollowOn >= 0 ? insight.content.slice(0, railFollowOn) : insight.content;
+  const displayDate = isRailGuide ? insight.updated_at || insight.published_at : insight.published_at;
 
   return (
     <article>
@@ -143,8 +147,8 @@ export default async function InsightDetailPage({
           )}
           <p className="text-xs text-warm/60 mt-4">
             By <span className="text-ink/70">GoEast Editorial Team</span>
-            {insight.published_at && (
-              <> · Last reviewed <time dateTime={insight.published_at}>{new Date(insight.published_at).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}</time></>
+            {displayDate && (
+              <> · {isRailGuide ? (insight.updated_at ? "Updated" : "Published") : "Last reviewed"} <time dateTime={displayDate}>{new Date(displayDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", ...(isRailGuide ? { timeZone: "UTC" } : {}) })}</time></>
             )}
           </p>
         </div>
@@ -177,12 +181,16 @@ export default async function InsightDetailPage({
           </section>
         )}
 
-        {slug !== RAIL_GUIDE_SLUG && <TravelArticleEntry slug={slug} />}
+        {!isRailGuide && <TravelArticleEntry slug={slug} />}
 
         {/* Content */}
-        <div className="prose prose-warm max-w-none mb-10" dangerouslySetInnerHTML={{ __html: insight.content }} />
+        <div className="prose prose-warm max-w-none mb-10" dangerouslySetInnerHTML={{ __html: articleLead }} />
 
-        {slug === RAIL_GUIDE_SLUG && <TravelArticleEntry slug={slug} itineraryOpen={itineraryDiscoveryOpen()} />}
+        {isRailGuide && <TravelArticleEntry slug={slug} itineraryOpen={itineraryDiscoveryOpen()} />}
+
+        {railFollowOn >= 0 && (
+          <div className="prose prose-warm max-w-none mb-10" dangerouslySetInnerHTML={{ __html: insight.content.slice(railFollowOn) }} />
+        )}
 
         {/* In-article consultation CTA — only on high-traffic philosophy articles */}
         {(insight.slug === "confucius-leadership" || insight.slug === "taoism-vs-confucianism") && (

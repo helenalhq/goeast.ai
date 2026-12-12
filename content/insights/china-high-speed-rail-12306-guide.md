@@ -5,7 +5,7 @@ title_zh: "外国人中国高铁指南（2026）：12306 购票与乘车流程"
 philosopher_slug: null
 concept_slugs: []
 published_at: 2026-07-01
-updated_at: 2026-12-11
+updated_at: 2026-12-12
 takeaways:
   - Foreign travelers can book China trains on 12306 using a valid passport. Tickets usually go on sale 15 calendar days ahead, including the travel date.
   - Check the release time for your exact departure station, and keep a backup train or travel date.
@@ -92,14 +92,22 @@ Large stations require longer internal walking time than expected.
 Keep train number, departure time, and destination in offline notes.
 
 ### 4. Weak transfer planning
-Leave time for both stations and every leg of the transfer, not just the train itself. For example, **Shanghai Hongqiao railway station and Shanghai Pudong Airport are different destinations**. If your plan ends in a morning flight from Pudong, compare a same-day rail connection with returning to Shanghai the prior evening. Check airport check-in and the full door-to-terminal journey, including the transfer between Hongqiao and Pudong; the [Shanghai Airport Link Line](https://www.shairport.com/ensh/syt/index.html) timetable shows only that railway leg.
+Leave time for both stations and every leg of the transfer, not just the train itself. For example, **Shanghai Hongqiao railway station and Shanghai Pudong Airport are different destinations**. If your plan ends in a morning flight from Pudong, compare a same-day rail connection with returning to Shanghai the prior evening. Check airport check-in and the full door-to-terminal journey, including the transfer between Hongqiao and Pudong; the [Shanghai Airport Link Line](https://www.shairport.com/syt/index.html) timetable shows only that railway leg.
+
+## Can I catch a train from Shanghai Hongqiao after landing at Pudong?
+
+**Plan backward from your railway boarding cutoff, not forward from the flight’s scheduled landing.** The Airport Link drops you at Hongqiao Airport Terminal 2. Your high-speed train leaves from **Shanghai Hongqiao Railway Station**, where you still need to walk in, clear security and find the gate.
+
+1. On your actual travel date, check the railway departure station and boarding cutoff, and the airport link’s Pudong-to-Hongqiao operating hours.
+2. Count time for immigration and bags, getting to the Airport Link, waiting and riding, then reaching and entering the railway station. The airport train ride alone is not the connection time.
+3. Before committing to your first train, check a later departure with seats. If you already booked and are delayed, check the ticket’s change options in 12306. [China Railway’s ticket-change rules](https://www.12306.cn/en/faq.html) depend on timing and availability; do not assume a free change or that a separately booked flight and train are protected.
 
 ## Can I take a train from Hangzhou on the morning of a Pudong flight?
 
 **Move your final night to Shanghai if missing the first workable train would make you miss your airline’s airport arrival target.** A same-day trip may work if you can verify the whole route and a backup from your exact hotel to your terminal.
 
 1. Start with the arrival time recommended by your airline and check the terminal, check-in and bag-drop deadlines for your flight. Don’t use takeoff time or the counter closing time as your target.
-2. Work backward: time to reach the right Hangzhou station and board, train journey, station exit, wait and ride to Pudong, then the walk to your terminal. Check your actual date on [12306](https://www.12306.cn/en/) and use the [airport operator’s timetable](https://www.shairport.com/ensh/syt/index.html) if you plan to take the Airport Link Line.
+2. Work backward: time to reach the right Hangzhou station and board, train journey, station exit, wait and ride to Pudong, then the walk to your terminal. Check your actual date on [12306](https://www.12306.cn/en/) and use the [airport operator’s timetable](https://www.shairport.com/syt/index.html) if you plan to take the Airport Link Line.
 3. Check the next usable train or another way to reach Pudong. If neither still gets you there in time, travel to Shanghai the previous day before committing to the last hotel night.
 
 **Flying China Eastern or Shanghai Airlines?** The [airline’s Hangzhou East station service](https://www.ceairgroup.com/ceairgroup/xwzx_158/dhxw_159/202601/t20260129_29550.html) may let eligible travelers reserve flight check-in and baggage drop. Confirm that your actual flight qualifies, along with the cutoff and availability, in the China Eastern app or mini-program. You still need to reach Pudong and clear airport checks. Station bag drop does not protect separately booked rail and air tickets; check the airline’s terms if you buy a combined ticket.
@@ -114,7 +122,7 @@ Leave time for both stations and every leg of the transfer, not just the train i
 
 Before you lock in a nonrefundable hotel or onward flight, check that your intended train runs on that date from the station you can actually reach, and identify a backup if your first choice sells out.
 
-Sources checked December 11, 2026. Confirm your own travel date, boarding station, train number and baggage needs before you pay.
+Airport Link and ticket-change sources checked December 12, 2026. Confirm your own travel date, boarding station, train number and baggage needs before you pay.
 
 ## Related guides
 
