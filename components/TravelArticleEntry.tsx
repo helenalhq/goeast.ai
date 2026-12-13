@@ -42,15 +42,16 @@ function PudongRailExample({ itineraryOpen, itineraryPreview }: { itineraryOpen:
           >
             Review my itinerary
           </TravelServiceLink>
-          <div>
+          {/* The separate test intake does not render the live #example target. */}
+          {itineraryOpen && !itineraryPreview && <div>
             <TravelServiceLink
-              href={origin + ITINERARY_EXAMPLE}
+              href={ITINERARY_EXAMPLE}
               service="itinerary" source="rail_guide" type="sample"
               className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-teal-950 underline underline-offset-4"
             >
               See another example: Hangzhou to a morning Pudong flight
             </TravelServiceLink>
-          </div>
+          </div>}
         </div>
       )}
     </section>

@@ -41,19 +41,20 @@ it.each([
 ])("uses the correct intake host and distinguishes offer from sample (preview: %s)", (preview, url) => {
   render(<TravelArticleEntry slug={rail} itineraryOpen={!preview} itineraryPreview={preview} />);
   const offer = screen.getByRole("link", { name: "Review my itinerary" });
-  const sample = screen.getByRole("link", { name: "See another example: Hangzhou to a morning Pudong flight" });
+  const sample = screen.queryByRole("link", { name: "See another example: Hangzhou to a morning Pudong flight" });
   expect(offer.getAttribute("href")).toBe(url);
-  expect(sample.getAttribute("href")).toBe(url + "#example");
+  if (preview) expect(sample).toBeNull();
+  else expect(sample?.getAttribute("href")).toBe(url + "#example");
   expect(screen.getByText(/Free to submit.*US\$19\.90 only if you accept the offer/)).toBeTruthy();
   expect(Boolean(screen.queryByText(/test account.*no real payment/i))).toBe(preview);
   expect(log).not.toHaveBeenCalled();
-  for (const link of [offer, sample]) {
+  for (const link of sample ? [offer, sample] : [offer]) {
     link.addEventListener("click", e => e.preventDefault());
     fireEvent.click(link);
   }
   expect(log.mock.calls).toEqual([
     ["travel_service_link_clicked", { service: "itinerary", source: "rail_guide", type: "offer" }],
-    ["travel_service_link_clicked", { service: "itinerary", source: "rail_guide", type: "sample" }],
+    ...(preview ? [] : [["travel_service_link_clicked", { service: "itinerary", source: "rail_guide", type: "sample" }]]),
   ]);
 });
 
