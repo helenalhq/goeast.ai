@@ -73,6 +73,10 @@ export default async function InsightDetailPage({
 
   const philosopher = insight.philosopher_slug ? PHILOSOPHER_SLUGS[insight.philosopher_slug] : null;
   const isRailGuide = slug === RAIL_GUIDE_SLUG;
+  // This review branch has its own Vercel URL. The existing authenticated
+  // itinerary test flow stays on preview.goeast.ai, not on that branch URL.
+  const railItineraryPreview = isRailGuide && process.env.VERCEL_ENV === "preview" &&
+    process.env.VERCEL_GIT_COMMIT_REF === "preview/pudong-rail-decision-dec12";
   const railFollowOn = isRailGuide ? insight.content.indexOf('<h2 id="hangzhou-pudong-flight">') : -1;
   const articleLead = railFollowOn >= 0 ? insight.content.slice(0, railFollowOn) : insight.content;
   const displayDate = isRailGuide ? insight.updated_at || insight.published_at : insight.published_at;
@@ -186,7 +190,7 @@ export default async function InsightDetailPage({
         {/* Content */}
         <div className="prose prose-warm max-w-none mb-10" dangerouslySetInnerHTML={{ __html: articleLead }} />
 
-        {isRailGuide && <TravelArticleEntry slug={slug} itineraryOpen={itineraryDiscoveryOpen()} />}
+        {isRailGuide && <TravelArticleEntry slug={slug} itineraryOpen={itineraryDiscoveryOpen()} itineraryPreview={railItineraryPreview} />}
 
         {railFollowOn >= 0 && (
           <div className="prose prose-warm max-w-none mb-10" dangerouslySetInnerHTML={{ __html: insight.content.slice(railFollowOn) }} />
