@@ -21,6 +21,9 @@ import { clipText } from "@/lib/text";
 const RAIL_GUIDE_SLUG = "china-high-speed-rail-12306-guide";
 const RAIL_SEARCH_DESCRIPTION = "Book China trains with a passport on 12306. Check the 15-day booking window, station release times and how to plan the Pudong–Hongqiao transfer.";
 
+const FOOD_GUIDE_SLUG = "china-food-delivery-foreigner-guide";
+const FOOD_SEARCH_DESCRIPTION = "Order food delivery in China with Meituan or Taobao Flash Shopping (formerly Ele.me). Set your hotel address, check payment options and meet the rider.";
+
 export async function generateStaticParams() {
   return getInsightSlugs().map((slug) => ({ slug }));
 }
@@ -36,7 +39,7 @@ export async function generateMetadata({
   const philosopher = insight.philosopher_slug ? PHILOSOPHER_SLUGS[insight.philosopher_slug] : null;
   // Meta description: prefer the first takeaway as a standalone summary when it
   // fits; prepend the title only when the combined length stays within budget.
-  const description = slug === RAIL_GUIDE_SLUG ? RAIL_SEARCH_DESCRIPTION : insight.takeaways?.length
+  const description = slug === RAIL_GUIDE_SLUG ? RAIL_SEARCH_DESCRIPTION : slug === FOOD_GUIDE_SLUG ? FOOD_SEARCH_DESCRIPTION : insight.takeaways?.length
     ? clipText(insight.takeaways[0], 155)
     : `${insight.title}. ${philosopher?.name ? `Learn about ${philosopher.name}'s philosophy and its modern applications.` : 'Explore Chinese philosophy concepts and their modern applications.'}`;
   const ogImageUrl = `https://www.goeast.ai/insights/opengraph-image`;
@@ -46,7 +49,7 @@ export async function generateMetadata({
     alternates: { canonical: `/insights/${slug}` },
     openGraph: {
       title: `${insight.title} | GoEast.ai`,
-      description: slug === RAIL_GUIDE_SLUG ? description : `${philosopher?.name || 'Chinese philosophy'} meets modern life: ${insight.title}`,
+      description: slug === RAIL_GUIDE_SLUG || slug === FOOD_GUIDE_SLUG ? description : `${philosopher?.name || 'Chinese philosophy'} meets modern life: ${insight.title}`,
       type: "article",
       images: [{ url: ogImageUrl, width: 1200, height: 630 }],
       publishedTime: insight.published_at || undefined,
@@ -79,7 +82,8 @@ export default async function InsightDetailPage({
     process.env.VERCEL_GIT_COMMIT_REF === "preview/pudong-rail-decision-dec12";
   const railFollowOn = isRailGuide ? insight.content.indexOf('<h2 id="hangzhou-pudong-flight">') : -1;
   const articleLead = railFollowOn >= 0 ? insight.content.slice(0, railFollowOn) : insight.content;
-  const displayDate = isRailGuide ? insight.updated_at || insight.published_at : insight.published_at;
+  const showsUpdatedDate = isRailGuide || slug === FOOD_GUIDE_SLUG;
+  const displayDate = showsUpdatedDate ? insight.updated_at || insight.published_at : insight.published_at;
 
   return (
     <article>
@@ -88,7 +92,7 @@ export default async function InsightDetailPage({
           "@context": "https://schema.org",
           "@type": "Article",
           headline: insight.title,
-          description: slug === RAIL_GUIDE_SLUG ? RAIL_SEARCH_DESCRIPTION : insight.takeaways?.length
+          description: slug === RAIL_GUIDE_SLUG ? RAIL_SEARCH_DESCRIPTION : slug === FOOD_GUIDE_SLUG ? FOOD_SEARCH_DESCRIPTION : insight.takeaways?.length
             ? clipText(`${insight.title}. ${insight.takeaways[0]}`, 155)
             : `Explore ${philosopher?.name || 'Chinese philosophy'} in the modern world.`,
           url: `https://www.goeast.ai/insights/${insight.slug}`,
@@ -152,7 +156,7 @@ export default async function InsightDetailPage({
           <p className="text-xs text-warm/60 mt-4">
             By <span className="text-ink/70">GoEast Editorial Team</span>
             {displayDate && (
-              <> · {isRailGuide ? (insight.updated_at ? "Updated" : "Published") : "Last reviewed"} <time dateTime={displayDate}>{new Date(displayDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", ...(isRailGuide ? { timeZone: "UTC" } : {}) })}</time></>
+              <> · {showsUpdatedDate ? (insight.updated_at ? "Updated" : "Published") : "Last reviewed"} <time dateTime={displayDate}>{new Date(displayDate).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", ...(showsUpdatedDate ? { timeZone: "UTC" } : {}) })}</time></>
             )}
           </p>
         </div>

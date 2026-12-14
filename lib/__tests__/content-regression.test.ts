@@ -58,7 +58,12 @@ describe("content regression — editorial hygiene", () => {
     for (const f of withSources) {
       const text = fs.readFileSync(path.join(INSIGHTS_DIR, f), "utf8");
       expect(text, f).toMatch(/## Sources\n/);
-      expect(text, f).toMatch(/checked 2026-10-(22|29)/);
+      if (f === "china-food-delivery-foreigner-guide.md") {
+        expect(text, f).toContain('updated_at: "2026-12-14"');
+        expect(text, f).toContain("checked 2026-12-14");
+      } else {
+        expect(text, f).toMatch(/checked 2026-10-(22|29)/);
+      }
     }
   });
 
