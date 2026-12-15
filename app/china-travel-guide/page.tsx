@@ -5,6 +5,7 @@ import TravelServiceChoices from "@/components/TravelServiceChoices";
 import { HOTEL_SAMPLE_PATH } from "@/lib/travel-service-discovery";
 import { cityArrivalPath } from "@/lib/arrival-guides";
 import ArrivalGuideFeature from "@/components/ArrivalGuideFeature";
+import { travelSocial } from "@/lib/travel-social";
 import type { Metadata } from "next";
 import Link from "next/link";
 import JsonLd from "@/components/JsonLd";
@@ -22,12 +23,8 @@ export const metadata: Metadata = {
       "x-default": "https://www.goeast.ai/china-travel-guide",
     },
   },
-  openGraph: {
-    title: "China Travel Guide for First-Time Visitors | GoEast",
-    description:
-      "Practical guides for payments, transport, hospitals, eSIM, and translation in China.",
-    type: "website",
-  },
+  ...travelSocial("/china-travel-guide", "China Travel Guide for First-Time Visitors | GoEast",
+    "Plan your first China trip: airport transfers, high-speed rail, choosing a hotel, Alipay and eSIM."),
 };
 
 const clusters = [
@@ -86,13 +83,18 @@ export default async function ChinaTravelGuidePage() {
       <JsonLd
         data={{
           "@context": "https://schema.org",
-          "@type": "TravelAction",
+          "@type": "CollectionPage",
           name: "China Travel Guide for Foreigners",
           description:
             "Practical China travel guide covering payments, transport, hospitals, eSIM, and translation for foreigners.",
           url: "https://www.goeast.ai/china-travel-guide",
-          fromLocation: { "@type": "Place", name: "Anywhere" },
-          toLocation: { "@type": "Country", name: "China" },
+          mainEntity: {
+            "@type": "ItemList",
+            itemListElement: clusters.flatMap(cluster => cluster.links).map((link, index) => ({
+              "@type": "ListItem", position: index + 1, name: link.label,
+              url: "https://www.goeast.ai" + link.href,
+            })),
+          },
         }}
       />
 

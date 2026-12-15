@@ -8,6 +8,8 @@ import { itineraryPreviewBuyer, itineraryPreviewEnabled, itineraryOrigin } from 
 import PreviewSignIn from "../../shanghai-arrival-check/order/preview-sign-in";
 import ItineraryRequest from "./request";
 import ItineraryExample from "./example";
+import { travelSocial } from "@/lib/travel-social";
+import { itineraryQueryRedirect } from "@/lib/itinerary-preview/public-query";
 import { ITINERARY_PATH } from "@/lib/itinerary-preview/discovery";
 
 export const dynamic="force-dynamic";
@@ -17,9 +19,11 @@ type PageProps={searchParams:Promise<Record<string,string|string[]|undefined>>};
 export async function generateMetadata({searchParams}:PageProps){
  const query=await searchParams;
  const live=!("id" in query)&&(await headers()).get("host")==="www.goeast.ai"&&itineraryLiveContext(itineraryLiveOrigin)?.intakeOpen;
- return live?{title:"China Itinerary Review | A practical route before you book | GoEast",
-  description:"Get your China itinerary revised around booked flights, realistic high-speed rail transfers and what to book first. Submit your route before you pay.",
-  alternates:{canonical:itineraryLiveOrigin+route}}:{title:"China Itinerary Check | GoEast",robots:{index:false,follow:false}};
+ if ("id" in query) return {title:"China Itinerary Check | GoEast",robots:{index:false,follow:false}};
+ const title="China Itinerary Review | A practical route before you book | GoEast";
+ const description="Get your China itinerary revised around booked flights, realistic high-speed rail transfers and what to book first. Submit your route before you pay.";
+ return { title,description,...travelSocial(route,title,description),
+   ...(live?{alternates:{canonical:itineraryLiveOrigin+route}}:{robots:{index:false,follow:false}}) };
 }
 export default async function ItineraryPage({searchParams}:PageProps){
  const host=(await headers()).get("host"),preview=host==="preview.goeast.ai";
@@ -27,7 +31,8 @@ export default async function ItineraryPage({searchParams}:PageProps){
  if(preview?!itineraryPreviewEnabled(itineraryOrigin):!live)notFound();
  const query=await searchParams;
  const id=typeof query.id==="string"&&uuid.test(query.id)?query.id:"";
- if(live&&Object.keys(query).some(key=>key!=="id"))redirect(id?route+"?id="+id:route);
+ const cleanTarget=itineraryQueryRedirect(route,query,id);
+ if(live&&cleanTarget)redirect(cleanTarget);
  const signedIn=live?await itineraryLiveBuyer():await itineraryPreviewBuyer();
  const providerTest=preview&&process.env.ITINERARY_PREVIEW_ENABLED==="creem-test";
  if(providerTest&&!itineraryTestAdapter(itineraryOrigin))notFound();

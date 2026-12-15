@@ -61,8 +61,8 @@ function PudongRailExample({ itineraryOpen, itineraryPreview }: { itineraryOpen:
 const entries = {
   "china-esim-foreigner-guide": {
     service: "arrival", source: "esim_guide",
-    tip: "Before you fly, screenshot your hotel’s Chinese address and the pickup instructions. An eSIM won’t help if your phone dies or you can’t connect right away.",
-    label: "See an airport-to-hotel backup plan",
+    tip: "Before you fly, save your airport terminal, exact hotel branch, Chinese address and front-desk number offline. The free example shows an address card and a backup route.",
+    label: "See a free airport-to-hotel example",
   },
   "google-maps-in-china-alternatives": {
     service: "arrival", source: "maps_guide",

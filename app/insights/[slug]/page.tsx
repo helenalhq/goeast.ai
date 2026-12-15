@@ -16,6 +16,7 @@ import { generateFAQs, generateFAQJsonLd } from "@/lib/faq-templates";
 import RelatedContent from "@/components/RelatedContent";
 import { getRelatedContent } from "@/lib/cross-references";
 import type { Metadata } from "next";
+import { TRAVEL_SOCIAL_ALT, TRAVEL_SOCIAL_IMAGE } from "@/lib/travel-social";
 import { clipText } from "@/lib/text";
 
 const RAIL_GUIDE_SLUG = "china-high-speed-rail-12306-guide";
@@ -23,6 +24,9 @@ const RAIL_SEARCH_DESCRIPTION = "Book China trains with a passport on 12306. Che
 
 const FOOD_GUIDE_SLUG = "china-food-delivery-foreigner-guide";
 const FOOD_SEARCH_DESCRIPTION = "Order food delivery in China with Meituan or Taobao Flash Shopping (formerly Ele.me). Set your hotel address, check payment options and meet the rider.";
+
+const updatedTravelSlugs = new Set([RAIL_GUIDE_SLUG, FOOD_GUIDE_SLUG, "best-time-to-visit-china", "top-10-apps-for-china-travel", "china-esim-foreigner-guide"]);
+const travelSocialSlugs = new Set([...updatedTravelSlugs, "google-maps-in-china-alternatives"]);
 
 export async function generateStaticParams() {
   return getInsightSlugs().map((slug) => ({ slug }));
@@ -42,16 +46,18 @@ export async function generateMetadata({
   const description = slug === RAIL_GUIDE_SLUG ? RAIL_SEARCH_DESCRIPTION : slug === FOOD_GUIDE_SLUG ? FOOD_SEARCH_DESCRIPTION : insight.takeaways?.length
     ? clipText(insight.takeaways[0], 155)
     : `${insight.title}. ${philosopher?.name ? `Learn about ${philosopher.name}'s philosophy and its modern applications.` : 'Explore Chinese philosophy concepts and their modern applications.'}`;
-  const ogImageUrl = `https://www.goeast.ai/insights/opengraph-image`;
+  const travel = travelSocialSlugs.has(slug);
+  const ogImageUrl = travel ? TRAVEL_SOCIAL_IMAGE : "https://www.goeast.ai/insights/opengraph-image";
   return {
     title: `${insight.title} | GoEast.ai`,
     description,
     alternates: { canonical: `/insights/${slug}` },
     openGraph: {
       title: `${insight.title} | GoEast.ai`,
-      description: slug === RAIL_GUIDE_SLUG || slug === FOOD_GUIDE_SLUG ? description : `${philosopher?.name || 'Chinese philosophy'} meets modern life: ${insight.title}`,
+      url: `https://www.goeast.ai/insights/${slug}`,
+      description: travel ? description : `${philosopher?.name || 'Chinese philosophy'} meets modern life: ${insight.title}`,
       type: "article",
-      images: [{ url: ogImageUrl, width: 1200, height: 630 }],
+      images: [{ url: ogImageUrl, width: 1200, height: 630, ...(travel ? { alt: TRAVEL_SOCIAL_ALT } : {}) }],
       publishedTime: insight.published_at || undefined,
       modifiedTime: insight.updated_at || insight.published_at || undefined,
       siteName: "GoEast.ai",
@@ -82,7 +88,7 @@ export default async function InsightDetailPage({
     process.env.VERCEL_GIT_COMMIT_REF === "preview/pudong-rail-decision-dec12";
   const railFollowOn = isRailGuide ? insight.content.indexOf('<h2 id="hangzhou-pudong-flight">') : -1;
   const articleLead = railFollowOn >= 0 ? insight.content.slice(0, railFollowOn) : insight.content;
-  const showsUpdatedDate = isRailGuide || slug === FOOD_GUIDE_SLUG;
+  const showsUpdatedDate = updatedTravelSlugs.has(slug);
   const displayDate = showsUpdatedDate ? insight.updated_at || insight.published_at : insight.published_at;
 
   return (
@@ -96,7 +102,7 @@ export default async function InsightDetailPage({
             ? clipText(`${insight.title}. ${insight.takeaways[0]}`, 155)
             : `Explore ${philosopher?.name || 'Chinese philosophy'} in the modern world.`,
           url: `https://www.goeast.ai/insights/${insight.slug}`,
-          image: `https://www.goeast.ai/insights/opengraph-image`,
+          image: travelSocialSlugs.has(slug) ? TRAVEL_SOCIAL_IMAGE : "https://www.goeast.ai/insights/opengraph-image",
           datePublished: insight.published_at || undefined,
           dateModified: insight.updated_at || insight.published_at || undefined,
           author: { "@type": "Organization", name: "GoEast Editorial Team", url: "https://www.goeast.ai/about" },
@@ -119,7 +125,6 @@ export default async function InsightDetailPage({
             "@type": "HowTo",
             name: insight.how_to.name,
             description: insight.how_to.description,
-            totalTime: "PT30M",
             step: insight.how_to.steps.map((step, index) => ({
               "@type": "HowToStep",
               position: index + 1,

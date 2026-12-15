@@ -4,7 +4,7 @@ import JsonLd from "@/components/JsonLd";
 export const metadata: Metadata = {
   title: "About GoEast.ai — AI China Travel Guides & Chinese Philosophy",
   description:
-    "GoEast.ai publishes bilingual guides to China travel, payments, healthcare, and Chinese philosophy. Edited by a team with years of experience living in China and deep knowledge of Chinese thought.",
+    "GoEast publishes practical China travel guides and personalized reports for airport arrivals, hotel choices and itineraries, plus separate Chinese culture and philosophy resources.",
   alternates: { canonical: "/about" },
 };
 
@@ -18,13 +18,12 @@ export default function AboutPage() {
           name: "About GoEast.ai",
           description: "Bilingual guides to China travel, payments, healthcare, and Chinese philosophy.",
           url: "https://www.goeast.ai/about",
-          lastReviewed: "2026-07-07",
+          lastReviewed: "2026-12-15",
           about: {
             "@type": "Organization",
             name: "GoEast.ai",
             url: "https://www.goeast.ai",
             description: "Bilingual guides and AI tools for foreigners living in or visiting China, plus Chinese philosophy education.",
-            founder: { "@type": "Person", name: "GoEast Editorial Team" },
             knowsAbout: [
               "China travel for foreigners",
               "Chinese philosophy",
@@ -41,21 +40,16 @@ export default function AboutPage() {
       <h1 className="text-3xl font-bold text-ink mb-6">About GoEast.ai</h1>
       <div className="prose prose-warm max-w-none prose-headings:text-ink prose-headings:font-semibold prose-a:text-china-red">
         <p>
-          <strong>GoEast.ai</strong> is a curated directory of AI skills
-          designed to help foreigners navigate life in China. From travel
-          planning to medical appointments, mobile payments to finding
-          accommodation — we collect the best AI-powered tools so you don&apos;t
-          have to search for them.
+          <strong>GoEast.ai</strong> helps international visitors plan a trip to China.
+          Our <a href="/china-travel-guide">free travel guides</a> cover questions like
+          booking a train, setting up payments and getting from the airport to your hotel.
+          If you want help with your own plans, <a href="/pricing#travel-services">compare our one-time travel reports</a> or view a free example first.
         </p>
 
-        <h2>Why GoEast?</h2>
+        <h2>Explore Chinese culture</h2>
         <p>
-          China is an incredible country to visit and live in, but it comes with
-          unique challenges: language barriers, a different digital ecosystem
-          (WeChat, Alipay, Baidu), and systems that can feel opaque to
-          newcomers. AI assistants can bridge these gaps — if they have the
-          right skills. GoEast.ai curates those skills so that anyone can find
-          the tools they need in one place.
+          The <a href="/china-culture-map">China Culture Map</a> connects major destinations to Chinese thinkers and history.
+          Our <a href="/chinese-philosophy-guide">philosophy library</a> and <a href="/skills">AI skills directory</a> are separate resources.
         </p>
 
         <h2>Built for Humans &amp; Agents</h2>
@@ -113,8 +107,8 @@ export default function AboutPage() {
 
         <h2>关于 GoEast.ai</h2>
         <p>
-          GoEast.ai
-          是一个精选的AI技能目录，旨在帮助外国人更好地在中国生活。从旅行规划到医疗预约，从移动支付到寻找住处——我们收集最好的AI工具，让你不必自己搜索。我们同时服务于人类用户和AI代理，提供结构化的API接口和机器可读的目录。
+          GoEast.ai 为赴华旅客提供实用攻略和个性化旅行报告，包括机场到达、酒店比较和行程检查。
+          你也可以通过我们的文化地图和哲学内容，了解主要旅游城市背后的故事。
         </p>
       </div>
     </div>

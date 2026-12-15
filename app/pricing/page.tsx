@@ -3,6 +3,7 @@ import { itineraryDiscoveryOpen } from "@/lib/itinerary-preview/discovery";
 import TravelServiceChoices from "@/components/TravelServiceChoices";
 import { arrivalPublicOrderingOpen } from "@/lib/arrival-orders-runtime";
 import { headers } from "next/headers";
+import { travelSocial } from "@/lib/travel-social";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getSiteConfig } from "@/lib/config";
@@ -21,10 +22,10 @@ import {
 
 export const dynamic = "force-dynamic";
 
+const title = "GoEast Pricing | China Travel Reports and Philosophy Plans";
+const description = "See GoEast pricing for personalized China arrival, hotel comparison and itinerary review reports. Free examples and separate philosophy plans.";
 export const metadata: Metadata = {
-  title: "Pricing — GoEast.ai",
-  description:
-    "See GoEast pricing for personalized China arrival, hotel comparison and itinerary review reports. Free examples and separate philosophy plans.",
+  title, description, ...travelSocial("/pricing", title, description),
   alternates: { canonical: "/pricing" },
 };
 

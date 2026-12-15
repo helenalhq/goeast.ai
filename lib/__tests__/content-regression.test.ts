@@ -61,6 +61,9 @@ describe("content regression — editorial hygiene", () => {
       if (f === "china-food-delivery-foreigner-guide.md") {
         expect(text, f).toContain('updated_at: "2026-12-14"');
         expect(text, f).toContain("checked 2026-12-14");
+      } else if (f === "china-esim-foreigner-guide.md") {
+        expect(text, f).toContain("updated_at: 2026-12-15");
+        expect(text, f).toContain("checked 2026-12-15");
       } else {
         expect(text, f).toMatch(/checked 2026-10-(22|29)/);
       }

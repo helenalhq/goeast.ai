@@ -1,3 +1,4 @@
+import { travelSocial } from "@/lib/travel-social";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
@@ -10,9 +11,9 @@ import styles from "../../travel-cards.module.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const publicSample = (await headers()).get("host") === "www.goeast.ai" && process.env.VERCEL_ENV === "production";
-  return {
-    title: "Xintiandi vs The Bund: Where to Stay in Shanghai | GoEast",
-    description: "Choose between Xintiandi and The Bund for a first Shanghai trip. Compare Andaz Xintiandi and Hyatt on the Bund, with three practical checks before booking.",
+  const title = "Xintiandi vs The Bund: Where to Stay in Shanghai | GoEast";
+  const description = "Choose between Xintiandi and The Bund for a first Shanghai trip. Compare Andaz Xintiandi and Hyatt on the Bund, with three practical checks before booking.";
+  return { title, description, ...travelSocial(HOTEL_SAMPLE_PATH, title, description),
     ...(publicSample ? { alternates: { canonical: HOTEL_SAMPLE_PATH } } : { robots: { index: false, follow: false } }),
   };
 }

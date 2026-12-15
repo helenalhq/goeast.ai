@@ -8,7 +8,7 @@ vi.mock("@/lib/analytics", () => ({ logEvent: log }));
 afterEach(() => { cleanup(); log.mockClear(); });
 
 it.each([
-  ["china-esim-foreigner-guide", "See an airport-to-hotel backup plan", "/china-arrival-check#examples", "arrival", "esim_guide"],
+  ["china-esim-foreigner-guide", "See a free airport-to-hotel example", "/china-arrival-check#examples", "arrival", "esim_guide"],
   ["google-maps-in-china-alternatives", "See how we plan an airport transfer", "/china-arrival-check#examples", "arrival", "maps_guide"],
   ["top-10-apps-for-china-travel", "See a side-by-side hotel comparison", "/china-travel-cards/hotel/sample#where-to-stay", "hotel", "apps_guide"],
 ])("links %s to one free, public worked example and counts the click", (slug, name, path, service, source) => {
