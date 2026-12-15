@@ -24,7 +24,7 @@ export default function ItineraryExample({ showNext = false }: { showNext?: bool
       </p>
       <p className="mt-3 text-xs leading-relaxed text-slate-600">
         This excerpt does not show live fares, schedules or availability. Official references:{" "}
-        <a className="font-semibold text-teal-900 underline underline-offset-2" href="https://english.shanghai.gov.cn/en-Transportation/20241231/f66f14bbd4b549ab88e6f3aec375790c.html">Shanghai Airport Link Line</a>
+        <a className="font-semibold text-teal-900 underline underline-offset-2" href="https://www.shanghaiairport.com/ensh/xwg/info_itemid_44648.html">Airport Link Line timetable (Airport Group)</a>
         {" · "}
         <a className="font-semibold text-teal-900 underline underline-offset-2" href="https://www.12306.cn/en/">China Railway 12306</a>.
       </p>
