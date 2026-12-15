@@ -24,10 +24,26 @@ export default function ItineraryExample({ showNext = false }: { showNext?: bool
       </p>
       <p className="mt-3 text-xs leading-relaxed text-slate-600">
         This excerpt does not show live fares, schedules or availability. Official references:{" "}
-        <a className="font-semibold text-teal-900 underline underline-offset-2" href="https://www.shairport.com/ensh/syt/index.html">Shanghai Airport Link Line</a>
+        <a className="font-semibold text-teal-900 underline underline-offset-2" href="https://english.shanghai.gov.cn/en-Transportation/20241231/f66f14bbd4b549ab88e6f3aec375790c.html">Shanghai Airport Link Line</a>
         {" · "}
         <a className="font-semibold text-teal-900 underline underline-offset-2" href="https://www.12306.cn/en/">China Railway 12306</a>.
       </p>
+      <div className="mt-6 rounded-xl border border-teal-200 bg-white p-4 sm:p-5">
+        <p className="text-xs font-semibold text-teal-900">Fictional example · Beijing, Xi’an, Chengdu and Shanghai</p>
+        <h3 className="mt-1 text-base font-semibold text-slate-950">Nothing booked yet? Decide what to lock first.</h3>
+        <p className="mt-2 text-sm leading-relaxed text-slate-700">You want to visit the Palace Museum in Beijing and take trains between cities. Flights, hotels and trains are all still open.</p>
+        <ul className="mt-3 space-y-2 text-sm leading-relaxed text-slate-700">
+          <li><strong>Keep:</strong> The four-city route. Give each stop enough time rather than adding another hotel move.</li>
+          <li><strong>Change:</strong> If the Palace Museum is a priority, check its opening calendar before choosing your Beijing dates. Put the visit on a confirmed open day.</li>
+          <li><strong>Book next:</strong> Compare a Beijing arrival and Shanghai departure with round-trip options before buying flights. Keep hotels refundable, note their cancellation deadlines, and check your exact trains when sales open on 12306. If a key train or museum slot does not fit, move a flexible day before locking in hotel nights.</li>
+        </ul>
+        <p className="mt-3 text-xs leading-relaxed text-slate-600">
+          Planning example only; no live fares or availability checked.{" "}
+          <a className="font-semibold text-teal-900 underline underline-offset-2" href="https://intl.dpm.org.cn/visit">Palace Museum visitor information</a>
+          {" · "}
+          <a className="font-semibold text-teal-900 underline underline-offset-2" href="https://www.12306.cn/en/">China Railway 12306</a>.
+        </p>
+      </div>
       {showNext && (
         <div className="mt-6 border-t border-teal-200 pt-4">
           <p className="text-sm font-medium text-slate-800">Have a route in mind? It’s free to submit. If we can help, you’ll see what we can check and when we’ll deliver before you choose whether to pay US$19.90.</p>
