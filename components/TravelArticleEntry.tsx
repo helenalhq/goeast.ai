@@ -3,6 +3,8 @@ import { travelServices } from "@/lib/travel-service-discovery";
 import { ITINERARY_EXAMPLE, ITINERARY_PATH } from "@/lib/itinerary-preview/discovery";
 import { itineraryOrigin } from "@/lib/itinerary-preview/runtime";
 
+export const ESIM_GUIDE_SLUG = "china-esim-foreigner-guide";
+
 const RAIL_SLUG = "china-high-speed-rail-12306-guide";
 
 function PudongRailExample({ itineraryOpen, itineraryPreview }: { itineraryOpen: boolean; itineraryPreview: boolean }) {
@@ -59,11 +61,6 @@ function PudongRailExample({ itineraryOpen, itineraryPreview }: { itineraryOpen:
 }
 
 const entries = {
-  "china-esim-foreigner-guide": {
-    service: "arrival", source: "esim_guide",
-    tip: "Before you fly, save your airport terminal, exact hotel branch, Chinese address and front-desk number offline. The free example shows an address card and a backup route.",
-    label: "See a free airport-to-hotel example",
-  },
   "google-maps-in-china-alternatives": {
     service: "arrival", source: "maps_guide",
     tip: "When you save your route, pin the exact arrival terminal and your hotel’s branch, not just its English name. Keep the Chinese address in a screenshot.",
@@ -77,9 +74,43 @@ const entries = {
   },
 } as const;
 
+function OfflineAddressCard() {
+  const fields = [
+    ["Airport + terminal", "机场＋航站楼"],
+    ["Hotel name and branch in Chinese", "酒店中文名＋分店"],
+    ["Street address", "中文地址"],
+    ["Front desk phone", "酒店前台电话"],
+  ];
+  return (
+    <section aria-labelledby="offline-address-title" className="mb-10 rounded-2xl border border-teal-200 bg-teal-50 p-4 text-teal-950 sm:p-6">
+      <div className="select-text rounded-xl border border-teal-100 bg-white p-4">
+        <h3 id="offline-address-title" className="text-xl font-semibold">Save this before landing</h3>
+        <dl className="mt-3 space-y-2 text-sm leading-snug">
+          {fields.map(([en, zh]) => (
+            <div key={en}>
+              <dt className="font-semibold">{en} <span lang="zh-Hans" className="font-normal">/ {zh}</span></dt>
+              <dd aria-hidden="true" className="h-4 border-b border-dashed border-teal-300" />
+            </div>
+          ))}
+        </dl>
+        <p className="mt-3 text-sm">Show your driver: <span lang="zh-Hans" className="font-semibold">师傅您好，请送我到这个地址。谢谢！</span></p>
+      </div>
+      <p className="mt-3 text-sm leading-relaxed">Fill it in from your booking or ask your hotel for the Chinese address. Save a screenshot offline. Use the terminal’s official taxi rank if you can’t use a ride app.</p>
+      <TravelServiceLink
+        className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+        href={travelServices.find(service => service.id === "arrival")!.sample}
+        service="arrival" source="esim_guide" type="sample"
+      >
+        See a filled-in example
+      </TravelServiceLink>
+    </section>
+  );
+}
+
 export default function TravelArticleEntry({
   slug, itineraryOpen = false, itineraryPreview = false,
 }: { slug: string; itineraryOpen?: boolean; itineraryPreview?: boolean }) {
+  if (slug === ESIM_GUIDE_SLUG) return <OfflineAddressCard />;
   if (slug === RAIL_SLUG) return <PudongRailExample itineraryOpen={itineraryOpen} itineraryPreview={itineraryPreview} />;
   if (!Object.hasOwn(entries, slug)) return null;
   const entry = entries[slug as keyof typeof entries];

@@ -8,7 +8,7 @@ vi.mock("@/lib/analytics", () => ({ logEvent: log }));
 afterEach(() => { cleanup(); log.mockClear(); });
 
 it.each([
-  ["china-esim-foreigner-guide", "See a free airport-to-hotel example", "/china-arrival-check#examples", "arrival", "esim_guide"],
+  ["china-esim-foreigner-guide", "See a filled-in example", "/china-arrival-check#examples", "arrival", "esim_guide"],
   ["google-maps-in-china-alternatives", "See how we plan an airport transfer", "/china-arrival-check#examples", "arrival", "maps_guide"],
   ["top-10-apps-for-china-travel", "See a side-by-side hotel comparison", "/china-travel-cards/hotel/sample#where-to-stay", "hotel", "apps_guide"],
 ])("links %s to one free, public worked example and counts the click", (slug, name, path, service, source) => {
@@ -61,4 +61,14 @@ it.each([
 it("does not add offers to unrelated articles", () => {
   render(<TravelArticleEntry slug="yin-yang-explained" itineraryOpen itineraryPreview />);
   expect(screen.queryByRole("link")).toBeNull();
+});
+
+it("renders a screenshot card without collecting traveler information", () => {
+  render(<TravelArticleEntry slug="china-esim-foreigner-guide" />);
+  const card = screen.getByRole("region", { name: "Save this before landing" });
+  for (const label of ["机场＋航站楼", "酒店中文名＋分店", "中文地址", "酒店前台电话", "师傅您好，请送我到这个地址。谢谢！"]) {
+    expect(card.textContent).toContain(label);
+  }
+  expect(card.querySelector("form, input, textarea")).toBeNull();
+  expect(log).not.toHaveBeenCalled();
 });

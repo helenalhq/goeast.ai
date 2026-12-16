@@ -3,7 +3,7 @@ import Link from "next/link";
 import { itineraryDiscoveryOpen } from "@/lib/itinerary-preview/discovery";
 import { getInsightWithHtml, getInsightSlugs, getInsightBySlug } from "@/lib/insights";
 import { PHILOSOPHER_SLUGS } from "@/lib/types";
-import TravelArticleEntry from "@/components/TravelArticleEntry";
+import TravelArticleEntry, { ESIM_GUIDE_SLUG } from "@/components/TravelArticleEntry";
 import OracleCta from "@/components/OracleCta";
 import ZiWeiToolCTA from "@/components/ZiWeiToolCTA";
 import ArticleConsultCTA from "@/components/ArticleConsultCTA";
@@ -87,7 +87,9 @@ export default async function InsightDetailPage({
   const railItineraryPreview = isRailGuide && process.env.VERCEL_ENV === "preview" &&
     process.env.VERCEL_GIT_COMMIT_REF === "preview/pudong-rail-decision-dec12";
   const railFollowOn = isRailGuide ? insight.content.indexOf('<h2 id="hangzhou-pudong-flight">') : -1;
-  const articleLead = railFollowOn >= 0 ? insight.content.slice(0, railFollowOn) : insight.content;
+  const isEsimGuide = slug === ESIM_GUIDE_SLUG;
+  const followOn = isEsimGuide ? insight.content.indexOf("<h2>Related guides</h2>") : railFollowOn;
+  const articleLead = followOn >= 0 ? insight.content.slice(0, followOn) : insight.content;
   const showsUpdatedDate = updatedTravelSlugs.has(slug);
   const displayDate = showsUpdatedDate ? insight.updated_at || insight.published_at : insight.published_at;
 
@@ -194,15 +196,17 @@ export default async function InsightDetailPage({
           </section>
         )}
 
-        {!isRailGuide && <TravelArticleEntry slug={slug} />}
+        {!isRailGuide && !isEsimGuide && <TravelArticleEntry slug={slug} />}
 
         {/* Content */}
         <div className="prose prose-warm max-w-none mb-10" dangerouslySetInnerHTML={{ __html: articleLead }} />
 
         {isRailGuide && <TravelArticleEntry slug={slug} itineraryOpen={itineraryDiscoveryOpen()} itineraryPreview={railItineraryPreview} />}
 
-        {railFollowOn >= 0 && (
-          <div className="prose prose-warm max-w-none mb-10" dangerouslySetInnerHTML={{ __html: insight.content.slice(railFollowOn) }} />
+        {isEsimGuide && <TravelArticleEntry slug={slug} />}
+
+        {followOn >= 0 && (
+          <div className="prose prose-warm max-w-none mb-10" dangerouslySetInnerHTML={{ __html: insight.content.slice(followOn) }} />
         )}
 
         {/* In-article consultation CTA — only on high-traffic philosophy articles */}
