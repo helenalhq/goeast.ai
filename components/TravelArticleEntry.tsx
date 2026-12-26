@@ -10,6 +10,7 @@ const RAIL_SLUG = "china-high-speed-rail-12306-guide";
 function PudongRailExample({ itineraryOpen, itineraryPreview }: { itineraryOpen: boolean; itineraryPreview: boolean }) {
   const origin = itineraryPreview ? itineraryOrigin : "";
   return (
+    <>
     <section aria-labelledby="pudong-rail-example-title" className="mb-10 rounded-2xl border border-teal-200 bg-teal-50/60 p-5 sm:p-7">
       <p className="text-xs font-semibold uppercase tracking-wide text-teal-900">Free worked example · Pudong to Hongqiao</p>
       <h3 id="pudong-rail-example-title" className="mt-2 text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">Your flight is late and your Hongqiao train is already booked.</h3>
@@ -33,30 +34,39 @@ function PudongRailExample({ itineraryOpen, itineraryPreview }: { itineraryOpen:
         {" · "}
         <a className="font-semibold text-teal-900 underline underline-offset-2" href="https://www.12306.cn/en/faq.html?item=0">English ticket help</a>
       </p>
-      {(itineraryOpen || itineraryPreview) && (
-        <div className="mt-5 border-t border-teal-200 pt-4">
-          <p className="text-sm text-slate-800">Free to submit. US$19.90 only if you accept the offer.</p>
-          {itineraryPreview && <p className="mt-1 text-xs text-slate-700">Preview uses a test account. No real payment.</p>}
-          <TravelServiceLink
-            href={origin + ITINERARY_PATH}
-            service="itinerary" source="rail_guide" type="offer"
-            className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900"
-          >
-            Review my itinerary
-          </TravelServiceLink>
-          {/* The separate test intake does not render the live #example target. */}
-          {itineraryOpen && !itineraryPreview && <div>
+      <p className="mt-4 text-sm font-semibold text-teal-950">
+        If your train has already left or is about to leave, check your original booking channel now. Do not wait for a paid itinerary review.
+      </p>
+    </section>
+    {(itineraryOpen || itineraryPreview) && (
+      <section aria-labelledby="rail-planning-review-title" className="mb-10 rounded-2xl border border-teal-200 bg-white p-5 sm:p-7">
+        <p className="text-xs font-semibold uppercase tracking-wide text-teal-900">Planning ahead · not an emergency booking service</p>
+        <h3 id="rail-planning-review-title" className="mt-2 text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">Still choosing trains or hotels for the rest of your trip?</h3>
+        <p className="mt-3 text-sm leading-relaxed text-slate-700">Send your route and what is already booked. We check connections, alternative stations, and which reservations to make next. No promised seats or tickets.</p>
+        <p className="mt-3 text-sm font-semibold text-teal-950">Free to submit. US$19.90 only if you accept the offer and delivery time.</p>
+        {itineraryPreview && <p className="mt-1 text-xs text-slate-700">Preview uses a test account. No real payment.</p>}
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          {itineraryOpen && !itineraryPreview && (
             <TravelServiceLink
               href={ITINERARY_EXAMPLE}
               service="itinerary" source="rail_guide" type="sample"
-              className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-teal-950 underline underline-offset-4"
+              className="inline-flex min-h-11 items-center rounded-xl border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-950 hover:bg-teal-50"
             >
               See another example: Hangzhou to a morning Pudong flight
             </TravelServiceLink>
-          </div>}
+          )}
+          {itineraryPreview && <a href="#hangzhou-pudong-flight" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-950 underline underline-offset-4">Read the free planning example below</a>}
+          <TravelServiceLink
+            href={origin + ITINERARY_PATH}
+            service="itinerary" source="rail_guide" type="offer"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900"
+          >
+            Review my itinerary
+          </TravelServiceLink>
         </div>
-      )}
-    </section>
+      </section>
+    )}
+    </>
   );
 }
 

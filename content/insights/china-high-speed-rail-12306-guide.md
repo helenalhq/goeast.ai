@@ -1,14 +1,15 @@
 ---
 slug: china-high-speed-rail-12306-guide
-title: "How to Book China High-Speed Rail on 12306 as a Foreigner"
-title_zh: "外国人中国高铁指南（2026）：12306 购票与乘车流程"
+title: "China High-Speed Rail Tickets on 12306: Booking, Waitlists & Changes"
+title_zh: "外国人中国高铁指南：12306 购票、候补与改签"
 philosopher_slug: null
 concept_slugs: []
 published_at: 2026-07-01
-updated_at: 2026-12-12
+updated_at: 2026-12-26
 takeaways:
   - Foreign travelers can book China trains on 12306 using a valid passport. Tickets usually go on sale 15 calendar days ahead, including the travel date.
   - Check the release time for your exact departure station, and keep a backup train or travel date.
+  - A waitlist payment is not a confirmed seat. Check the actual issued train, station and departure time.
   - Arrive early at large stations; security and internal walking take longer than expected.
   - Keep train number, departure time, and destination saved offline for easy access.
 faqs:
@@ -24,6 +25,14 @@ faqs:
     answer: Check that your name and document formatting match exactly, try an alternative train, and keep a backup payment method active.
     question_zh: 如果订票失败该怎么办？
     answer_zh: 检查姓名和证件格式是否完全一致，尝试其他车次，并保持备用支付方式可用。
+  - question: What if China train tickets are sold out on 12306?
+    answer: If the waitlist is available, choose only trains and stations you can reach, and set a fulfillment deadline with enough time to get to the station. Prepayment is not a confirmed ticket. Check the issued train and station before departure.
+    question_zh: 12306 高铁票售罄怎么办？
+    answer_zh: 如果可以候补，仅选择能及时抵达的车次和车站，并为到站留足时间设置截止兑现时间。候补预付款不等于出票；出发前核对实际兑现的车次和车站。
+  - question: Do I need to buy a new train ticket if my train number changes on December 28, 2026?
+    answer: "No, not just for the national renumbering. China Railway says tickets bought before the number change remain valid for boarding. If your schedule or station changes, check your current booking and ask your original booking channel about applicable change or refund options."
+    question_zh: 2026 年 12 月 28 日车次改号后必须重新买票吗？
+    answer_zh: 仅全国列车车次改号时不用重新买票，铁路公告明确已购车票可按原购票信息核验乘车。如果实际时间或车站有变动，请核对当前订单并向原购票渠道确认退改方案。
 how_to:
   name: "Book China High-Speed Rail Tickets as a Foreigner"
   description: "Use the 12306 app or website to book high-speed rail tickets and board confidently in China."
@@ -40,7 +49,7 @@ how_to:
       text: "Screenshot the train number, departure time, and seat class before leaving Wi-Fi."
 ---
 
-# How to Book China High-Speed Rail on 12306 as a Foreigner
+# China High-Speed Rail Tickets on 12306: Booking, Waitlists & Changes
 
 Use [China Railway’s official 12306 English website](https://www.12306.cn/en/) to search for trains. Foreign travelers can use eligible valid passports under [12306’s real-name ticketing rules](https://www.12306.cn/en/faq.html). Enter your name as it appears on the passport, and bring the same original document used to book.
 
@@ -52,6 +61,10 @@ The [usual presale window is 15 calendar days, including the travel date](https:
 
 China Railway [announced a timetable and train-number change from December 28](https://www2.xinhuanet.com/fortune/20261209/28ae8113f2f440efb4aa8d5c58dd18ab/c.html), with tickets under the new timetable scheduled to go on sale in stages from December 14. That does not mean every January departure opens on December 14. Search by **travel date and both exact stations**, not just an old train number. If you’ve already booked, check your current 12306 booking before changing plans.
 
+- **Only the train number changed:** [China Railway’s renumbering notice](https://mobile.12306.cn/otsmobile/h5/otsbussiness/trainPrefix/trainPrefix.html?tab=t1) says tickets already purchased can still be checked against the original booking information. Do not buy a replacement just because the number changed.
+- **The departure time or station changed, or the connection no longer works:** check the updated order and contact the original booking channel for the applicable change or refund options. Do not assume separately booked hotels or flights are protected.
+- **Not booked yet:** check the [current official presale window](https://mobile.12306.cn/weixin/wxcore/ysqcx?type=null) and search again by date and exact stations.
+
 ## Why this matters
 
 If you can book, change, and board confidently, your travel costs drop and schedule reliability improves.
@@ -62,6 +75,16 @@ If you can book, change, and board confidently, your travel costs drop and sched
 2. Verify passenger identity details before payment.
 3. Complete payment immediately after selection.
 4. Save booking proof and train number offline.
+
+## Train sold out? Three checks before joining the 12306 waitlist
+
+1. Check whether the train is listed and tickets have actually gone on sale for your travel date. A train that has not been released is not the same as sold out.
+2. If you enable “accept additional trains,” the [official 12306 waitlist screen](https://kyfw.12306.cn/otn/view/lineUp_toPay.html) explains that matching can include stations in the same city. Make sure any alternative station will work from your hotel and for your onward trip before accepting it.
+3. Set a fulfillment deadline that leaves time for your actual hotel-to-platform journey. The railway's latest selectable deadline of 20 minutes before a train departs is not a suggested arrival buffer. A waitlist prepayment is **not a confirmed ticket**. Check the issued train, both stations and time before you travel.
+
+For example, a Beijing–Shanghai traveler may be looking at a different Shanghai railway station after a waitlist is fulfilled. Check how you will get to your next hotel or airport before accepting a wider set of options. These are planning checks, not live ticket availability.
+
+**中文速查：** 先确认车票确已开售。接受新增列车可能匹配同城其他车站；核对赴站时间和下一程。截止兑现时间不是建议到站时间，候补预付款也不是已出票。兑现后再确认实际车次、车站和时间。
 
 ## Seat class strategy
 
@@ -122,7 +145,7 @@ Leave time for both stations and every leg of the transfer, not just the train i
 
 Before you lock in a nonrefundable hotel or onward flight, check that your intended train runs on that date from the station you can actually reach, and identify a backup if your first choice sells out.
 
-Airport Link and ticket-change sources checked December 12, 2026. Confirm your own travel date, boarding station, train number and baggage needs before you pay.
+Railway presale, waitlist and renumbering sources checked December 26, 2026; Airport Link sources reviewed December 12. Confirm your own travel date, boarding station, train number and baggage needs before you pay.
 
 ## Related guides
 

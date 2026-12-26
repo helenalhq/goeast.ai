@@ -20,7 +20,7 @@ import { TRAVEL_SOCIAL_ALT, TRAVEL_SOCIAL_IMAGE } from "@/lib/travel-social";
 import { clipText } from "@/lib/text";
 
 const RAIL_GUIDE_SLUG = "china-high-speed-rail-12306-guide";
-const RAIL_SEARCH_DESCRIPTION = "Book China trains with a passport on 12306. Check the 15-day booking window, station release times and how to plan the Pudong–Hongqiao transfer.";
+const RAIL_SEARCH_DESCRIPTION = "Book China high-speed rail on 12306 with a passport. Check ticket release times, sold-out train waitlists, station changes and transfer planning.";
 
 const FOOD_GUIDE_SLUG = "china-food-delivery-foreigner-guide";
 const FOOD_SEARCH_DESCRIPTION = "Order food delivery in China with Meituan or Taobao Flash Shopping (formerly Ele.me). Set your hotel address, check payment options and meet the rider.";
@@ -85,7 +85,7 @@ export default async function InsightDetailPage({
   // This review branch has its own Vercel URL. The existing authenticated
   // itinerary test flow stays on preview.goeast.ai, not on that branch URL.
   const railItineraryPreview = isRailGuide && process.env.VERCEL_ENV === "preview" &&
-    process.env.VERCEL_GIT_COMMIT_REF === "preview/pudong-rail-decision-dec12";
+    ["preview/pudong-rail-decision-dec12", "preview/rail-waitlist-dec26"].includes(process.env.VERCEL_GIT_COMMIT_REF ?? "");
   const railFollowOn = isRailGuide ? insight.content.indexOf('<h2 id="hangzhou-pudong-flight">') : -1;
   const isEsimGuide = slug === ESIM_GUIDE_SLUG;
   const followOn = isEsimGuide ? insight.content.indexOf("<h2>Related guides</h2>") : railFollowOn;
