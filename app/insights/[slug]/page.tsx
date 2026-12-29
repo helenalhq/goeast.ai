@@ -3,7 +3,7 @@ import Link from "next/link";
 import { itineraryDiscoveryOpen } from "@/lib/itinerary-preview/discovery";
 import { getInsightWithHtml, getInsightSlugs, getInsightBySlug } from "@/lib/insights";
 import { PHILOSOPHER_SLUGS } from "@/lib/types";
-import TravelArticleEntry, { ESIM_GUIDE_SLUG } from "@/components/TravelArticleEntry";
+import TravelArticleEntry, { ESIM_GUIDE_SLUG, TRANSLATION_GUIDE_SLUG } from "@/components/TravelArticleEntry";
 import OracleCta from "@/components/OracleCta";
 import ZiWeiToolCTA from "@/components/ZiWeiToolCTA";
 import ArticleConsultCTA from "@/components/ArticleConsultCTA";
@@ -25,7 +25,9 @@ const RAIL_SEARCH_DESCRIPTION = "Book China high-speed rail on 12306 with a pass
 const FOOD_GUIDE_SLUG = "china-food-delivery-foreigner-guide";
 const FOOD_SEARCH_DESCRIPTION = "Order food delivery in China with Meituan or Taobao Flash Shopping (formerly Ele.me). Set your hotel address, check payment options and meet the rider.";
 
-const updatedTravelSlugs = new Set([RAIL_GUIDE_SLUG, FOOD_GUIDE_SLUG, "best-time-to-visit-china", "top-10-apps-for-china-travel", "china-esim-foreigner-guide"]);
+const TRANSLATION_SEARCH_DESCRIPTION = "Compare Apple Translate, Microsoft Translator, WeChat and Google Translate for China. Download offline Chinese packs and check camera and voice limits.";
+
+const updatedTravelSlugs = new Set([RAIL_GUIDE_SLUG, FOOD_GUIDE_SLUG, TRANSLATION_GUIDE_SLUG, "best-time-to-visit-china", "top-10-apps-for-china-travel", "china-esim-foreigner-guide"]);
 const travelSocialSlugs = new Set([...updatedTravelSlugs, "google-maps-in-china-alternatives"]);
 
 export async function generateStaticParams() {
@@ -43,7 +45,7 @@ export async function generateMetadata({
   const philosopher = insight.philosopher_slug ? PHILOSOPHER_SLUGS[insight.philosopher_slug] : null;
   // Meta description: prefer the first takeaway as a standalone summary when it
   // fits; prepend the title only when the combined length stays within budget.
-  const description = slug === RAIL_GUIDE_SLUG ? RAIL_SEARCH_DESCRIPTION : slug === FOOD_GUIDE_SLUG ? FOOD_SEARCH_DESCRIPTION : insight.takeaways?.length
+  const description = slug === RAIL_GUIDE_SLUG ? RAIL_SEARCH_DESCRIPTION : slug === FOOD_GUIDE_SLUG ? FOOD_SEARCH_DESCRIPTION : slug === TRANSLATION_GUIDE_SLUG ? TRANSLATION_SEARCH_DESCRIPTION : insight.takeaways?.length
     ? clipText(insight.takeaways[0], 155)
     : `${insight.title}. ${philosopher?.name ? `Learn about ${philosopher.name}'s philosophy and its modern applications.` : 'Explore Chinese philosophy concepts and their modern applications.'}`;
   const travel = travelSocialSlugs.has(slug);
@@ -88,7 +90,10 @@ export default async function InsightDetailPage({
     ["preview/pudong-rail-decision-dec12", "preview/rail-waitlist-dec26"].includes(process.env.VERCEL_GIT_COMMIT_REF ?? "");
   const railFollowOn = isRailGuide ? insight.content.indexOf('<h2 id="hangzhou-pudong-flight">') : -1;
   const isEsimGuide = slug === ESIM_GUIDE_SLUG;
-  const followOn = isEsimGuide ? insight.content.indexOf("<h2>Related guides</h2>") : railFollowOn;
+  const isTranslationGuide = slug === TRANSLATION_GUIDE_SLUG;
+  const translationItineraryPreview = isTranslationGuide && process.env.VERCEL_ENV === "preview" &&
+    process.env.VERCEL_GIT_COMMIT_REF === "preview/translation-guide-dec29";
+  const followOn = isEsimGuide || isTranslationGuide ? insight.content.indexOf("<h2>Related guides</h2>") : railFollowOn;
   const articleLead = followOn >= 0 ? insight.content.slice(0, followOn) : insight.content;
   const showsUpdatedDate = updatedTravelSlugs.has(slug);
   const displayDate = showsUpdatedDate ? insight.updated_at || insight.published_at : insight.published_at;
@@ -100,7 +105,7 @@ export default async function InsightDetailPage({
           "@context": "https://schema.org",
           "@type": "Article",
           headline: insight.title,
-          description: slug === RAIL_GUIDE_SLUG ? RAIL_SEARCH_DESCRIPTION : slug === FOOD_GUIDE_SLUG ? FOOD_SEARCH_DESCRIPTION : insight.takeaways?.length
+          description: slug === RAIL_GUIDE_SLUG ? RAIL_SEARCH_DESCRIPTION : slug === FOOD_GUIDE_SLUG ? FOOD_SEARCH_DESCRIPTION : slug === TRANSLATION_GUIDE_SLUG ? TRANSLATION_SEARCH_DESCRIPTION : insight.takeaways?.length
             ? clipText(`${insight.title}. ${insight.takeaways[0]}`, 155)
             : `Explore ${philosopher?.name || 'Chinese philosophy'} in the modern world.`,
           url: `https://www.goeast.ai/insights/${insight.slug}`,
@@ -196,7 +201,7 @@ export default async function InsightDetailPage({
           </section>
         )}
 
-        {!isRailGuide && !isEsimGuide && <TravelArticleEntry slug={slug} />}
+        {!isRailGuide && !isEsimGuide && !isTranslationGuide && <TravelArticleEntry slug={slug} />}
 
         {/* Content */}
         <div className="prose prose-warm max-w-none mb-10" dangerouslySetInnerHTML={{ __html: articleLead }} />
@@ -204,6 +209,7 @@ export default async function InsightDetailPage({
         {isRailGuide && <TravelArticleEntry slug={slug} itineraryOpen={itineraryDiscoveryOpen()} itineraryPreview={railItineraryPreview} />}
 
         {isEsimGuide && <TravelArticleEntry slug={slug} />}
+        {isTranslationGuide && <TravelArticleEntry slug={slug} itineraryOpen={itineraryDiscoveryOpen()} itineraryPreview={translationItineraryPreview} />}
 
         {followOn >= 0 && (
           <div className="prose prose-warm max-w-none mb-10" dangerouslySetInnerHTML={{ __html: insight.content.slice(followOn) }} />
