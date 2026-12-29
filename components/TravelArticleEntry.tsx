@@ -1,7 +1,6 @@
 import TravelServiceLink from "@/components/TravelServiceLink";
 import { travelServices } from "@/lib/travel-service-discovery";
-import { ITINERARY_EXAMPLE, ITINERARY_PATH } from "@/lib/itinerary-preview/discovery";
-import { itineraryOrigin } from "@/lib/itinerary-preview/runtime";
+import { ITINERARY_EXAMPLE, ITINERARY_SERVICE_PATH } from "@/lib/itinerary-preview/discovery";
 
 export const ESIM_GUIDE_SLUG = "china-esim-foreigner-guide";
 export const DIDI_GUIDE_SLUG = "didi-english-guide-china";
@@ -10,7 +9,6 @@ export const TRANSLATION_GUIDE_SLUG = "best-translation-apps-china-travel";
 const RAIL_SLUG = "china-high-speed-rail-12306-guide";
 
 function PudongRailExample({ itineraryOpen, itineraryPreview }: { itineraryOpen: boolean; itineraryPreview: boolean }) {
-  const origin = itineraryPreview ? itineraryOrigin : "";
   return (
     <>
     <section aria-labelledby="pudong-rail-example-title" className="mb-10 rounded-2xl border border-teal-200 bg-teal-50/60 p-5 sm:p-7">
@@ -60,7 +58,7 @@ function PudongRailExample({ itineraryOpen, itineraryPreview }: { itineraryOpen:
           )}
           {itineraryPreview && <a href="#hangzhou-pudong-flight" className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-950 underline underline-offset-4">Read the free planning example below</a>}
           <TravelServiceLink
-            href={origin + ITINERARY_PATH}
+            href={ITINERARY_SERVICE_PATH}
             service="itinerary" source="rail_guide" type="offer"
             className="inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900"
           >
@@ -85,7 +83,7 @@ function TranslationPlanningReview({ itineraryOpen, itineraryPreview }: { itiner
       {itineraryPreview && <p className="mt-1 text-xs text-slate-700">Preview uses a test account. No real payment.</p>}
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {itineraryOpen && !itineraryPreview && <TravelServiceLink href={ITINERARY_EXAMPLE} service="itinerary" source="translation_guide" type="sample" className="inline-flex min-h-11 items-center rounded-xl border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-950 hover:bg-teal-50">See a free example</TravelServiceLink>}
-        <TravelServiceLink href={(itineraryPreview ? itineraryOrigin : "") + ITINERARY_PATH} service="itinerary" source="translation_guide" type="offer" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900">Review my itinerary</TravelServiceLink>
+        <TravelServiceLink href={ITINERARY_SERVICE_PATH} service="itinerary" source="translation_guide" type="offer" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900">Review my itinerary</TravelServiceLink>
       </div>
     </section>
   );
@@ -102,7 +100,7 @@ function DidiPlanningReview({ itineraryOpen, itineraryPreview }: { itineraryOpen
       {itineraryPreview && <p className="mt-1 text-xs text-slate-700">Preview uses a test account. No real payment.</p>}
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {itineraryOpen && !itineraryPreview && <TravelServiceLink href={ITINERARY_EXAMPLE} service="itinerary" source="didi_guide" type="sample" className="inline-flex min-h-11 items-center rounded-xl border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-950 hover:bg-teal-50">See a free example</TravelServiceLink>}
-        <TravelServiceLink href={(itineraryPreview ? itineraryOrigin : "") + ITINERARY_PATH} service="itinerary" source="didi_guide" type="offer" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900">Review my itinerary</TravelServiceLink>
+        <TravelServiceLink href={ITINERARY_SERVICE_PATH} service="itinerary" source="didi_guide" type="offer" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900">Review my itinerary</TravelServiceLink>
       </div>
     </section>
   );

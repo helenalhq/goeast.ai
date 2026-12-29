@@ -51,7 +51,7 @@ it("uses one three-service pricing comparison with separate samples", () => {
   expect(cards).toHaveLength(3);
   expect(within(cards[0]).getByRole("link",{name:"Check arrival coverage"}).getAttribute("href")).toBe("/china-arrival-check");
   expect(cards.map(card=>within(card).getByRole("link",{name:"See a free example"}).getAttribute("href"))).toEqual([
-    "/china-arrival-check#examples","/china-travel-cards/hotel/sample","/china-travel-cards/itinerary#example"
+    "/china-arrival-check#examples","/china-travel-cards/hotel/sample","/china-itinerary-review#example"
   ]);
 });
 
@@ -60,6 +60,6 @@ it("keeps preview comparisons useful without presenting them as live orders", ()
   const cards=screen.getAllByRole("article");
   expect(cards).toHaveLength(3);
   expect(cards.map(card=>within(card).getAllByRole("link").map(a=>a.getAttribute("href")))).toEqual([
-    ["/china-arrival-check#examples"],["/china-travel-cards/hotel/sample"],["https://www.goeast.ai/china-travel-cards/itinerary#example"],
+    ["/china-arrival-check#examples"],["/china-travel-cards/hotel/sample"],["/china-itinerary-review#example"],
   ]);
 });

@@ -1,6 +1,6 @@
 import type { BeforeSendEvent } from "@vercel/analytics";
 
-const entryGuides = new Set(["translation_guide", "didi_guide", "rail_guide"]);
+const entryGuides = new Set(["translation_guide", "didi_guide", "rail_guide", "itinerary_service"]);
 const hints = new Set(["chatgpt_referrer", "chatgpt_tag", "other_external", "direct_or_unknown"]);
 const key = "goeast:travel-entry";
 
@@ -30,7 +30,7 @@ export function recordTravelGuideEntry(source: string, referrer: string, search:
   if (!entryGuides.has(source)) return {};
   const prior = readTravelEntryContext();
   const hint = classifyTravelChannel(referrer, search);
-  const context = { entry_guide: source, channel_hint: hint === "direct_or_unknown" ? (prior.channel_hint || hint) : hint };
+  const context = { entry_guide: source === "itinerary_service" && (hint === "direct_or_unknown" || hint === prior.channel_hint) ? (prior.entry_guide || source) : source, channel_hint: hint === "direct_or_unknown" ? (prior.channel_hint || hint) : hint };
   try { window.sessionStorage.setItem(key, JSON.stringify(context)); } catch { /* No tracking is required for navigation. */ }
   return context;
 }
@@ -44,7 +44,7 @@ export function redactAnalyticsEvent(event: BeforeSendEvent): BeforeSendEvent | 
     const url = new URL(event.url);
     const path = url.pathname.replace(/\/$/, "") || "/";
     if (path.startsWith("/api/") || path.startsWith("/auth/") || path.startsWith("/account/decision-reports/")) return null;
-    if (event.type === "pageview" && (path.startsWith("/account") || path === "/login" || path === "/shanghai-arrival-check/order" || path === "/china-travel-cards/hotel" || path.endsWith("/result") || (path === "/china-travel-cards/itinerary" && url.searchParams.has("id")))) return null;
+    if (event.type === "pageview" && (path.startsWith("/account") || path === "/login" || path === "/shanghai-arrival-check/order" || path === "/china-travel-cards/hotel" || path.endsWith("/result") || path === "/china-travel-cards/itinerary")) return null;
     url.search = "";
     url.hash = "";
     return { ...event, url: url.toString() };

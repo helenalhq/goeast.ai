@@ -30,6 +30,13 @@ describe("GEO attribution and privacy", () => {
     logEvent("travel_service_link_clicked", { service: "itinerary", source: "didi_guide", type: "offer" });
     expect(track).toHaveBeenLastCalledWith("travel_service_link_clicked", { service: "itinerary", source: "didi_guide", type: "offer", ...context });
   });
+  it("retains guide context on an internal landing and labels direct landing entries", () => {
+    recordTravelGuideEntry("rail_guide", "", "?utm_source=chatgpt.com");
+    expect(recordTravelGuideEntry("itinerary_service", "https://www.goeast.ai/insights/guide", "")).toEqual({entry_guide:"rail_guide", channel_hint:"chatgpt_tag"});
+    expect(recordTravelGuideEntry("itinerary_service", "", "?utm_source=chatgpt.com")).toEqual({entry_guide:"rail_guide", channel_hint:"chatgpt_tag"});
+    sessionStorage.clear();
+    expect(recordTravelGuideEntry("itinerary_service", "https://chatgpt.com/", "")).toEqual({entry_guide:"itinerary_service", channel_hint:"chatgpt_referrer"});
+  });
   it("rejects untrusted stored context and redacts analytics request URLs", () => {
     sessionStorage.setItem("goeast:travel-entry", JSON.stringify({ entry_guide: "somebody@example.test", channel_hint: "chatgpt_referrer" }));
     expect(readTravelEntryContext()).toEqual({});
@@ -86,7 +93,7 @@ describe("public guide discovery and private paths", () => {
     expect(screen.queryByRole("link", {name:"Review my itinerary"})).toBeNull();
     x.rerender(<TravelArticleEntry slug={guide} itineraryPreview />);
     const link = screen.getByRole("link", {name:"Review my itinerary"});
-    expect(link.getAttribute("href")).toBe("https://preview.goeast.ai/china-travel-cards/itinerary");
+    expect(link.getAttribute("href")).toBe("/china-itinerary-review");
     expect(screen.getByText(/no real payment/i)).toBeTruthy();
     expect(screen.getByText(/US\$19\.90 only if you accept/i)).toBeTruthy();
   });

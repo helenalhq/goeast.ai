@@ -1,6 +1,6 @@
 import { SHANGHAI_SAMPLE } from "./arrival-guides";
 import { HOTEL_PATH } from "./hotel-checkout.mjs";
-import { ITINERARY_EXAMPLE, ITINERARY_PATH } from "./itinerary-preview/discovery";
+import { ITINERARY_EXAMPLE, ITINERARY_SERVICE_PATH } from "./itinerary-preview/discovery";
 
 export const HOTEL_SAMPLE_PATH = "/china-travel-cards/hotel/sample";
 
@@ -20,7 +20,7 @@ export const travelServices = [
   {
     id: "itinerary", title: "China Itinerary Review", question: "Does my route make sense before I book?",
     result: "Get a revised day-by-day plan that keeps your fixed bookings, checks key transfers and tells you what to book next. Submit your route before deciding whether to pay.",
-    price: "US$19.90 per trip", href: ITINERARY_PATH, primary: "Review my itinerary",
+    price: "US$19.90 per trip", href: ITINERARY_SERVICE_PATH, primary: "Review my itinerary",
     sample: ITINERARY_EXAMPLE,
   },
 ] as const;

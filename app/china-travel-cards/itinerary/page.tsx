@@ -18,12 +18,11 @@ const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 type PageProps={searchParams:Promise<Record<string,string|string[]|undefined>>};
 export async function generateMetadata({searchParams}:PageProps){
  const query=await searchParams;
- const live=!("id" in query)&&(await headers()).get("host")==="www.goeast.ai"&&itineraryLiveContext(itineraryLiveOrigin)?.intakeOpen;
  if ("id" in query) return {title:"China Itinerary Check | GoEast",robots:{index:false,follow:false}};
  const title="China Itinerary Review | A practical route before you book | GoEast";
  const description="Get your China itinerary revised around booked flights, realistic high-speed rail transfers and what to book first. Submit your route before you pay.";
  return { title,description,...travelSocial(route,title,description),
-   ...(live?{alternates:{canonical:itineraryLiveOrigin+route}}:{robots:{index:false,follow:false}}) };
+   robots:{index:false,follow:false} };
 }
 export default async function ItineraryPage({searchParams}:PageProps){
  const host=(await headers()).get("host"),preview=host==="preview.goeast.ai";

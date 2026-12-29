@@ -16,7 +16,7 @@ export default function TravelServiceChoices({ source, available, preview = fals
       <p className="mt-2 max-w-2xl text-sm text-warm">Start with a free example, then submit your details. Pay only if you choose the report. No subscription is needed.</p>
       <div className="mt-4 grid gap-3 md:grid-cols-3">
         {services.map(service => {
-          const sample = service.id === "itinerary" && preview && !available.itinerary ? "https://www.goeast.ai" + service.sample : service.sample;
+          const sample = service.sample;
           return (
             <article key={service.id} aria-labelledby={`travel-choice-${service.id}`} className="flex min-w-0 flex-col rounded-xl border border-sand bg-white p-4">
               <h3 id={`travel-choice-${service.id}`} className="font-bold text-ink">{service.title}</h3>

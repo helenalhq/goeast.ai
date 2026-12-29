@@ -48,6 +48,7 @@ export type AnalyticsEvent =
   | "arrival_trip_submitted"
   | "travel_service_link_clicked"
   | "travel_guide_entry_viewed"
+  | "itinerary_service_viewed"
   | "itinerary_request_submitted"
   | "culture_atlas_city_selected"
   | "culture_atlas_stop_selected"

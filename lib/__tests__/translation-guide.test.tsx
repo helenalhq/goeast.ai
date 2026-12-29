@@ -41,8 +41,8 @@ describe("translation guide", () => {
     expect(log).not.toHaveBeenCalled();
   });
   it.each([
-    [false, "/china-travel-cards/itinerary"],
-    [true, "https://preview.goeast.ai/china-travel-cards/itinerary"],
+    [false, "/china-itinerary-review"],
+    [true, "/china-itinerary-review"],
   ])("only presents the existing offer in its permitted environment (preview: %s)", (preview, expected) => {
     render(<TravelArticleEntry slug={slug} itineraryOpen={!preview} itineraryPreview={preview} />);
     const offer = screen.getByRole("link", { name: "Review my itinerary" });
