@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { logEvent } from "@/lib/analytics";
 
 const api="/api/travel-cards/itinerary";
 const page="/china-travel-cards/itinerary";
@@ -85,12 +86,13 @@ export default function ItineraryRequest({initialId,providerTest=false,live=fals
   catch(e){setError(e instanceof Error?e.message:"Couldn't refresh the request.");}
   finally{setBusy(false);}
  }
- async function send(payload:unknown){
+ async function send(payload:unknown, newSubmission=false){
   setBusy(true);setError("");
   try{
    const result=await from(await fetch(api,{method:"POST",redirect:"error",headers:{"content-type":"application/json"},body:JSON.stringify(payload)}));
    setAgreed(false);
    setCurrent(result);
+   if(newSubmission&&result.state==="submitted")logEvent("itinerary_request_submitted",{mode:live?"live":"preview"});
    window.history.replaceState(null,"",page+"?id="+result.id);
   }catch(e){setError(e instanceof Error?e.message:"Couldn't save the request.");}
   finally{setBusy(false);}
@@ -120,7 +122,7 @@ export default function ItineraryRequest({initialId,providerTest=false,live=fals
   const data=new FormData(event.currentTarget);
   const lines=(key:string)=>String(data.get(key)??"").split(/\r?\n/).map(x=>x.trim().replace(/\s+/g," ")).filter(Boolean);
   await send({action:"submit",brief:{start:data.get("start"),end:data.get("end"),cities:lines("cities"),
-    fixed:lines("fixed").map(description=>({description})),goal:String(data.get("goal")??"").trim().replace(/\s+/g," ")}});
+    fixed:lines("fixed").map(description=>({description})),goal:String(data.get("goal")??"").trim().replace(/\s+/g," ")}},true);
  }
  return <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_16rem]">
   <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-7">

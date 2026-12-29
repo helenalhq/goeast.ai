@@ -5,7 +5,7 @@ title_zh: "外国人中国高铁指南：12306 购票、候补与改签"
 philosopher_slug: null
 concept_slugs: []
 published_at: 2026-07-01
-updated_at: 2026-12-26
+updated_at: 2026-12-29
 takeaways:
   - Foreign travelers can book China trains on 12306 using a valid passport. Tickets usually go on sale 15 calendar days ahead, including the travel date.
   - Check the release time for your exact departure station, and keep a backup train or travel date.

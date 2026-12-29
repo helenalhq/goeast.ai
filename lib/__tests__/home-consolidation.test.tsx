@@ -29,10 +29,10 @@ it("shows all three offers and three examples before the free planning block", a
   const { container } = render(await HomePage());
   const offers = within(screen.getByRole("group", { name: "Personalized trip planning" }));
   const orderLinks = ["Check my trip coverage", "Compare my hotels", "Review my itinerary"];
-  const orderPaths = ["/china-arrival-check", "/china-travel-cards/hotel", "/china-travel-cards/itinerary"];
+  const orderPaths = ["/china-arrival-check", "/china-travel-cards/hotel", "/china-itinerary-review"];
   orderLinks.forEach((name, i) => expect(offers.getByRole("link", { name }).getAttribute("href")).toBe(orderPaths[i]));
   expect(offers.getAllByRole("link", { name: /see.*(sample|example|comparison)/i }).map(a => a.getAttribute("href"))).toEqual([
-    "/china-arrival-check#examples", "/china-travel-cards/hotel/sample", "/china-travel-cards/itinerary#example",
+    "/china-arrival-check#examples", "/china-travel-cards/hotel/sample", "/china-itinerary-review#example",
   ]);
   expect(offers.getByText(/a rough route is enough/i)).toBeTruthy();
   expect(container.textContent?.indexOf("Review my itinerary")).toBeLessThan(container.textContent?.indexOf("Free travel guides") ?? 0);
@@ -63,7 +63,7 @@ it("keeps all real order buttons unavailable in a closed preview and offers a wo
   expect(screen.queryByRole("link", { name: "Compare my hotels" })).toBeNull();
   expect(screen.queryByRole("link", { name: "Check my trip coverage" })).toBeNull();
   expect(screen.getByRole("link", { name: "See an itinerary example" }).getAttribute("href"))
-    .toBe("https://www.goeast.ai/china-travel-cards/itinerary#example");
+    .toBe("/china-itinerary-review#example");
 });
 
 it("records each offer and example with a comparable home source, retaining the legacy arrival event", async () => {

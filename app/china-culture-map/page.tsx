@@ -99,7 +99,7 @@ export default async function ChinaCultureMap({ searchParams }: { searchParams: 
             {travelServices.map((service, i) => {
               const example = { arrival: "arrival", hotel: "hotel", itinerary: "itinerary" }[service.id];
               // The isolated Vercel preview host does not serve the live itinerary intake.
-              const sample = publicSite ? service.sample : "https://www.goeast.ai" + service.sample;
+              const sample = publicSite || service.id === "itinerary" ? service.sample : "https://www.goeast.ai" + service.sample;
               return (
                 <article key={service.id} className={styles.service}>
                   <p className={styles.eyebrow}>0{i + 1} / {["Land smoothly", "Pick a base", "Connect the cities"][i]}</p>

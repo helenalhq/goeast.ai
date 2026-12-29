@@ -3,7 +3,8 @@ import Link from "next/link";
 import { itineraryDiscoveryOpen } from "@/lib/itinerary-preview/discovery";
 import { getInsightWithHtml, getInsightSlugs, getInsightBySlug } from "@/lib/insights";
 import { PHILOSOPHER_SLUGS } from "@/lib/types";
-import TravelArticleEntry, { ESIM_GUIDE_SLUG, TRANSLATION_GUIDE_SLUG } from "@/components/TravelArticleEntry";
+import TravelGuideEntryTracker from "@/components/TravelGuideEntryTracker";
+import TravelArticleEntry, { DIDI_GUIDE_SLUG, ESIM_GUIDE_SLUG, TRANSLATION_GUIDE_SLUG } from "@/components/TravelArticleEntry";
 import OracleCta from "@/components/OracleCta";
 import ZiWeiToolCTA from "@/components/ZiWeiToolCTA";
 import ArticleConsultCTA from "@/components/ArticleConsultCTA";
@@ -27,7 +28,7 @@ const FOOD_SEARCH_DESCRIPTION = "Order food delivery in China with Meituan or Ta
 
 const TRANSLATION_SEARCH_DESCRIPTION = "Compare Apple Translate, Microsoft Translator, WeChat and Google Translate for China. Download offline Chinese packs and check camera and voice limits.";
 
-const updatedTravelSlugs = new Set([RAIL_GUIDE_SLUG, FOOD_GUIDE_SLUG, TRANSLATION_GUIDE_SLUG, "best-time-to-visit-china", "top-10-apps-for-china-travel", "china-esim-foreigner-guide"]);
+const updatedTravelSlugs = new Set([RAIL_GUIDE_SLUG, FOOD_GUIDE_SLUG, TRANSLATION_GUIDE_SLUG, DIDI_GUIDE_SLUG, "best-time-to-visit-china", "top-10-apps-for-china-travel", "china-esim-foreigner-guide"]);
 const travelSocialSlugs = new Set([...updatedTravelSlugs, "google-maps-in-china-alternatives"]);
 
 export async function generateStaticParams() {
@@ -91,9 +92,12 @@ export default async function InsightDetailPage({
   const railFollowOn = isRailGuide ? insight.content.indexOf('<h2 id="hangzhou-pudong-flight">') : -1;
   const isEsimGuide = slug === ESIM_GUIDE_SLUG;
   const isTranslationGuide = slug === TRANSLATION_GUIDE_SLUG;
+  const isDidiGuide = slug === DIDI_GUIDE_SLUG;
+  const geoPreview = process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "feat/chatgpt-geo-intent-20261229";
+  const guideSource = isRailGuide ? "rail_guide" : isTranslationGuide ? "translation_guide" : isDidiGuide ? "didi_guide" : null;
   const translationItineraryPreview = isTranslationGuide && process.env.VERCEL_ENV === "preview" &&
     process.env.VERCEL_GIT_COMMIT_REF === "preview/translation-guide-dec29";
-  const followOn = isEsimGuide || isTranslationGuide ? insight.content.indexOf("<h2>Related guides</h2>") : railFollowOn;
+  const followOn = isEsimGuide || isTranslationGuide || isDidiGuide ? insight.content.indexOf("<h2>Related guides</h2>") : railFollowOn;
   const articleLead = followOn >= 0 ? insight.content.slice(0, followOn) : insight.content;
   const showsUpdatedDate = updatedTravelSlugs.has(slug);
   const displayDate = showsUpdatedDate ? insight.updated_at || insight.published_at : insight.published_at;
@@ -184,6 +188,7 @@ export default async function InsightDetailPage({
           <span className="text-ink">{insight.title}</span>
         </nav>
 
+        {guideSource && <TravelGuideEntryTracker source={guideSource} />}
         <CitationSnippet text={generateCitationSnippet({ type: "insight", data: insight })} />
 
         {/* Key Takeaways */}
@@ -201,15 +206,17 @@ export default async function InsightDetailPage({
           </section>
         )}
 
-        {!isRailGuide && !isEsimGuide && !isTranslationGuide && <TravelArticleEntry slug={slug} />}
+        {!isRailGuide && !isEsimGuide && !isTranslationGuide && !isDidiGuide && <TravelArticleEntry slug={slug} />}
 
         {/* Content */}
         <div className="prose prose-warm max-w-none mb-10" dangerouslySetInnerHTML={{ __html: articleLead }} />
 
-        {isRailGuide && <TravelArticleEntry slug={slug} itineraryOpen={itineraryDiscoveryOpen()} itineraryPreview={railItineraryPreview} />}
+        {isRailGuide && <TravelArticleEntry slug={slug} itineraryOpen={itineraryDiscoveryOpen()} itineraryPreview={railItineraryPreview || geoPreview} />}
 
         {isEsimGuide && <TravelArticleEntry slug={slug} />}
-        {isTranslationGuide && <TravelArticleEntry slug={slug} itineraryOpen={itineraryDiscoveryOpen()} itineraryPreview={translationItineraryPreview} />}
+        {isTranslationGuide && <TravelArticleEntry slug={slug} itineraryOpen={itineraryDiscoveryOpen()} itineraryPreview={translationItineraryPreview || geoPreview} />}
+
+        {isDidiGuide && <TravelArticleEntry slug={slug} itineraryOpen={itineraryDiscoveryOpen()} itineraryPreview={geoPreview} />}
 
         {followOn >= 0 && (
           <div className="prose prose-warm max-w-none mb-10" dangerouslySetInnerHTML={{ __html: insight.content.slice(followOn) }} />

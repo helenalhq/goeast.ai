@@ -94,7 +94,7 @@ export default function ArrivalHomeHero({ fiveCity = false, orderingClosed = fal
               <div className={price}><strong className="text-lg text-[#102d26]">US$19.90</strong><span>{itineraryOrderingOpen ? "per trip · submit for free first" : "Sample only in this preview"}</span></div>
               <div className="mt-1.5 flex flex-wrap items-center gap-x-3">
                 {itineraryOrderingOpen && <TravelServiceLink href={itinerary.href} service="itinerary" source="home" type="offer" className={offer}>Review my itinerary <span aria-hidden="true" className="ml-1.5">→</span></TravelServiceLink>}
-                <TravelServiceLink href={itineraryOrderingOpen ? itinerary.sample : "https://www.goeast.ai" + itinerary.sample} service="itinerary" source="home" type="sample" className={sample}>See an itinerary example</TravelServiceLink>
+                <TravelServiceLink href={itinerary.sample} service="itinerary" source="home" type="sample" className={sample}>See an itinerary example</TravelServiceLink>
               </div>
             </section>}
           </div>

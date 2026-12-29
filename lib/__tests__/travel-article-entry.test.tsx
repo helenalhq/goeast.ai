@@ -36,8 +36,8 @@ it("keeps the late-arrival advice available when new itineraries are closed", ()
 });
 
 it.each([
-  [false, "/china-travel-cards/itinerary"],
-  [true, "https://preview.goeast.ai/china-travel-cards/itinerary"],
+  [false, "/china-itinerary-review"],
+  [true, "/china-itinerary-review"],
 ])("uses the correct intake host and distinguishes offer from sample (preview: %s)", (preview, url) => {
   render(<TravelArticleEntry slug={rail} itineraryOpen={!preview} itineraryPreview={preview} />);
   const offer = screen.getByRole("link", { name: "Review my itinerary" });

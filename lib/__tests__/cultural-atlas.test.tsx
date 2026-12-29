@@ -80,7 +80,7 @@ it("shows every city as an actionable visit with two stops and a before-you-go d
   expect(examples.map(link => {
     const url = new URL(link.getAttribute("href")!, "https://www.goeast.ai");
     return url.pathname + url.hash;
-  })).toEqual(["/china-arrival-check#examples", "/china-travel-cards/hotel/sample", "/china-travel-cards/itinerary#example"]);
+  })).toEqual(["/china-arrival-check#examples", "/china-travel-cards/hotel/sample", "/china-itinerary-review#example"]);
   expect(services.queryByRole("link", { name: "Review my itinerary" })).toBeNull();
   expect(services.queryByText(/US\$/)).toBeNull();
 });

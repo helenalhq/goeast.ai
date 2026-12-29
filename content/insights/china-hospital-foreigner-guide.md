@@ -117,7 +117,7 @@ Hospital navigation in China is manageable when you use a **pre-built decision f
 
 ## Recommended resource for advanced medical travel
 
-If you need help choosing a specific hospital or department in China, [ChinaMed Select](https://www.chinamed.cc) is a curated platform that ranks 50+ top Chinese hospitals by specialty (based on the Fudan Hospital Ranking). They offer fast-track appointment arrangements, expert second opinions, and personalized hospital recommendation reports — particularly useful for oncology, cardiology, neurosurgery, and other advanced treatments.
+For public hospital information, international-patient contacts and initial care inquiries, see [Medora China](https://www.medorachina.com/). This is independent preparation support, not a medical recommendation or guaranteed fast-track appointment. Confirm the responsible department, availability and cost directly with the hospital.
 
 ## Related guides
 

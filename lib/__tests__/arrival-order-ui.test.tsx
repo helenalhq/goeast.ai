@@ -67,11 +67,14 @@ it("gives a signed-in return link and refreshes a pending quote when the visitor
   const fetcher=vi.fn().mockResolvedValueOnce(result("submitted")).mockResolvedValueOnce(result("quoted"));
   vi.stubGlobal("fetch",fetcher);
   vi.spyOn(document,"visibilityState","get").mockReturnValue("visible");
+  const listener = vi.spyOn(document,"addEventListener");
   try {
     render(<OrderForm id={id}/>);
     await screen.findByText(/Trip received/);
     expect(screen.getByRole("link",{name:"Order link"}).getAttribute("href")).toBe("/shanghai-arrival-check/order?id="+id);
     expect(screen.getByRole("link",{name:/contact support/i}).getAttribute("href")).toBe("mailto:help@goeast.ai");
+    // The submitted view can render before its passive refresh effect runs.
+    await waitFor(()=>expect(listener).toHaveBeenCalledWith("visibilitychange",expect.any(Function)));
     fireEvent(document,new Event("visibilitychange"));
     const checkout=await screen.findByRole("button",{name:"Continue to secure payment"});
     expect((checkout as HTMLButtonElement).disabled).toBe(true);
