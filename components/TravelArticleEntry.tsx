@@ -4,6 +4,7 @@ import { ITINERARY_EXAMPLE, ITINERARY_PATH } from "@/lib/itinerary-preview/disco
 import { itineraryOrigin } from "@/lib/itinerary-preview/runtime";
 
 export const ESIM_GUIDE_SLUG = "china-esim-foreigner-guide";
+export const TRANSLATION_GUIDE_SLUG = "best-translation-apps-china-travel";
 
 const RAIL_SLUG = "china-high-speed-rail-12306-guide";
 
@@ -70,6 +71,23 @@ function PudongRailExample({ itineraryOpen, itineraryPreview }: { itineraryOpen:
   );
 }
 
+function TranslationPlanningReview({ itineraryOpen, itineraryPreview }: { itineraryOpen: boolean; itineraryPreview: boolean }) {
+  if (!itineraryOpen && !itineraryPreview) return null;
+  return (
+    <section aria-labelledby="translation-planning-title" className="mb-10 rounded-2xl border border-teal-200 bg-white p-5 sm:p-7">
+      <p className="text-xs font-semibold uppercase tracking-wide text-teal-900">Optional trip planning · not a translation service</p>
+      <h3 id="translation-planning-title" className="mt-2 text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">Planning more than one city?</h3>
+      <p className="mt-3 text-sm leading-relaxed text-slate-700">Send your existing itinerary before committing to more bookings. We check your planned route, key transfers and what to book next. No live ticket or hotel availability is promised.</p>
+      <p className="mt-3 text-sm font-semibold text-teal-950">Free to submit. US$19.90 only if you accept the offer and delivery time.</p>
+      {itineraryPreview && <p className="mt-1 text-xs text-slate-700">Preview uses a test account. No real payment.</p>}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        {itineraryOpen && !itineraryPreview && <TravelServiceLink href={ITINERARY_EXAMPLE} service="itinerary" source="translation_guide" type="sample" className="inline-flex min-h-11 items-center rounded-xl border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-950 hover:bg-teal-50">See a free example</TravelServiceLink>}
+        <TravelServiceLink href={(itineraryPreview ? itineraryOrigin : "") + ITINERARY_PATH} service="itinerary" source="translation_guide" type="offer" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900">Review my itinerary</TravelServiceLink>
+      </div>
+    </section>
+  );
+}
+
 const entries = {
   "google-maps-in-china-alternatives": {
     service: "arrival", source: "maps_guide",
@@ -122,6 +140,7 @@ export default function TravelArticleEntry({
 }: { slug: string; itineraryOpen?: boolean; itineraryPreview?: boolean }) {
   if (slug === ESIM_GUIDE_SLUG) return <OfflineAddressCard />;
   if (slug === RAIL_SLUG) return <PudongRailExample itineraryOpen={itineraryOpen} itineraryPreview={itineraryPreview} />;
+  if (slug === TRANSLATION_GUIDE_SLUG) return <TranslationPlanningReview itineraryOpen={itineraryOpen} itineraryPreview={itineraryPreview} />;
   if (!Object.hasOwn(entries, slug)) return null;
   const entry = entries[slug as keyof typeof entries];
   const example = travelServices.find(service => service.id === entry.service)!.sample;
