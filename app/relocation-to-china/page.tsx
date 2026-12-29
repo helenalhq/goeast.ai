@@ -195,15 +195,15 @@ export default function RelocationToChinaPage() {
         <div className="bg-cream/60 rounded-xl border border-sand p-6">
           <h2 className="font-serif text-xl font-bold text-ink mb-2">Healthcare for Expats in China</h2>
           <p className="text-sm text-warm mb-4">
-            For specialist hospital selection, executive health checks, or second opinions in China, see our sister site ChinaMed Select.
+            For hospital information, health-check preparation or initial inquiry support, see Medora China. Confirm services and eligibility with the hospital.
           </p>
           <a
-            href="https://www.chinamed.cc"
+            href="https://www.medorachina.com/"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-block text-sm font-medium text-china-red hover:text-china-red/80 transition-colors"
           >
-            Browse top-ranked hospitals →
+            Browse hospital information →
           </a>
         </div>
       </section>

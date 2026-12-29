@@ -1,4 +1,5 @@
 import { track } from "@vercel/analytics";
+import { readTravelEntryContext } from "./travel-geo-measurement";
 
 /** Conversion funnel events (see docs/analytics-funnel.md). Union type keeps
  *  call sites honest — add new events here, never inline strings. */
@@ -46,6 +47,8 @@ export type AnalyticsEvent =
   | "arrival_order_start_clicked"
   | "arrival_trip_submitted"
   | "travel_service_link_clicked"
+  | "travel_guide_entry_viewed"
+  | "itinerary_request_submitted"
   | "culture_atlas_city_selected"
   | "culture_atlas_stop_selected"
   | "culture_atlas_guide_clicked";
@@ -78,7 +81,8 @@ export function logEvent(name: AnalyticsEvent, data: AnalyticsData = {}): void {
     }
   }
   try {
-    const data: AnalyticsData = { ...clean };
+    const geoEvent = name === "travel_service_link_clicked" || name === "itinerary_request_submitted";
+    const data: AnalyticsData = { ...clean, ...(geoEvent ? readTravelEntryContext() : {}) };
     const env = process.env.NEXT_PUBLIC_VERCEL_ENV || process.env.VERCEL_ENV;
     if (env && !("env" in data)) data.env = env; // production | preview | development
     const qa = readQaMarker();

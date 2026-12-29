@@ -48,6 +48,9 @@ describe("itinerary public discovery", () => {
     expect(html).toContain("Book next");
     expect(html).toContain("Fictional example");
     expect(html).toContain("US$19.90 per trip");
+    expect(html).toContain("What to submit");
+    expect(html).toContain("One written PDF");
+    expect(html).toContain("No booking or availability guarantee");
     expect(html).toContain("/login?next=");
     expect(html).not.toMatch(/creem\.io|secure checkout/i);
     expect(await generateMetadata(props())).toMatchObject({ alternates: { canonical } });
@@ -68,6 +71,17 @@ describe("itinerary public discovery", () => {
     const html = renderToStaticMarkup(await ItineraryPage(props()));
     expect(html).toContain("New requests are not open");
     expect(html).not.toContain('id="example"');
+  });
+
+  it("shows a branch preview overview without live intake or an indexable route", async () => {
+    input.host = "goeast-preview.vercel.app";
+    vi.stubEnv("VERCEL_ENV","preview");
+    vi.stubEnv("VERCEL_GIT_COMMIT_REF","feat/chatgpt-geo-intent-20261229");
+    const html = renderToStaticMarkup(await ItineraryPage(props()));
+    expect(html).toContain("Review page only");
+    expect(html).toContain("https://preview.goeast.ai/china-travel-cards/itinerary");
+    expect(html).not.toContain("Sign in to your GoEast account");
+    expect(await generateMetadata(props())).toMatchObject({ robots: {index:false,follow:false} });
   });
 
   it("lists only the public production URL while the intake is open", () => {

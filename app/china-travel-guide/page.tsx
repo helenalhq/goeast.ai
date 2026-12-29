@@ -192,15 +192,15 @@ export default async function ChinaTravelGuidePage() {
         <div className="bg-cream/60 rounded-xl border border-sand p-6">
           <h2 className="font-serif text-xl font-bold text-ink mb-2">Need Medical Care in China?</h2>
           <p className="text-sm text-warm mb-4">
-            For specialist hospital selection, second opinions, or fast-track appointments, see our sister site ChinaMed Select.
+            For hospital information and initial inquiry support, see Medora China. The hospital determines appointment availability and care.
           </p>
           <a
-            href="https://www.chinamed.cc"
+            href="https://www.medorachina.com/"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-block text-sm font-medium text-china-red hover:text-china-red/80 transition-colors"
           >
-            Explore 50+ top-ranked Chinese hospitals →
+            Explore hospital information and inquiry options →
           </a>
         </div>
       </section>
