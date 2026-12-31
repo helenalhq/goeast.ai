@@ -43,12 +43,12 @@ export function checkoutUrl(raw:unknown):string|null{
 }
 export function getKitConfig(env:NodeJS.ProcessEnv=process.env){
  if(env.VERCEL_ENV!=="preview"||env.VERCEL_GIT_COMMIT_REF!=="feat/goeast-guide-first-pdf-kit-20261231")return null;
- const apiKey=env.GOEAST_KIT_CREEM_TEST_KEY,rawKey=env.GOEAST_KIT_COOKIE_SECRET,privateUrl=env.GOEAST_KIT_PRIVATE_PDF_URL,privateToken=env.GOEAST_KIT_PRIVATE_PDF_TOKEN;
- if(!apiKey?.startsWith("creem_test_")||!rawKey||!/^([a-f0-9]{64})$/.test(rawKey)||!privateUrl||!privateToken)return null;
- try{const url=new URL(privateUrl);if(url.protocol!=="https:"||url.username||url.password||url.port||!url.hostname.endsWith(".supabase.co")||!url.pathname.startsWith("/storage/v1/object/authenticated/"))return null;}catch{return null;}
+ const apiKey=env.GOEAST_KIT_CREEM_TEST_KEY,rawKey=env.GOEAST_KIT_COOKIE_SECRET,privateUrl=env.GOEAST_KIT_PRIVATE_PDF_URL;
+ if(!apiKey?.startsWith("creem_test_")||!rawKey||!/^([a-f0-9]{64})$/.test(rawKey)||!privateUrl)return null;
+ try{const url=new URL(privateUrl);if(url.protocol!=="https:"||url.username||url.password||url.port||url.hostname!=="vdmpcrgpvjeuozbalbpt.supabase.co"||url.pathname!=="/storage/v1/object/sign/goeast-kit-preview-20261231/GoEast_China_Airport_Rail_Backup_Kit_v1.pdf"||url.searchParams.getAll("token").length!==1||!url.searchParams.get("token"))return null;}catch{return null;}
  const origins=[env.VERCEL_URL,env.VERCEL_BRANCH_URL].filter((x):x is string=>!!x&&/^[a-z0-9.-]+[.]vercel[.]app$/.test(x)).map(x=>"https://"+x);
  if(!origins.length)return null;
- return {apiKey,key:Buffer.from(rawKey,"hex"),privateUrl,privateToken,origins};
+ return {apiKey,key:Buffer.from(rawKey,"hex"),privateUrl,origins};
 }
 type Config=NonNullable<ReturnType<typeof getKitConfig>>;
 export async function creemRequest(config:Config,path:string,body?:Record<string,unknown>){
@@ -61,7 +61,7 @@ export async function verifyPayment(config:Config,s:Session){
  return !!transaction&&verifyPaid(c,transaction,s);
 }
 export async function privatePdf(config:Config):Promise<Buffer|null>{
- try{const r=await fetch(config.privateUrl,{headers:{Authorization:"Bearer "+config.privateToken},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000)});
+ try{const r=await fetch(config.privateUrl,{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000)});
  if(!r.ok)return null;const bytes=Buffer.from(await r.arrayBuffer());
  return bytes.length===PDF_SIZE&&bytes.subarray(0,5).toString()==="%PDF-"&&createHash("sha256").update(bytes).digest("hex")===PDF_SHA?bytes:null;}catch{return null;}
 }
