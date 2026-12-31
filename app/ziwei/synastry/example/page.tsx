@@ -232,9 +232,6 @@ export default function SynastryExamplePage() {
           <Link href="/ziwei/synastry" className="inline-block px-6 py-3 rounded-full bg-china-red text-white font-medium text-sm hover:bg-china-red/90 transition-colors no-underline">
             Start Your Synastry Reading →
           </Link>
-          <Link href="/pricing" className="inline-block px-6 py-3 rounded-full border border-sand text-ink font-medium text-sm hover:border-china-red hover:text-china-red transition-colors no-underline">
-            See Pricing
-          </Link>
         </div>
       </section>
 

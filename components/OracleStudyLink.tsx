@@ -36,7 +36,7 @@ export default function OracleStudyLink({
       >
         Study This Hexagram with Zhou Gong →
       </button>
-      <p className="text-xs text-warm/50 mt-2">Free: 3 consultations per day · Pro: 10 per day + deep readings</p>
+      <p className="text-xs text-warm/50 mt-2">Free: 3 consultations per day · Existing members retain their current benefits</p>
     </div>
   );
 }

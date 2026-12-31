@@ -6,12 +6,8 @@ import { headers } from "next/headers";
 import { travelSocial } from "@/lib/travel-social";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getSiteConfig } from "@/lib/config";
-import { decisionReportPublicCheckoutConfigured } from "@/lib/decision-report-availability";
-import { WORK_DECISION_ENTRY } from "@/lib/decision-report-entry";
 import JsonLd from "@/components/JsonLd";
 import TryIChingLink from "@/components/TryIChingLink";
-import PricingClient from "./pricing-client";
 import ExampleViewed from "./example-viewed";
 import {
   SAMPLE_DEMO_CONDITIONS,
@@ -22,8 +18,8 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const title = "GoEast Pricing | China Travel Reports and Philosophy Plans";
-const description = "See GoEast pricing for personalized China arrival, hotel comparison and itinerary review reports. Free examples and separate philosophy plans.";
+const title = "GoEast Pricing | China Travel Reports and Offline Toolkit";
+const description = "See GoEast pricing for personalized China arrival, hotel comparison and itinerary review reports. Free examples and free cultural resources.";
 export const metadata: Metadata = {
   title, description, ...travelSocial("/pricing", title, description),
   alternates: { canonical: "/pricing" },
@@ -32,7 +28,6 @@ export const metadata: Metadata = {
 export default async function PricingPage() {
   const host=(await headers()).get("host");
   const orderingOpen=await arrivalPublicOrderingOpen(host);
-  const config = getSiteConfig();
 
   const freeFeatures = [
     "3 AI Oracle consultations per day",
@@ -41,12 +36,6 @@ export default async function PricingPage() {
     "Read China travel and philosophy guides",
   ];
 
-  const proFeatures = [
-    "10 AI consultations per day (free: 3)",
-    "Deep readings — ~2× length with Going Deeper, reflection prompts & follow-ups",
-    "Zi Wei deep mode: timing (大限流年) & palace-interaction analysis",
-    "Cancel anytime",
-  ];
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-16">
@@ -57,7 +46,7 @@ export default async function PricingPage() {
           name: "Pricing",
           url: "https://www.goeast.ai/pricing",
           description:
-            "Compare one-time China travel reports for airport transfers, hotel choices and itinerary reviews. Philosophy subscriptions are separate.",
+            "Compare one-time China travel reports for airport transfers, hotel choices and itinerary reviews. Free cultural content and account support for current members.",
         }}
       />
 
@@ -66,17 +55,18 @@ export default async function PricingPage() {
           Simple, transparent pricing
         </h1>
         <p className="text-warm max-w-xl mx-auto">
-          Travel reports are one-time purchases. Philosophy readings and membership plans are separate.
+          Travel reports are one-time purchases. Cultural readings remain free to explore; new philosophy purchases are closed.
         </p>
       </div>
 
       <nav aria-label="Pricing categories" className="mb-5 flex flex-wrap gap-x-5 border-b border-sand text-sm font-semibold text-teal-950">
         <Link href="#travel-services" className="inline-flex min-h-11 items-center underline underline-offset-4">Travel reports</Link>
-        <Link href="#philosophy-plans" className="inline-flex min-h-11 items-center underline underline-offset-4">Philosophy plans and readings</Link>
+        <Link href="#philosophy-plans" className="inline-flex min-h-11 items-center underline underline-offset-4">Free cultural readings</Link>
       </nav>
+      <section className="mb-6 rounded-xl border border-sand bg-cream p-5"><h2 className="text-xl font-semibold text-ink">China Airport &amp; Rail Backup Kit</h2><p className="mt-2 text-sm text-warm">Download the free 3-page offline PDF sample. The planned full kit is a separate one-time travel product; live checkout is not enabled yet.</p><Link href="/china-airport-rail-backup-kit" className="mt-3 inline-flex min-h-11 items-center font-semibold underline underline-offset-4 text-teal-950">View toolkit and free sample →</Link></section>
       <TravelServiceChoices source="pricing" preview={process.env.VERCEL_ENV === "preview"} available={{ arrival: orderingOpen, hotel: hotelPublicEntryOpen(host), itinerary: host === "www.goeast.ai" && itineraryDiscoveryOpen() }} />
 
-      <h2 id="philosophy-plans" className="mb-5 scroll-mt-24 border-t border-sand pt-6 text-2xl font-bold text-ink">Chinese philosophy plans</h2>
+      <h2 id="philosophy-plans" className="mb-5 scroll-mt-24 border-t border-sand pt-6 text-2xl font-bold text-ink">Free Chinese philosophy resources</h2>
       <div className="grid md:grid-cols-2 gap-6 mb-12">
         {/* Free tier */}
         <div className="rounded-xl border border-sand bg-white p-8">
@@ -110,102 +100,20 @@ export default async function PricingPage() {
           </Link>
         </div>
 
-        {/* Pro tier */}
-        <div className="rounded-xl border-2 border-china-red bg-white p-8 relative">
-          <span className="absolute -top-3 left-8 bg-china-red text-white text-xs px-3 py-1 rounded-full font-medium">
-            Pro
-          </span>
-          <h2 className="text-xl font-semibold text-ink mb-2">GoEast.ai Pro</h2>
-          <p className="text-sm text-warm mb-6">For deeper practice</p>
-          <div className="mb-6">
-            <span className="text-4xl font-bold text-ink">$4.99</span>
-            <span className="text-warm">/month</span>
-          </div>
-          <ul className="space-y-3 mb-8">
-            {proFeatures.map((feature) => (
-              <li key={feature} className="flex items-start gap-3 text-sm text-ink">
-                <svg
-                  className="w-5 h-5 text-china-red flex-shrink-0 mt-0.5"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
-                {feature}
-              </li>
-            ))}
-          </ul>
-          <PricingClient paymentEnabled={config.paymentEnabled}>
-            <p className="text-xs text-warm/70 mt-3 break-words">
-              $4.99/month · auto-renews · cancel anytime in Account ·{" "}
-              <Link href="/terms" className="underline hover:text-china-red">
-                Terms &amp; refund policy
-              </Link>
-              . Taxes, if any, are calculated at checkout.
-            </p>
-          </PricingClient>
+        <div className="rounded-xl border border-sand bg-cream p-8">
+          <h2 className="text-xl font-semibold text-ink mb-2">Existing customers</h2>
+          <p className="text-sm leading-relaxed text-warm mb-4">New philosophy subscriptions and new Career Decision Report purchases are closed. Existing membership benefits, renewal and cancellation settings, and purchased reports are unchanged.</p>
+          <Link href="/account" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4 text-ink">Manage your account and past purchases →</Link>
         </div>
       </div>
-
-      {decisionReportPublicCheckoutConfigured() && (
-        <section aria-labelledby="career-decision-report" className="mb-12 rounded-xl border border-sand bg-cream p-6 sm:p-8">
-          <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
-            <div className="min-w-0 max-w-lg">
-              <h2 id="career-decision-report" className="mb-2 text-xl font-semibold text-ink">Career Decision Report</h2>
-              <p className="text-sm leading-relaxed text-warm">
-                Turn your I Ching cast into a private report comparing two work options, with one question to verify and a reversible seven-day test.
-              </p>
-            </div>
-            <div>
-              <p className="text-2xl font-bold text-ink">$1.99 USD</p>
-              <p className="text-xs text-warm">One-time payment. No subscription.</p>
-            </div>
-          </div>
-          <Link href={WORK_DECISION_ENTRY} prefetch={false}
-            className="mt-5 inline-block rounded-lg bg-ink px-5 py-3 text-sm font-semibold text-white hover:bg-ink/90">
-            Start a work decision
-          </Link>
-          <p className="mt-3 text-xs text-warm">Casting is free. Sign in after casting if you choose to order. Any tax is shown at checkout.</p>
-        </section>
-      )}
-
-      {/* What Pro actually adds — faithful to the implementation (docs/entitlements.md) */}
-      <section className="mb-12 p-6 bg-cream rounded-xl border border-sand">
-        <h2 className="text-lg font-semibold text-ink mb-3">What a Pro reading adds</h2>
-        <div className="grid md:grid-cols-2 gap-4 text-sm">
-          <div className="p-4 bg-white rounded-lg border border-sand">
-            <p className="font-medium text-ink mb-2">Free reading</p>
-            <ul className="space-y-1 text-warm">
-              <li>• Traditional teaching, quoted from the classic</li>
-              <li>• AI interpretation of your question</li>
-              <li>• I Ching consults end with reflection questions</li>
-              <li>• 300–800 words depending on philosopher</li>
-            </ul>
-          </div>
-          <div className="p-4 bg-white rounded-lg border-2 border-china-red">
-            <p className="font-medium text-china-red mb-2">Pro deep reading — everything in Free, plus</p>
-            <ul className="space-y-1 text-warm">
-              <li>• “Going Deeper”: a second angle on your question</li>
-              <li>• Zi Wei: decade &amp; year timing, palace interactions</li>
-              <li>• 3 reflection questions + one follow-up invitation</li>
-              <li>• Up to ~2× the length</li>
-            </ul>
-          </div>
-        </div>
-        <p className="text-xs text-warm/60 mt-3">
-          Same engine, same sources — Pro readings go deeper and longer, and you get 10 per day instead of 3.
-        </p>
-      </section>
 
       {/* Real same-condition example — verbatim excerpts from docs/samples/ */}
       <section id="example" className="mb-12 p-6 bg-cream rounded-xl border border-sand">
         <ExampleViewed />
         <h2 className="text-lg font-semibold text-ink mb-2">
-          The same cast, twice — Free vs Pro
+          Historical example: the same cast, two readings
         </h2>
-        <p className="text-xs text-warm/70 mb-6 break-words">{SAMPLE_DEMO_CONDITIONS}</p>
+        <p className="text-xs text-warm/70 mb-6 break-words">{SAMPLE_DEMO_CONDITIONS} This example remains available for cultural study; new Pro purchases are closed.</p>
         <div className="grid md:grid-cols-2 gap-4">
           {/* Free card */}
           <div className="p-4 bg-white rounded-lg border border-sand break-words">

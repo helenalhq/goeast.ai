@@ -25,7 +25,7 @@ export default function ResumeButton() {
   return (
     <div className="border-t border-sand pt-4">
       <p className="text-sm text-warm mb-3">
-        Your subscription will be cancelled at the end of the current period.
+        Your subscription will be cancelled at the end of the current paid period. Resuming removes that scheduled cancellation and may restore future automatic renewals.
       </p>
       <button
         onClick={handleResume}

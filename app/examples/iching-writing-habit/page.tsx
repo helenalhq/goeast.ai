@@ -114,7 +114,7 @@ export default function ExamplesPage() {
         </section>
       </div>
 
-      {/* Direct upgrade CTA — after seeing the Pro value, no extra navigation needed */}
+      {/* Free cultural reading entry */}
       <ExampleUpgradeCta />
 
       {/* Follow-up / action / reflection demonstration — same cast, labeled as demonstration */}
@@ -175,8 +175,8 @@ export default function ExamplesPage() {
 
       <footer className="mt-8 text-center text-sm text-warm">
         <p>
-          <Link href="/pricing" className="text-china-red hover:underline">
-            ← Back to pricing
+          <Link href="/pricing#example" className="text-china-red hover:underline">
+            ← Back to the reading example
           </Link>{" "}
           ·{" "}
           <Link href="/iching" className="text-china-red hover:underline">

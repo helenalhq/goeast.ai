@@ -1,12 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
-import { getSiteConfig } from "@/lib/config";
 import { hasActiveProEntitlement, getSubscriptionByUserId } from "@/lib/creem";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { decisionReportAccessConfigured } from "@/lib/decision-report-availability";
 import type { Metadata } from "next";
 import LogoutButton from "./logout-button";
-import UpgradeButton from "./upgrade-button";
 import CancelButton from "./cancel-button";
 import ResumeButton from "./resume-button";
 import PendingRefresher from "./pending-refresher";
@@ -36,7 +34,6 @@ export default async function AccountPage({
 }) {
   const { checkout } = await searchParams;
   const supabase = await createClient();
-  const config = getSiteConfig();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -148,15 +145,8 @@ export default async function AccountPage({
         </div>
 
         {activeSub?.status === "active" && <CancelButton />}
-        {activeSub?.status === "scheduled_cancel" && <ResumeButton />}
-        {!hasAccess && !config.paymentEnabled && (
-          <div className="border-t border-sand pt-4">
-            <div className="flex items-center gap-2 text-warm">
-              <span className="text-sm">升级功能即将上线</span>
-              <span className="text-xs bg-gold/20 text-gold px-2 py-0.5 rounded">Coming soon</span>
-            </div>
-          </div>
-        )}
+        {hasAccess && activeSub?.status === "scheduled_cancel" && activeSub.expires_at && Date.parse(activeSub.expires_at) > Date.now() && <ResumeButton />}
+        {!hasAccess && !checkoutPending && <p className="border-t border-sand pt-4 text-sm text-warm">New philosophy purchases are closed. Free readings remain available.</p>}
         {checkoutPending && (
           <>
             <PendingRefresher />
@@ -174,7 +164,6 @@ export default async function AccountPage({
             </div>
           </>
         )}
-        {!hasAccess && !checkoutPending && config.paymentEnabled && <UpgradeButton />}
       </div>
 
       {decisionReportAccessConfigured(user.id) && (
