@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import BackupKitDownload from "@/components/BackupKitDownload";
 import FAQ from "@/components/FAQ";
 import JsonLd from "@/components/JsonLd";
+import { backupKitTestCheckout } from "@/lib/backup-kit-test-checkout";
 import { generateFAQJsonLd } from "@/lib/faq-templates";
-import { BACKUP_KIT_PATH, BACKUP_KIT_PRICE, BACKUP_KIT_REVIEWED, BACKUP_KIT_TITLE } from "@/lib/backup-kit";
+import { BACKUP_KIT_PATH, BACKUP_KIT_PRICE, BACKUP_KIT_REVIEWED, BACKUP_KIT_TITLE, BACKUP_KIT_SAMPLE } from "@/lib/backup-kit";
 
 const title = "China Airport & Rail Backup Kit | Offline PDF for China Travelers";
 const description = "Download a free 3-page airport and train transfer backup PDF for China: Shanghai and Beijing airport checks, missed 12306 trains, and bilingual offline travel cards. No sign-in or payment for the sample.";
@@ -31,6 +33,7 @@ const faqs = [
 ];
 
 export default function BackupKitPage() {
+  const testCheckout = backupKitTestCheckout();
   return <>
     <JsonLd data={{ "@context": "https://schema.org", "@type": "WebPage", name: BACKUP_KIT_TITLE, description, url: canonical, dateModified: BACKUP_KIT_REVIEWED, isPartOf: { "@type": "WebSite", name: "GoEast.ai", url: "https://www.goeast.ai/" } }} />
     <section className="border-b border-[#2d584f] bg-[#122f2b] bg-[radial-gradient(ellipse_at_top_right,#285849_0%,transparent_65%)] text-white">
@@ -50,6 +53,12 @@ export default function BackupKitPage() {
             <li><strong>When a connection fails:</strong> work back from your train boarding cutoff and check an alternative departure before changing other bookings.</li>
             <li><strong>Offline communication:</strong> keep short English–Chinese phrases and travel details to show airport, rail or hotel staff.</li>
           </ul>
+          <figure className="mt-5">
+            <a href={BACKUP_KIT_SAMPLE} download aria-label="Download the free preview shown here" className="block rounded-xl border border-[#bfd3c7] bg-[#edf5ef] p-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#155548]">
+              <Image src="/images/backup-kit-sample-spread.jpg" alt="Preview of the China Airport & Rail Backup Kit: Shanghai transfer worksheet and bilingual phrase cards" width={940} height={680} unoptimized className="h-auto w-full rounded-lg"/>
+            </a>
+            <figcaption className="mt-2 text-xs leading-relaxed text-[#405b4b]">Two pages from the actual free sample. Click to save the three-page PDF; no sign-in required.</figcaption>
+          </figure>
           <p className="mt-4 rounded-lg bg-[#edf5ef] p-3 text-sm leading-relaxed text-[#23493d]">The sample is a planning and communication reference. It does not check live seats, promise a transfer time or provide emergency assistance.</p>
         </section>
         <section className="rounded-2xl border border-[#bfd3c7] bg-[#edf5ef] p-5 sm:p-7">
@@ -59,7 +68,8 @@ export default function BackupKitPage() {
             <li><strong>5 cities, 8 airports:</strong> airport and station identification checks for Shanghai, Beijing, Guangzhou, Chongqing and Chengdu.</li>
             <li><strong>3 worked examples:</strong> practical airport and railway connection decisions, with alternatives to verify when plans change.</li>
             <li><strong>8 show-screen cards:</strong> useful English–Chinese messages to show staff, including station and booking checks.</li>
-            <li><strong>2 worksheets:</strong> a destination card and a time budget table to fill in before travelling.</li>
+            <li><strong>2 printable worksheets:</strong> a destination card and a time budget table to complete by hand before travelling.</li>
+            <li><strong>Clickable PDF contents:</strong> tap any city or section in the table of contents; no internet required after download.</li>
           </ul>
           <p className="mt-4 text-sm text-[#334e46]"><strong>Proposed price: {BACKUP_KIT_PRICE} one-time.</strong> Checkout is not enabled; the three-page sample is free to save now.</p>
         </section>
@@ -89,7 +99,10 @@ export default function BackupKitPage() {
         <div className="mt-4"><BackupKitDownload source="kit_page"/></div>
         <div className="mt-5 border-t border-[#bfd3c7] pt-4 text-sm leading-relaxed text-[#334e46]">
           <p className="font-bold text-[#12352e]">Planned full kit · {BACKUP_KIT_PRICE} one-time</p>
-          <p className="mt-1">Purchase is not yet available. Payment is not enabled.</p>
+          {testCheckout ? <>
+            <p className="mt-1">Preview only: test the sandbox checkout for the full PDF. No real payment.</p>
+            <a href={testCheckout} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center rounded-lg border-2 border-[#155548] px-4 py-2 text-sm font-bold text-[#155548] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#155548]">Test checkout · US$5.99</a>
+          </> : <p className="mt-1">Purchase is not yet available. Payment is not enabled.</p>}
         </div>
       </aside>
     </div>

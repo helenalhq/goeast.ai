@@ -5,9 +5,11 @@ import BackupKitPage, { metadata } from "@/app/china-airport-rail-backup-kit/pag
 
 const log = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/analytics", () => ({ logEvent: log }));
-afterEach(() => { cleanup(); log.mockClear(); });
+afterEach(() => { cleanup(); log.mockClear(); vi.unstubAllEnvs(); });
 
 it("offers an honest free PDF sample and a planned rather than purchasable full kit", () => {
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("VERCEL_GIT_COMMIT_REF", "feat/goeast-guide-first-pdf-kit-20261231");
   const { container } = render(<BackupKitPage/>);
   expect(screen.getByRole("heading", { level: 1, name: "China Airport & Rail Backup Kit" })).toBeTruthy();
   const sample = screen.getByRole("link", { name: "Download free sample (PDF)" });
@@ -22,4 +24,26 @@ it("offers an honest free PDF sample and a planned rather than purchasable full 
   expect(container.querySelector("a[href*='creem.io'], form, [itemtype*='Offer']")).toBeNull();
   expect(container.querySelector("script[type='application/ld+json']")?.textContent).not.toContain('"@type":"Offer"');
   expect(metadata.alternates?.canonical).toBe("https://www.goeast.ai/china-airport-rail-backup-kit");
+});
+
+
+it("links the actual sample screenshot to the downloadable PDF", () => {
+  render(<BackupKitPage/>);
+  expect(screen.getByAltText("Preview of the China Airport & Rail Backup Kit: Shanghai transfer worksheet and bilingual phrase cards")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Download the free preview shown here" }).getAttribute("href")).toBe("/downloads/china-airport-rail-backup-kit-sample.pdf");
+});
+
+it("exposes the exact test product only in the intended Preview branch, never production or other branches", () => {
+  vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("VERCEL_GIT_COMMIT_REF", "feat/goeast-guide-first-pdf-kit-20261231");
+  const ui = render(<BackupKitPage/>);
+  expect(screen.getByRole("link", { name: "Test checkout · US$5.99" }).getAttribute("href")).toBe("https://creem.io/test/product/prod_5wpoOlJqBN2CdjGaX8Dif1");
+  expect(screen.getByText(/No real payment/)).toBeTruthy();
+  vi.stubEnv("VERCEL_GIT_COMMIT_REF", "other-preview");
+  ui.rerender(<BackupKitPage/>);
+  expect(screen.queryByRole("link", { name: /Test checkout/ })).toBeNull();
+  vi.stubEnv("VERCEL_GIT_COMMIT_REF", "feat/goeast-guide-first-pdf-kit-20261231");
+  vi.stubEnv("VERCEL_ENV", "production");
+  ui.rerender(<BackupKitPage/>);
+  expect(screen.queryByRole("link", { name: /Test checkout/ })).toBeNull();
 });
