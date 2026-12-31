@@ -7,7 +7,7 @@ import JsonLd from "@/components/JsonLd";
 import { getKitConfig } from "@/lib/backup-kit-access";
 export const dynamic = "force-dynamic";
 import { generateFAQJsonLd } from "@/lib/faq-templates";
-import { BACKUP_KIT_PATH, BACKUP_KIT_PRICE, BACKUP_KIT_REVIEWED, BACKUP_KIT_TITLE, BACKUP_KIT_SAMPLE } from "@/lib/backup-kit";
+import { BACKUP_KIT_PATH, BACKUP_KIT_PRICE, BACKUP_KIT_REVIEWED, BACKUP_KIT_TITLE, backupKitSamplePath } from "@/lib/backup-kit";
 
 const title = "China Airport & Rail Backup Kit | Offline PDF for China Travelers";
 const description = "Download a free 3-page airport and train transfer backup PDF for China: Shanghai and Beijing airport checks, missed 12306 trains, and bilingual offline travel cards. No sign-in or payment for the sample.";
@@ -42,11 +42,11 @@ export default function BackupKitPage() {
     <JsonLd data={{ "@context": "https://schema.org", "@type": "WebPage", name: BACKUP_KIT_TITLE, description, url: canonical, dateModified: BACKUP_KIT_REVIEWED, isPartOf: { "@type": "WebSite", name: "GoEast.ai", url: "https://www.goeast.ai/" } }} />
     {live && <JsonLd data={{"@context":"https://schema.org","@type":"Product",name:BACKUP_KIT_TITLE,description:"17-page offline PDF for airport and rail connections in China, with bilingual assistance cards and printable worksheets.",image:"https://www.goeast.ai/images/backup-kit-sample-spread.jpg",brand:{"@type":"Brand",name:"GoEast.ai"},offers:{"@type":"Offer",price:"5.99",priceCurrency:"USD",availability:"https://schema.org/InStock",url:canonical}}}/>}
     <section className="border-b border-[#2d584f] bg-[#122f2b] bg-[radial-gradient(ellipse_at_top_right,#285849_0%,transparent_65%)] text-white">
-      <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
+      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-12">
         <p className="text-xs font-bold uppercase tracking-[.15em] text-[#a6dfcb]">GoEast travel toolkit · Downloadable PDF</p>
         <h1 className="mt-3 max-w-3xl text-4xl font-bold leading-tight tracking-tight text-balance sm:text-5xl">{BACKUP_KIT_TITLE}</h1>
         <p className="mt-3 max-w-2xl text-base leading-relaxed text-[#d8eae4] sm:text-lg">Save an offline backup before you fly. Know which station you need, what to do if a train connection breaks, and what to show staff when you cannot explain it in Chinese.</p>
-        <div className="mt-5 inline-flex rounded-full border border-[#719b8c] px-3 py-1.5 text-sm font-semibold text-[#d5f7e9]">Free 3-page sample · No account needed</div>
+        <div className="mt-5 inline-flex rounded-full border border-[#719b8c] px-3 py-1.5 text-sm font-semibold text-[#d5f7e9]">Free 3-page sample · No account needed{live ? " · Complete PDF " + BACKUP_KIT_PRICE + " once" : ""}</div>
       </div>
     </section>
     <div className="mx-auto grid max-w-5xl gap-5 px-4 py-7 sm:px-6 lg:grid-cols-[minmax(0,1fr)_300px]">
@@ -59,7 +59,7 @@ export default function BackupKitPage() {
           <p className="font-bold text-[#12352e]">{live?"Complete PDF":"Planned full kit"} · {BACKUP_KIT_PRICE} one-time</p>
           {live ? <>
             <p className="mt-1">17-page PDF · one-time purchase. Download directly after verified payment in this browser. No GoEast account needed. Applicable tax is shown at checkout.</p>
-            <form action={BACKUP_KIT_PATH+"/start"} method="post"><button type="submit" className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-[#155548] px-4 py-3 text-sm font-bold text-white hover:bg-[#12352e] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#155548]">Buy complete PDF · US$5.99</button></form>
+            <form action={BACKUP_KIT_PATH+"/start"} method="post"><button type="submit" className="mt-3 inline-flex min-h-11 w-fit max-w-full items-center justify-center rounded-lg bg-[#155548] px-4 py-3 text-sm font-bold text-white hover:bg-[#12352e] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#155548]">Buy complete PDF · US$5.99</button></form>
             <p className="mt-3 text-xs">Already paid? <a href="https://creem.io/portal/login" className="font-semibold underline" target="_blank" rel="noopener noreferrer">Access your Creem order</a> with your purchase email, or <Link href="/contact" className="font-semibold underline">contact GoEast</Link>. Do not pay twice. <Link href="/terms#airport-rail-backup-kit" className="font-semibold underline">Terms &amp; refunds</Link>.</p>
           </> : testCheckout ? <>
             <p className="mt-1">Preview only: test the sandbox checkout for the full PDF. No real payment. After verification, download the PDF directly here in the same browser.</p>
@@ -76,7 +76,7 @@ export default function BackupKitPage() {
             <li><strong>Offline communication:</strong> keep short English–Chinese phrases and travel details to show airport, rail or hotel staff.</li>
           </ul>
           <figure className="mt-5">
-            <a href={BACKUP_KIT_SAMPLE} download aria-label="Download the free preview shown here" className="block rounded-xl border border-[#bfd3c7] bg-[#edf5ef] p-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#155548]">
+            <a href={backupKitSamplePath("kit_page")} download aria-label="Download the free preview shown here" className="block rounded-xl border border-[#bfd3c7] bg-[#edf5ef] p-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#155548]">
               <Image src="/images/backup-kit-sample-spread.jpg" alt="Preview of the China Airport & Rail Backup Kit: Shanghai transfer worksheet and bilingual phrase cards" width={940} height={680} unoptimized className="h-auto w-full rounded-lg"/>
             </a>
             <figcaption className="mt-2 text-xs leading-relaxed text-[#405b4b]">Two pages from the actual free sample. Click to save the three-page PDF; no sign-in required.</figcaption>

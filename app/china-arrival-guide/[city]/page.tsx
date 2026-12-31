@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BackupKitFeature from "@/components/BackupKitFeature";
 import { notFound } from "next/navigation";
 import { arrivalFiveCityVisible } from "@/lib/arrival-orders-runtime";
 import JsonLd from "@/components/JsonLd";
@@ -88,6 +89,7 @@ export default async function CityArrivalGuide({ params }: Props) {
         <p className="mt-2 leading-relaxed">{city.answer}</p>
         <p className="mt-3"><a href={city.source} className="font-semibold text-[#12564b] underline underline-offset-4">{city.sourceLabel}</a></p>
       </section>
+      <BackupKitFeature source="arrival_city" />
       {fiveCity&&<section className="rounded-xl border border-[#c8ddd5] bg-[#edf7f3] p-5">
         <h2 className="text-xl font-bold">Already booked your flight and hotel?</h2>
         <p className="mt-2">Check whether we can verify your {city.name} arrival. For eligible trips, a personalized airport-to-hotel plan costs US$12.90 once and includes a backup route and a Chinese address card. The eligibility check and sample are free.</p>

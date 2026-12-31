@@ -16,7 +16,7 @@ it("offers an honest free PDF sample and a planned rather than purchasable full 
   const asideHeading = screen.getByRole("heading", { name: "Free sample" });
   const detailHeading = screen.getByRole("heading", { name: "What is in the free sample?" });
   expect(asideHeading.compareDocumentPosition(detailHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(sample.getAttribute("href")).toBe("/downloads/china-airport-rail-backup-kit-sample.pdf");
+  expect(sample.getAttribute("href")).toBe("/china-airport-rail-backup-kit/sample/kit_page");
   expect(sample.hasAttribute("download")).toBe(true);
   sample.addEventListener("click", event => event.preventDefault());
   fireEvent.click(sample);
@@ -33,7 +33,7 @@ it("offers an honest free PDF sample and a planned rather than purchasable full 
 it("links the actual sample screenshot to the downloadable PDF", () => {
   render(<BackupKitPage/>);
   expect(screen.getByAltText("Preview of the China Airport & Rail Backup Kit: Shanghai transfer worksheet and bilingual phrase cards")).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Download the free preview shown here" }).getAttribute("href")).toBe("/downloads/china-airport-rail-backup-kit-sample.pdf");
+  expect(screen.getByRole("link", { name: "Download the free preview shown here" }).getAttribute("href")).toBe("/china-airport-rail-backup-kit/sample/kit_page");
 });
 
 it("starts a server checkout only in the intended configured Preview branch, never production or other branches", () => {

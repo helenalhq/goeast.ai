@@ -1,5 +1,6 @@
 import ArrivalCoverageLink from "@/components/arrival-coverage-link";
 import Link from "next/link";
+import BackupKitFeature from "@/components/BackupKitFeature";
 import { ARRIVAL_HUB, SHANGHAI_SAMPLE, arrivalCities, arrivalMetadata, cityArrivalPath } from "@/lib/arrival-guides";
 
 export const metadata = arrivalMetadata(
@@ -40,6 +41,7 @@ export default function ArrivalGuideHub() {
         <p className="mt-4"><Link href={SHANGHAI_SAMPLE + "#examples"} className="font-semibold text-[#12564b] underline underline-offset-4">See a free Shanghai airport-to-hotel report sample</Link></p>
         <p className="mt-2 text-sm text-ink/75">These guides are free. The Shanghai sample shows a separate personalized report; this guide does not take bookings or payments.</p>
       </section>
+      <BackupKitFeature source="arrival_hub" />
     </div>
   );
 }
