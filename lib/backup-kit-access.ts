@@ -51,7 +51,7 @@ export function checkoutUrl(raw:unknown,productId:string,checkoutId:string,mode:
   return null;
  }catch{return null;}
 }
-export function getKitConfig(env:NodeJS.ProcessEnv=process.env){
+export function getKitConfig(env:Readonly<Record<string,string|undefined>>=process.env){
  const validSku=(id:string|undefined):id is string=>!!id&&/^prod_[A-Za-z0-9]{1,100}$/.test(id);
  const validKey=(key:string|undefined):key is string=>!!key&&/^[a-f0-9]{64}$/.test(key);
  if(env.VERCEL_ENV==="production"){
