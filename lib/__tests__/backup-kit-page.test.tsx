@@ -36,17 +36,22 @@ it("links the actual sample screenshot to the downloadable PDF", () => {
   expect(screen.getByRole("link", { name: "Download the free preview shown here" }).getAttribute("href")).toBe("/downloads/china-airport-rail-backup-kit-sample.pdf");
 });
 
-it("exposes the exact test product only in the intended Preview branch, never production or other branches", () => {
+it("starts a server checkout only in the intended configured Preview branch, never production or other branches", () => {
   vi.stubEnv("VERCEL_ENV", "preview");
   vi.stubEnv("VERCEL_GIT_COMMIT_REF", "feat/goeast-guide-first-pdf-kit-20261231");
+  vi.stubEnv("VERCEL_URL", "test.vercel.app");
+  vi.stubEnv("GOEAST_KIT_CREEM_TEST_KEY", "creem_test_fixture");
+  vi.stubEnv("GOEAST_KIT_COOKIE_SECRET", "f".repeat(64));
+  vi.stubEnv("GOEAST_KIT_PRIVATE_PDF_URL", "https://project.supabase.co/storage/v1/object/authenticated/kit/test.pdf");
+  vi.stubEnv("GOEAST_KIT_PRIVATE_PDF_TOKEN", "fixture");
   const ui = render(<BackupKitPage/>);
-  expect(screen.getByRole("link", { name: "Test checkout · US$5.99" }).getAttribute("href")).toBe("https://creem.io/test/product/prod_5wpoOlJqBN2CdjGaX8Dif1");
+  expect(screen.getByRole("button", { name: "Test checkout · US$5.99" }).closest("form")?.getAttribute("action")).toBe("/china-airport-rail-backup-kit/start");
   expect(screen.getByText(/No real payment/)).toBeTruthy();
   vi.stubEnv("VERCEL_GIT_COMMIT_REF", "other-preview");
   ui.rerender(<BackupKitPage/>);
-  expect(screen.queryByRole("link", { name: /Test checkout/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Test checkout/ })).toBeNull();
   vi.stubEnv("VERCEL_GIT_COMMIT_REF", "feat/goeast-guide-first-pdf-kit-20261231");
   vi.stubEnv("VERCEL_ENV", "production");
   ui.rerender(<BackupKitPage/>);
-  expect(screen.queryByRole("link", { name: /Test checkout/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Test checkout/ })).toBeNull();
 });

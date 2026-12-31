@@ -4,7 +4,8 @@ import Image from "next/image";
 import BackupKitDownload from "@/components/BackupKitDownload";
 import FAQ from "@/components/FAQ";
 import JsonLd from "@/components/JsonLd";
-import { backupKitTestCheckout } from "@/lib/backup-kit-test-checkout";
+import { getKitConfig } from "@/lib/backup-kit-access";
+export const dynamic = "force-dynamic";
 import { generateFAQJsonLd } from "@/lib/faq-templates";
 import { BACKUP_KIT_PATH, BACKUP_KIT_PRICE, BACKUP_KIT_REVIEWED, BACKUP_KIT_TITLE, BACKUP_KIT_SAMPLE } from "@/lib/backup-kit";
 
@@ -33,7 +34,7 @@ const faqs = [
 ];
 
 export default function BackupKitPage() {
-  const testCheckout = backupKitTestCheckout();
+  const testCheckout = getKitConfig() !== null;
   return <>
     <JsonLd data={{ "@context": "https://schema.org", "@type": "WebPage", name: BACKUP_KIT_TITLE, description, url: canonical, dateModified: BACKUP_KIT_REVIEWED, isPartOf: { "@type": "WebSite", name: "GoEast.ai", url: "https://www.goeast.ai/" } }} />
     <section className="border-b border-[#2d584f] bg-[#122f2b] bg-[radial-gradient(ellipse_at_top_right,#285849_0%,transparent_65%)] text-white">
@@ -53,8 +54,8 @@ export default function BackupKitPage() {
         <div className="mt-5 border-t border-[#bfd3c7] pt-4 text-sm leading-relaxed text-[#334e46]">
           <p className="font-bold text-[#12352e]">Planned full kit · {BACKUP_KIT_PRICE} one-time</p>
           {testCheckout ? <>
-            <p className="mt-1">Preview only: test the sandbox checkout for the full PDF. No real payment. Creem uses an emailed order-access link after test payment.</p>
-            <a href={testCheckout} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center rounded-lg border-2 border-[#155548] px-4 py-2 text-sm font-bold text-[#155548] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#155548]">Test checkout · US$5.99</a>
+            <p className="mt-1">Preview only: test the sandbox checkout for the full PDF. No real payment. After verification, download the PDF directly here in the same browser.</p>
+            <form action={BACKUP_KIT_PATH+"/start"} method="post"><button type="submit" className="mt-3 inline-flex min-h-11 items-center rounded-lg border-2 border-[#155548] px-4 py-2 text-sm font-bold text-[#155548] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#155548]">Test checkout · US$5.99</button></form>
           </> : <p className="mt-1">Purchase is not yet available. Payment is not enabled.</p>}
         </div>
       </aside>
