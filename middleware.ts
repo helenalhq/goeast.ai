@@ -14,7 +14,8 @@ export async function middleware(request: NextRequest) {
     : "script-src 'self' 'unsafe-inline' https://va.vercel-scripts.com";
   const kitPath = "/china-airport-rail-backup-kit";
   const kitSandbox = process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "feat/goeast-guide-first-pdf-kit-20261231" && request.nextUrl.pathname === kitPath;
-  const formAction = kitSandbox ? "'self' https://creem.io https://www.creem.io https://checkout.creem.io" : "'self'";
+  const kitLive = process.env.VERCEL_ENV === "production" && process.env.VERCEL_GIT_COMMIT_REF === "main" && process.env.GOEAST_KIT_LIVE_ENABLED === "true" && request.nextUrl.origin === "https://www.goeast.ai" && request.nextUrl.pathname === kitPath;
+  const formAction = kitSandbox || kitLive ? "'self' https://creem.io https://www.creem.io https://checkout.creem.io" : "'self'";
   response.headers.set(
     "Content-Security-Policy",
     `default-src 'self'; ${scriptSrc}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https:; frame-ancestors 'self'; base-uri 'self'; form-action ${formAction}`

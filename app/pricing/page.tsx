@@ -1,3 +1,4 @@
+import { getKitConfig } from "@/lib/backup-kit-access";
 import { hotelPublicEntryOpen } from "@/lib/hotel-checkout.mjs";
 import { itineraryDiscoveryOpen } from "@/lib/itinerary-preview/discovery";
 import TravelServiceChoices from "@/components/TravelServiceChoices";
@@ -63,7 +64,7 @@ export default async function PricingPage() {
         <Link href="#travel-services" className="inline-flex min-h-11 items-center underline underline-offset-4">Travel reports</Link>
         <Link href="#philosophy-plans" className="inline-flex min-h-11 items-center underline underline-offset-4">Free cultural readings</Link>
       </nav>
-      <section className="mb-6 rounded-xl border border-sand bg-cream p-5"><h2 className="text-xl font-semibold text-ink">China Airport &amp; Rail Backup Kit</h2><p className="mt-2 text-sm text-warm">Download the free 3-page offline PDF sample. The planned full kit is a separate one-time travel product; live checkout is not enabled yet.</p><Link href="/china-airport-rail-backup-kit" className="mt-3 inline-flex min-h-11 items-center font-semibold underline underline-offset-4 text-teal-950">View toolkit and free sample →</Link></section>
+      <section className="mb-6 rounded-xl border border-sand bg-cream p-5"><h2 className="text-xl font-semibold text-ink">China Airport &amp; Rail Backup Kit</h2><p className="mt-2 text-sm text-warm">Download the free 3-page offline PDF sample. {getKitConfig()?.mode==="prod"?"The complete 17-page kit is US$5.99 once, available for download after payment.":"The planned full kit is a separate one-time travel product; live checkout is not enabled yet."}</p><Link href="/china-airport-rail-backup-kit" className="mt-3 inline-flex min-h-11 items-center font-semibold underline underline-offset-4 text-teal-950">View toolkit and free sample →</Link></section>
       <TravelServiceChoices source="pricing" preview={process.env.VERCEL_ENV === "preview"} available={{ arrival: orderingOpen, hotel: hotelPublicEntryOpen(host), itinerary: host === "www.goeast.ai" && itineraryDiscoveryOpen() }} />
 
       <h2 id="philosophy-plans" className="mb-5 scroll-mt-24 border-t border-sand pt-6 text-2xl font-bold text-ink">Free Chinese philosophy resources</h2>

@@ -1,3 +1,4 @@
+import { getKitConfig } from "@/lib/backup-kit-access";
 import { hotelPublicEntryOpen } from "@/lib/hotel-checkout.mjs";
 import { itineraryDiscoveryOpen } from "@/lib/itinerary-preview/discovery";
 import { travelServiceDiscoveryLines } from "@/lib/travel-service-discovery";
@@ -84,7 +85,7 @@ export async function GET(request: Request) {
     "",
     "## Downloadable offline travel toolkit",
     "",
-    `- [China Airport & Rail Backup Kit](https://www.goeast.ai${BACKUP_KIT_PATH}): Free 3-page PDF sample for station checks, missed connections and bilingual offline communication. Full kit and payment not yet available.`,
+    `- [China Airport & Rail Backup Kit](https://www.goeast.ai${BACKUP_KIT_PATH}): Free 3-page PDF sample for station checks, missed connections and bilingual offline communication. ${host==="www.goeast.ai"&&getKitConfig()?.mode==="prod"?"Complete 17-page PDF: US$5.99 one-time; download after payment, no GoEast account needed.":"Full kit and live payment not yet available."}`,
     `- [Free sample PDF](https://www.goeast.ai${BACKUP_KIT_SAMPLE}): No sign-in required; independent resource, not live ticketing or a connection guarantee.`,
     "",
     "## Personalized travel reports",

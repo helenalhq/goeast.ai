@@ -269,3 +269,16 @@ describe("delivery reporting accuracy (paid-but-not-delivered vs delivered)", ()
     expect(logs.join("")).not.toContain("payment_confirmed");
   });
 });
+
+describe("one-time airport and rail kit never reaches legacy subscription processing",()=>{
+ it("ignores signed exact kit checkout and refund without entitlement writes or false Pro refund log",async()=>{
+  vi.stubEnv("VERCEL_ENV","production");vi.stubEnv("GOEAST_KIT_CREEM_LIVE_PRODUCT","prod_LiveKitFixture");
+  const log=vi.spyOn(console,"log").mockImplementation(()=>{});
+  try{
+   for(const event of [{eventType:"checkout.completed",object:{id:"ch_fixture",product:{id:"prod_LiveKitFixture"},mode:"prod",subscription:{id:"sub_unexpected"},order:{status:"paid",type:"onetime",amount_paid:599}}},{eventType:"refund.created",object:{id:"refund_fixture",transaction:{id:"tran_fixture",product:"prod_LiveKitFixture",mode:"prod"}}}]){
+    expect((await POST(signedReq(event))).status).toBe(200);
+   }
+   expect(activate).not.toHaveBeenCalled();expect(cancel).not.toHaveBeenCalled();expect(mockFrom).not.toHaveBeenCalled();expect(log).not.toHaveBeenCalled();
+  }finally{log.mockRestore();vi.unstubAllEnvs();}
+ });
+});

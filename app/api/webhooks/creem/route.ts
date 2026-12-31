@@ -64,6 +64,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
   }
 
+  // The offline kit is a separate one-time product; signed kit events never enter the legacy subscription ledger or analytics.
+  const kitSku = process.env.VERCEL_ENV === "production" ? process.env.GOEAST_KIT_CREEM_LIVE_PRODUCT : process.env.GOEAST_KIT_CREEM_TEST_PRODUCT;
+  const productIds = [obj.product, obj.order?.product, obj.transaction?.product, obj.checkout?.product].map(p => typeof p === "string" ? p : p?.id);
+  if (kitSku && /^prod_[A-Za-z0-9]{1,100}$/.test(kitSku) && productIds.includes(kitSku)) return NextResponse.json({ received: true });
+
   // Extract fields based on event type
   // checkout.completed: obj is the checkout, subscription nested inside
   // subscription.*: obj is the subscription itself

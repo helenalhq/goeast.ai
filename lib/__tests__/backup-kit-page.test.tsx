@@ -59,3 +59,15 @@ it("starts a server checkout only in the intended configured Preview branch, nev
   ui.rerender(<BackupKitPage/>);
   expect(screen.queryByRole("button", { name: /Test checkout/ })).toBeNull();
 });
+
+it("shows live one-time payment, accurate offer and order recovery without Test copy only when production is enabled",()=>{
+ vi.stubEnv("VERCEL_ENV","production");vi.stubEnv("VERCEL_GIT_COMMIT_REF","main");vi.stubEnv("GOEAST_KIT_LIVE_ENABLED","true");
+ vi.stubEnv("GOEAST_KIT_CREEM_LIVE_KEY","creem_live_fixture");vi.stubEnv("GOEAST_KIT_CREEM_LIVE_PRODUCT","prod_LiveFixture");vi.stubEnv("GOEAST_KIT_LIVE_COOKIE_SECRET","b".repeat(64));
+ vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL","https://vdmpcrgpvjeuozbalbpt.supabase.co");vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY","fixture-service-role");
+ const {container,rerender}=render(<BackupKitPage/>);
+ expect(screen.getByRole("button",{name:"Buy complete PDF · US$5.99"}).closest("form")?.getAttribute("action")).toBe("/china-airport-rail-backup-kit/start");
+ expect(screen.getByRole("link",{name:"Access your Creem order"}).getAttribute("href")).toBe("https://creem.io/portal/login");
+ expect(container.textContent).not.toMatch(/Test checkout|Planned full kit|Live checkout is not enabled|not available for live purchase yet/);
+ expect([...container.querySelectorAll('script[type="application/ld+json"]')].some(x=>x.textContent?.includes('"@type":"Offer"'))).toBe(true);
+ vi.stubEnv("GOEAST_KIT_LIVE_ENABLED","false");rerender(<BackupKitPage/>);expect(screen.queryByRole("button",{name:/Buy complete PDF/})).toBeNull();
+});
