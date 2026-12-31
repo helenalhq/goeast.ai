@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHmac } from "node:crypto";
 import { GET, POST } from "@/app/api/decision-report/[id]/route";
-import { POST as checkout } from "@/app/api/decision-report/checkout/route";
+import { POST as checkout } from "./fixtures/retired-decision-checkout";
 import { POST as webhook } from "@/app/api/decision-report/webhook/route";
 import { generateDecisionReport } from "@/lib/decision-generation";
 import type { DecisionInput } from "@/lib/decision-core";

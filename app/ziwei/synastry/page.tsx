@@ -105,7 +105,7 @@ export default function ZiweiSynastryPage() {
         </p>
         <p className="text-sm text-warm/70 max-w-xl mx-auto mt-2">
           AI reading requires a free account — 3 readings per day, shared across all GoEast tools
-          (I Ching, Zi Wei, synastry). Pro: 10/day + deeper readings.
+          (I Ching, Zi Wei, synastry). Existing members retain their current benefits.
         </p>
         <p className="text-xs text-warm/60 max-w-xl mx-auto mt-2">
           Both persons&apos; birth data is used only to compute and compare charts. Results are saved

@@ -1,7 +1,9 @@
+import { getKitConfig } from "@/lib/backup-kit-access";
 import { hotelPublicEntryOpen } from "@/lib/hotel-checkout.mjs";
 import { itineraryDiscoveryOpen } from "@/lib/itinerary-preview/discovery";
 import { travelServiceDiscoveryLines } from "@/lib/travel-service-discovery";
 import { arrivalDiscoveryLinks } from "@/lib/arrival-guides";
+import { BACKUP_KIT_PATH, BACKUP_KIT_SAMPLE } from "@/lib/backup-kit";
 import { NextResponse } from "next/server";
 import { getAllSkills } from "@/lib/skills";
 import { getAllJourneys } from "@/lib/journeys";
@@ -57,7 +59,7 @@ export async function GET(request: Request) {
   const lines: string[] = [
     "# GoEast.ai",
     "",
-    "> Practical China travel guides and personalized arrival, hotel and itinerary reports. Explore Chinese culture and philosophy separately.",
+    "> Free practical China travel guides, downloadable offline tools, and optional personalized arrival, hotel and itinerary reports. Explore Chinese culture and philosophy separately.",
     "> 面向赴华旅客的实用攻略与个性化旅行报告；另有中国文化与哲学内容。",
     "",
     "## Quick Facts",
@@ -80,6 +82,11 @@ export async function GET(request: Request) {
     "## China Airport Arrivals",
     "",
     ...arrivalDiscoveryLinks(),
+    "",
+    "## Downloadable offline travel toolkit",
+    "",
+    `- [China Airport & Rail Backup Kit](https://www.goeast.ai${BACKUP_KIT_PATH}): Free 3-page PDF sample for station checks, missed connections and bilingual offline communication. ${host==="www.goeast.ai"&&getKitConfig()?.mode==="prod"?"Complete 17-page PDF: US$5.99 one-time; download after payment, no GoEast account needed.":"Full kit and live payment not yet available."}`,
+    `- [Free sample PDF](https://www.goeast.ai${BACKUP_KIT_SAMPLE}): No sign-in required; independent resource, not live ticketing or a connection guarantee.`,
     "",
     "## Personalized travel reports",
     "",

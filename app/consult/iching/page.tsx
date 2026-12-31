@@ -50,7 +50,7 @@ const PROCESS_STEPS = [
 const FAQ_ITEMS = [
   {
     q: "Is the I Ching reading really free?",
-    a: "Two separate actions. (1) Casting the coins is completely free and needs no account — you see your six lines, your hexagram, any changing lines, and the classical text (the same traditional text for anyone who casts that hexagram — not yet personalized). (2) The AI interpretation of YOUR question through your cast requires a free account — 3 AI readings per day (shared across all GoEast tools). Pro ($4.99/month) gives you 10 per day plus deeper readings. You only sign in when you click the AI button, and your cast and question are preserved.",
+    a: "Two separate actions. (1) Casting the coins is completely free and needs no account — you see your six lines, your hexagram, any changing lines, and the classical text (the same traditional text for anyone who casts that hexagram — not yet personalized). (2) The AI interpretation of YOUR question through your cast requires a free account — 3 AI readings per day (shared across all GoEast tools). Existing Pro members retain their 10/day quota and deeper readings; new purchases are closed. You only sign in when you click the AI button, and your cast and question are preserved.",
   },
   {
     q: "How does the coin casting work?",
@@ -125,7 +125,7 @@ export default async function ConsultIchingPage({ searchParams }: {
             Coin casting is free and requires no account.
           </p>
           <p className="text-sm text-warm/70 mt-2">
-            AI reading requires a free account — 3 readings/day shared across all tools (I Ching, Zi Wei, synastry). Pro: 10/day.
+            AI reading requires a free account — 3 readings/day shared across all tools (I Ching, Zi Wei, synastry). Existing members: 10/day.
           </p>
           <div className="mt-4">
             <Link

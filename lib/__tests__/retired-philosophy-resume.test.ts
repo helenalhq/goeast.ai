@@ -1,0 +1,9 @@
+import {beforeEach,afterEach,expect,it,vi} from "vitest";
+const h=vi.hoisted(()=>{process.env.CREEM_API_KEY="fixture";return {row:vi.fn(),fetch:vi.fn(),eq:vi.fn(),gt:vi.fn(),admin:vi.fn()}});
+vi.mock("@/lib/supabase/server",()=>({createClient:async()=>({auth:{getUser:async()=>({data:{user:{id:"fixture-owner"}}})},from:()=>{const q={select:()=>q,eq:(...args:unknown[])=>{h.eq(...args);return q;},gt:(...args:unknown[])=>{h.gt(...args);return q;},limit:()=>q,maybeSingle:h.row};return q;}})}));
+vi.mock("@supabase/supabase-js",()=>({createClient:h.admin}));
+import {POST} from "@/app/api/resume-subscription/route";
+beforeEach(()=>{vi.clearAllMocks();vi.stubGlobal("fetch",h.fetch);});
+afterEach(()=>vi.unstubAllGlobals());
+it.each([null,{creem_subscription_id:"sub_fixture",expires_at:null},{creem_subscription_id:"sub_fixture",expires_at:"2000-01-01T00:00:00Z"}])("refuses expired, missing, or nonexistent scheduled cancellations",async row=>{h.row.mockResolvedValue({data:row});const res=await POST();expect(res.status).toBe(404);expect(h.eq).toHaveBeenCalledWith("status","scheduled_cancel");expect(h.gt).toHaveBeenCalledWith("expires_at",expect.any(String));expect(h.fetch).not.toHaveBeenCalled();expect(h.admin).not.toHaveBeenCalled();});
+it("allows only the existing unexpired provider subscription to resume future renewal",async()=>{h.row.mockResolvedValue({data:{creem_subscription_id:"sub_fixture",expires_at:"2099-01-01T00:00:00Z"}});h.fetch.mockResolvedValue({ok:true});h.admin.mockReturnValue({from:()=>({update:()=>({eq:async()=>({error:null})})})});const res=await POST();expect(res.status).toBe(200);expect(h.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/v1\/subscriptions\/sub_fixture\/resume$/),expect.objectContaining({method:"POST"}));expect(h.fetch).toHaveBeenCalledTimes(1);});

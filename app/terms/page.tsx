@@ -95,6 +95,24 @@ export default function TermsPage() {
           future schedules, inventory, or boarding.
         </p>
 
+        <h3 id="airport-rail-backup-kit">China Airport &amp; Rail Backup Kit</h3>
+        <p>
+          The toolkit is a one-time digital PDF purchase, not a subscription, booking
+          service or guarantee of a connection. The full edition contains 17 pages
+          for offline use; the three-page sample is available without payment.
+          The product page shows the price and Creem displays applicable taxes at
+          checkout. No GoEast account is required.
+        </p>
+        <p>
+          Save the complete file after payment confirmation in the same browser.
+          For later access, use your purchase email with Creem's order-access
+          service. If you have paid and cannot access the file, contact{" "}
+          <a href="mailto:help@goeast.ai">help@goeast.ai</a> with your order reference
+          and purchase email before paying again. We will investigate the delivery
+          problem and resolve it or arrange an appropriate refund through Creem.
+          Your statutory rights are unaffected.
+        </p>
+
         <h2>5. Intellectual Property</h2>
         <p>
           All content, trademarks, logos, and materials on GoEast.ai are owned

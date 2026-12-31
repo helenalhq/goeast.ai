@@ -24,15 +24,16 @@ export async function POST() {
 
   const { data: sub } = await supabase
     .from("subscriptions")
-    .select("creem_subscription_id")
+    .select("creem_subscription_id, expires_at")
     .eq("user_id", user.id)
     .eq("status", "scheduled_cancel")
+    .gt("expires_at", new Date().toISOString())
     .limit(1)
     .maybeSingle();
 
-  if (!sub?.creem_subscription_id) {
+  if (!sub?.creem_subscription_id || !sub.expires_at || !Number.isFinite(Date.parse(sub.expires_at)) || Date.parse(sub.expires_at) <= Date.now()) {
     return NextResponse.json(
-      { error: "No scheduled cancellation found" },
+      { error: "No scheduled cancellation within a current paid period found" },
       { status: 404 },
     );
   }

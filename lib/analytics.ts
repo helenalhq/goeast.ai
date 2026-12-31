@@ -46,6 +46,7 @@ export type AnalyticsEvent =
   | "arrival_home_offer_clicked"
   | "arrival_order_start_clicked"
   | "arrival_trip_submitted"
+  | "backup_kit_sample_clicked"
   | "travel_service_link_clicked"
   | "travel_guide_entry_viewed"
   | "itinerary_service_viewed"

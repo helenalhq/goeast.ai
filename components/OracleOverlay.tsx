@@ -487,7 +487,6 @@ export default function OracleOverlay({
   const [reading, setReading] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
-  const [unlocking, setUnlocking] = useState(false);
   const [ritualReady, setRitualReady] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -496,17 +495,6 @@ export default function OracleOverlay({
   const scrollRef = useRef<HTMLDivElement>(null);
   const draftKey = `oracle:${slug}`;
 
-  // Reset unlocking when the page is restored from bfcache (browser Back
-  // from Creem checkout) — same fix as useUpgradeButton hook.
-  useEffect(() => {
-    const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) {
-        setUnlocking(false);
-      }
-    };
-    window.addEventListener("pageshow", onPageShow);
-    return () => window.removeEventListener("pageshow", onPageShow);
-  }, []);
 
   const config = getOracleScenarios(slug);
   const ritualType = RITUAL_MAP[slug] || "hexagram";
@@ -583,32 +571,6 @@ export default function OracleOverlay({
       scrollRef.current.scrollTop = 0;
     }
   }, [phase]);
-
-  const handleUnlock = async () => {
-    if (!user) {
-      window.location.href = loginUrlWithNext();
-      return;
-    }
-    if (unlocking) return; // guard: no duplicate checkout while in flight
-    logEvent("upgrade_clicked", { from: "oracle" });
-    setUnlocking(true);
-    try {
-      const res = await fetch("/api/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-      });
-      const { checkoutUrl } = await res.json();
-      if (checkoutUrl) {
-        window.location.href = checkoutUrl;
-        // NOTE: don't reset unlocking — browser is navigating away.
-        // pageshow listener resets it on browser Back (bfcache).
-      } else {
-        setUnlocking(false); // API error — allow retry
-      }
-    } catch {
-      setUnlocking(false); // network error — allow retry
-    }
-  };
 
   const consult = async (question: string) => {
     // Require login before using AI features
@@ -1060,52 +1022,9 @@ export default function OracleOverlay({
                       Daily consultation limit reached (10/day). Please return tomorrow for deeper consultations.
                     </p>
                   ) : (
-                    <>
-                      <p
-                        className="text-white/60 text-sm leading-relaxed mb-2"
-                        style={{ fontFamily: SERIF }}
-                      >
-                        You&apos;ve used all 3 free consultations today. Pro unlocks deep readings (~2× length) and 10 per day:
-                      </p>
-                      <ul
-                        className="text-white/40 text-xs leading-relaxed space-y-1 mb-3"
-                        style={{ fontFamily: SERIF }}
-                      >
-                        <li className="flex items-center gap-2">
-                          <span style={{ color: `rgba(${accent},0.5)` }}>额度</span>
-                          10 readings/day — including follow-up questions on saved readings
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <span style={{ color: `rgba(${accent},0.5)` }}>多哲</span>
-                          Multi-philosopher dialogue
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <span style={{ color: `rgba(${accent},0.5)` }}>易经</span>
-                          I Ching AI interpretation
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <span style={{ color: `rgba(${accent},0.5)` }}>历史</span>
-                          Conversation history saved
-                        </li>
-                      </ul>
-                      <button
-                        onClick={handleUnlock}
-                        disabled={unlocking}
-                        className="w-full py-2.5 rounded-lg text-sm font-medium disabled:opacity-40 transition-all duration-200 cursor-pointer"
-                        style={{
-                          backgroundColor: `rgba(${accent},0.15)`,
-                          border: `1px solid rgba(${accent},0.2)`,
-                          color: "rgba(255,255,255,0.85)",
-                          fontFamily: SERIF,
-                        }}
-                      >
-                        {unlocking
-                          ? "Redirecting..."
-                          : user
-                            ? "Unlock Deep Readings · $4.99/mo"
-                            : "Sign In to Unlock Deep Readings"}
-                      </button>
-                    </>
+                    <p className="text-white/60 text-sm leading-relaxed" style={{ fontFamily: SERIF }}>
+                      You&apos;ve used all 3 free consultations today. Please return tomorrow. New philosophy purchases are closed.
+                    </p>
                   )}
                 </div>
               )}
@@ -1370,21 +1289,7 @@ export default function OracleOverlay({
               >
                 {theme.footerLabel}
               </p>
-              {!isSubscribed && (
-                <button
-                  onClick={handleUnlock}
-                  disabled={unlocking}
-                  className="text-[11px] font-medium px-3.5 py-1.5 rounded-full disabled:opacity-40 cursor-pointer transition-all duration-200 hover:bg-white/10"
-                  style={{
-                    backgroundColor: `rgba(${accent},0.1)`,
-                    border: `1px solid rgba(${accent},0.18)`,
-                    color: `rgba(${accent},0.75)`,
-                    fontFamily: SERIF,
-                  }}
-                >
-                  {unlocking ? "Redirecting..." : "Unlock Deep Readings · $4.99/mo"}
-                </button>
-              )}
+
             </div>
           </div>
         )}

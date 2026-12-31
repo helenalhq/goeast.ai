@@ -5,6 +5,7 @@ import TravelServiceChoices from "@/components/TravelServiceChoices";
 import { HOTEL_SAMPLE_PATH } from "@/lib/travel-service-discovery";
 import { cityArrivalPath } from "@/lib/arrival-guides";
 import ArrivalGuideFeature from "@/components/ArrivalGuideFeature";
+import BackupKitFeature from "@/components/BackupKitFeature";
 import { travelSocial } from "@/lib/travel-social";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -114,7 +115,6 @@ export default async function ChinaTravelGuidePage() {
       <ArrivalGuideFeature />
 
       <div className="mx-auto max-w-6xl px-4 pt-8 sm:px-6">
-        <TravelServiceChoices source="travel_guide" available={available} preview={process.env.VERCEL_ENV === "preview"} />
         <nav aria-labelledby="booking-answers" className="mb-8 rounded-xl border border-sand bg-white p-5">
           <h2 id="booking-answers" className="font-serif text-xl font-bold text-ink">Three questions to answer before you book</h2>
           <ul className="mt-2 space-y-2 text-sm text-teal-900">
@@ -187,12 +187,21 @@ export default async function ChinaTravelGuidePage() {
         </div>
       </section>
 
-      {/* Advanced medical travel cross-promo */}
+      <div className="mx-auto max-w-6xl px-4 pb-8 sm:px-6">
+        <BackupKitFeature source="travel_guide" />
+      </div>
+
+      {/* Optional paid reports after free guides */}
+      <div className="mx-auto max-w-6xl px-4 pb-8 sm:px-6">
+        <TravelServiceChoices source="travel_guide" available={available} preview={process.env.VERCEL_ENV === "preview"} />
+      </div>
+
+      {/* Contextual medical travel cross-promo */}
       <section className="max-w-4xl mx-auto px-4 pb-12">
         <div className="bg-cream/60 rounded-xl border border-sand p-6">
-          <h2 className="font-serif text-xl font-bold text-ink mb-2">Need Medical Care in China?</h2>
+          <h2 className="font-serif text-xl font-bold text-ink mb-2">Planning a health check or medical visit in China?</h2>
           <p className="text-sm text-warm mb-4">
-            For hospital information and initial inquiry support, see Medora China. The hospital determines appointment availability and care.
+            For a planned health check, specialist visit or hospital inquiry, explore Medora China’s international-patient information and initial inquiry support. Hospitals determine availability and care; this is not a medical recommendation or emergency service.
           </p>
           <a
             href="https://www.medorachina.com/"

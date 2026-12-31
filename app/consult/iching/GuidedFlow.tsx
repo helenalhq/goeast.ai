@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { readSseData } from "@/lib/sse";
 import { loginUrlWithNext } from "@/lib/auth-redirect";
 import { WORK_DECISION_ENTRY, WORK_DECISION_LOGIN, WORK_DECISION_TOPIC } from "@/lib/decision-report-entry";
@@ -226,7 +225,7 @@ export default function GuidedFlow({ hexagrams, decisionMode = null, decisionCan
             return;
           }
           if (data.code === "LIMIT_REACHED") {
-            setError("Daily consultation limit reached. Free accounts get 3 readings/day, Pro 10/day.");
+            setError("Daily consultation limit reached. Please return tomorrow.");
           } else {
             setError(data.error || "The oracle could not be reached. Please try again.");
           }
@@ -387,11 +386,7 @@ export default function GuidedFlow({ hexagrams, decisionMode = null, decisionCan
         {error && (
           <div className="mb-4 p-4 bg-china-red/10 border border-china-red/30 rounded-lg text-sm text-china-red" role="alert">
             {error}
-            {(error.includes("limit reached") || error.includes("limit reached")) && (
-              <div className="mt-2">
-                <Link href="/pricing" className="underline underline-offset-2">See Pro limits →</Link>
-              </div>
-            )}
+
           </div>
         )}
         <CastView

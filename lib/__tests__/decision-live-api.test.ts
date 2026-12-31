@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { afterEach,beforeEach,describe,expect,it,vi } from "vitest";
-import { POST as checkout } from "@/app/api/decision-report/checkout/route";
+import { liveCheckout as checkout } from "@/lib/decision-live-api";
 import { GET,POST as changeOrder } from "@/app/api/decision-report/[id]/route";
 import { POST as webhook } from "@/app/api/decision-report/webhook/route";
 import { decisionLiveRuntime,liveCheckoutConfigured } from "../decision-live-runtime-config";

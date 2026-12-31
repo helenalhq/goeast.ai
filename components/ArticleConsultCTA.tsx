@@ -51,7 +51,7 @@ export default function ArticleConsultCTA({
       </div>
 
       <p className="text-xs text-warm/60">
-        Free account required for AI reading · 3 free consultations per day · Pro: 10/day + deeper readings
+        Free account required for AI reading · 3 free consultations per day · Existing members retain their current benefits
       </p>
     </div>
   );

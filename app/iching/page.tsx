@@ -98,9 +98,9 @@ export default function IChingPage() {
         </p>
         <IChingDivination hexagrams={hexagrams} />
         <p className="text-xs text-warm/70 mt-3 text-center">
-          Wondering what a Pro reading adds?{" "}
+          Curious how different readings interpret the same cast?{" "}
           <Link href="/pricing#example" className="underline hover:text-china-red">
-            See a real Free vs Pro example →
+            See a historical reading example →
           </Link>
         </p>
       </section>
