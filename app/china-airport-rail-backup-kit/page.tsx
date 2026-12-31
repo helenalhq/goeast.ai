@@ -45,7 +45,20 @@ export default function BackupKitPage() {
       </div>
     </section>
     <div className="mx-auto grid max-w-5xl gap-5 px-4 py-7 sm:px-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <div className="space-y-5">
+      <aside aria-labelledby="kit-download-heading" className="h-fit rounded-2xl border border-[#bfd3c7] bg-[#edf5ef] p-5 sm:p-6 lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1">
+        <p className="text-xs font-bold uppercase tracking-widest text-[#2c5950]">Save before you go</p>
+        <h2 id="kit-download-heading" className="mt-2 font-serif text-2xl font-bold text-[#12352e]">Free sample</h2>
+        <p className="mt-2 text-sm leading-relaxed text-[#334e46]">English PDF with Chinese travel phrases. 3 pages. Save offline or print.</p>
+        <div className="mt-4"><BackupKitDownload source="kit_page"/></div>
+        <div className="mt-5 border-t border-[#bfd3c7] pt-4 text-sm leading-relaxed text-[#334e46]">
+          <p className="font-bold text-[#12352e]">Planned full kit · {BACKUP_KIT_PRICE} one-time</p>
+          {testCheckout ? <>
+            <p className="mt-1">Preview only: test the sandbox checkout for the full PDF. No real payment. Creem uses an emailed order-access link after test payment.</p>
+            <a href={testCheckout} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center rounded-lg border-2 border-[#155548] px-4 py-2 text-sm font-bold text-[#155548] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#155548]">Test checkout · US$5.99</a>
+          </> : <p className="mt-1">Purchase is not yet available. Payment is not enabled.</p>}
+        </div>
+      </aside>
+      <div className="space-y-5 lg:col-start-1 lg:row-start-1">
         <section className="rounded-2xl border border-sand bg-white p-5 sm:p-7">
           <h2 className="font-serif text-2xl font-bold text-ink">What is in the free sample?</h2>
           <ul className="mt-4 space-y-3 text-sm leading-relaxed text-[#334e46]">
@@ -62,7 +75,7 @@ export default function BackupKitPage() {
           <p className="mt-4 rounded-lg bg-[#edf5ef] p-3 text-sm leading-relaxed text-[#23493d]">The sample is a planning and communication reference. It does not check live seats, promise a transfer time or provide emergency assistance.</p>
         </section>
         <section className="rounded-2xl border border-[#bfd3c7] bg-[#edf5ef] p-5 sm:p-7">
-          <p className="text-xs font-bold uppercase tracking-widest text-[#2c5950]">Full edition preview · checkout not open</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-[#2c5950]">Full edition preview · live checkout not open</p>
           <h2 className="mt-2 font-serif text-2xl font-bold text-[#12352e]">What the 17-page full kit includes</h2>
           <ul className="mt-4 space-y-3 text-sm leading-relaxed text-[#334e46]">
             <li><strong>5 cities, 8 airports:</strong> airport and station identification checks for Shanghai, Beijing, Guangzhou, Chongqing and Chengdu.</li>
@@ -71,7 +84,7 @@ export default function BackupKitPage() {
             <li><strong>2 printable worksheets:</strong> a destination card and a time budget table to complete by hand before travelling.</li>
             <li><strong>Clickable PDF contents:</strong> tap any city or section in the table of contents; no internet required after download.</li>
           </ul>
-          <p className="mt-4 text-sm text-[#334e46]"><strong>Proposed price: {BACKUP_KIT_PRICE} one-time.</strong> Checkout is not enabled; the three-page sample is free to save now.</p>
+          <p className="mt-4 text-sm text-[#334e46]"><strong>Proposed price: {BACKUP_KIT_PRICE} one-time.</strong> Live checkout is not enabled; the three-page sample is free to save now.</p>
         </section>
         <section className="rounded-2xl border border-sand bg-white p-5 sm:p-7">
           <h2 className="font-serif text-2xl font-bold text-ink">Airport-to-rail checklist for China</h2>
@@ -92,19 +105,7 @@ export default function BackupKitPage() {
           </ul>
         </section>
       </div>
-      <aside aria-labelledby="kit-download-heading" className="h-fit rounded-2xl border border-[#bfd3c7] bg-[#edf5ef] p-5 sm:p-6 lg:sticky lg:top-24">
-        <p className="text-xs font-bold uppercase tracking-widest text-[#2c5950]">Save before you go</p>
-        <h2 id="kit-download-heading" className="mt-2 font-serif text-2xl font-bold text-[#12352e]">Free sample</h2>
-        <p className="mt-2 text-sm leading-relaxed text-[#334e46]">English PDF with Chinese travel phrases. 3 pages. Save offline or print.</p>
-        <div className="mt-4"><BackupKitDownload source="kit_page"/></div>
-        <div className="mt-5 border-t border-[#bfd3c7] pt-4 text-sm leading-relaxed text-[#334e46]">
-          <p className="font-bold text-[#12352e]">Planned full kit · {BACKUP_KIT_PRICE} one-time</p>
-          {testCheckout ? <>
-            <p className="mt-1">Preview only: test the sandbox checkout for the full PDF. No real payment.</p>
-            <a href={testCheckout} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center rounded-lg border-2 border-[#155548] px-4 py-2 text-sm font-bold text-[#155548] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#155548]">Test checkout · US$5.99</a>
-          </> : <p className="mt-1">Purchase is not yet available. Payment is not enabled.</p>}
-        </div>
-      </aside>
+
     </div>
     <section className="mx-auto max-w-3xl px-4 pb-10 sm:px-6"><FAQ items={faqs} jsonLd={generateFAQJsonLd(faqs)}/></section>
   </>;

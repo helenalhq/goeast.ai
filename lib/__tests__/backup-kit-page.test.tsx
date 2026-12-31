@@ -13,6 +13,9 @@ it("offers an honest free PDF sample and a planned rather than purchasable full 
   const { container } = render(<BackupKitPage/>);
   expect(screen.getByRole("heading", { level: 1, name: "China Airport & Rail Backup Kit" })).toBeTruthy();
   const sample = screen.getByRole("link", { name: "Download free sample (PDF)" });
+  const asideHeading = screen.getByRole("heading", { name: "Free sample" });
+  const detailHeading = screen.getByRole("heading", { name: "What is in the free sample?" });
+  expect(asideHeading.compareDocumentPosition(detailHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(sample.getAttribute("href")).toBe("/downloads/china-airport-rail-backup-kit-sample.pdf");
   expect(sample.hasAttribute("download")).toBe(true);
   sample.addEventListener("click", event => event.preventDefault());

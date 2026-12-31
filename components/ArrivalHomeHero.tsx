@@ -4,6 +4,7 @@ import { HOTEL_SAMPLE_PATH, travelServices, type TravelServiceId } from "@/lib/t
 import ArrivalHomeOfferLink from "./ArrivalHomeOfferLink";
 import TravelServiceLink from "./TravelServiceLink";
 import BackupKitFeature from "./BackupKitFeature";
+import { BACKUP_KIT_PATH } from "@/lib/backup-kit";
 
 const [, hotel, itinerary] = travelServices;
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#155548]";
@@ -51,7 +52,7 @@ export default function ArrivalHomeHero({ fiveCity = false, orderingClosed = fal
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#d8eae4] sm:text-base">Free, practical guides to booking trains, getting from the airport, paying with your phone and staying connected. Save what matters before you go.</p>
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <Link href="#arrival-home-guides" className="inline-flex min-h-11 items-center rounded-lg bg-[#d5f7e9] px-4 py-2 text-sm font-bold text-[#12352e] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c9f5df]">Browse free guides <span aria-hidden="true" className="ml-2">↓</span></Link>
-            <Link href="#airport-arrival" className="inline-flex min-h-11 items-center rounded px-1 text-sm font-semibold text-[#d5f7e9] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c9f5df]">Optional personalized reports</Link>
+            <Link href={BACKUP_KIT_PATH} className="inline-flex min-h-11 items-center rounded px-1 text-sm font-semibold text-[#d5f7e9] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c9f5df]">Offline PDF kit · Free sample</Link>
           </div>
         </div>
       </section>
