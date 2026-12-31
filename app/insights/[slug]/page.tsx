@@ -4,6 +4,7 @@ import { itineraryDiscoveryOpen } from "@/lib/itinerary-preview/discovery";
 import { getInsightWithHtml, getInsightSlugs, getInsightBySlug } from "@/lib/insights";
 import { PHILOSOPHER_SLUGS } from "@/lib/types";
 import TravelGuideEntryTracker from "@/components/TravelGuideEntryTracker";
+import BackupKitFeature from "@/components/BackupKitFeature";
 import TravelArticleEntry, { DIDI_GUIDE_SLUG, ESIM_GUIDE_SLUG, TRANSLATION_GUIDE_SLUG } from "@/components/TravelArticleEntry";
 import OracleCta from "@/components/OracleCta";
 import ZiWeiToolCTA from "@/components/ZiWeiToolCTA";
@@ -212,6 +213,8 @@ export default async function InsightDetailPage({
         <div className="prose prose-warm max-w-none mb-10" dangerouslySetInnerHTML={{ __html: articleLead }} />
 
         {isRailGuide && <TravelArticleEntry slug={slug} itineraryOpen={itineraryDiscoveryOpen()} itineraryPreview={railItineraryPreview || geoPreview} />}
+
+        {isRailGuide && <div className="mb-10"><BackupKitFeature source="rail_guide" /></div>}
 
         {isEsimGuide && <TravelArticleEntry slug={slug} />}
         {isTranslationGuide && <TravelArticleEntry slug={slug} itineraryOpen={itineraryDiscoveryOpen()} itineraryPreview={translationItineraryPreview || geoPreview} />}

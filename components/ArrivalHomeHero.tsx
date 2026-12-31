@@ -3,6 +3,7 @@ import { ARRIVAL_HUB, SHANGHAI_SAMPLE, arrivalCities, cityArrivalPath } from "@/
 import { HOTEL_SAMPLE_PATH, travelServices, type TravelServiceId } from "@/lib/travel-service-discovery";
 import ArrivalHomeOfferLink from "./ArrivalHomeOfferLink";
 import TravelServiceLink from "./TravelServiceLink";
+import BackupKitFeature from "./BackupKitFeature";
 
 const [, hotel, itinerary] = travelServices;
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#155548]";
@@ -43,60 +44,14 @@ export default function ArrivalHomeHero({ fiveCity = false, orderingClosed = fal
   const showItinerary = itineraryOrderingOpen || preview;
   return (
     <>
-      <section id="airport-arrival" aria-labelledby="arrival-home-title" className="scroll-mt-20 border-b border-[#2d584f] bg-[#122f2b] bg-[radial-gradient(ellipse_at_top_right,#285849_0%,transparent_65%)] text-white">
-        <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10">
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-1 sm:mb-6">
-            <div>
-              <p className="text-xs font-bold tracking-[.17em] text-[#a6dfcb] uppercase">GoEast · China travel</p>
-              <h1 id="arrival-home-title" className="mt-2 text-3xl leading-[1.1] font-bold tracking-tight text-balance sm:text-5xl">What do you need for your China trip?</h1>
-              <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#d8eae4] sm:text-base">Get from the airport to your hotel, choose where to stay, or make sure your whole route works before you book.</p>
-            </div>
-            <Link href="#arrival-home-guides" className="inline-flex min-h-11 items-center gap-1.5 rounded text-sm font-semibold text-[#d5f7e9] underline decoration-[#7aab9a] underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c9f5df]">
-              Browse free guides <span aria-hidden="true">↓</span>
-            </Link>
-          </div>
-
-          <nav aria-label="Jump to a trip service" className={`mb-3 grid gap-1.5 md:hidden ${showItinerary ? "grid-cols-3" : "grid-cols-2"}`}>
-            <Link href="#arrival-home-offer-title" className={jumpLink}>Airport transfer</Link>
-            <Link href="#hotel-home-offer-title" className={jumpLink}>Hotel choice</Link>
-            {showItinerary && <Link href="#home-itinerary-title" className={jumpLink}>Itinerary review</Link>}
-          </nav>
-
-          <div role="group" aria-label="Personalized trip planning" className={`grid gap-3 sm:gap-4 ${showItinerary ? "md:grid-cols-3" : "sm:grid-cols-2"}`}>
-            <section aria-labelledby="arrival-home-offer-title" className={card}>
-              <CardLabel kind="arrival">Arrival report</CardLabel>
-              <h2 id="arrival-home-offer-title" className={title}>How do I get to my hotel?</h2>
-              <p className="mt-1.5 flex-1 text-sm leading-relaxed text-[#334e46]">Get a route matched to your flight, an offline backup, and your hotel’s address in Chinese.</p>
-              <div className={price}>
-                {orderingClosed ? <span>Sample only for now</span> : <><strong className="text-lg text-[#102d26]">US$12.90</strong><span>{fiveCity ? "selected routes in five cities" : "Shanghai Pudong (PVG)"}</span></>}
-              </div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-3">
-                {!orderingClosed && <ArrivalHomeOfferLink fiveCity={fiveCity} />}
-                <TravelServiceLink href={SHANGHAI_SAMPLE + "#examples"} source="home" service="arrival" type="sample" className={sample}>See an arrival sample</TravelServiceLink>
-              </div>
-            </section>
-
-            <section aria-labelledby="hotel-home-offer-title" className={card}>
-              <CardLabel kind="hotel">Hotel decision card</CardLabel>
-              <h2 id="hotel-home-offer-title" className={title}>Which hotel should I book?</h2>
-              <p className="mt-1.5 flex-1 text-sm leading-relaxed text-[#334e46]">Share two shortlisted hotels. Get a clear pick for your plans, plus what to check before booking.</p>
-              <div className={price}><strong className="text-lg text-[#102d26]">US$9.90</strong><span>{hotelOrderingOpen ? "per comparison" : "Sample only for now"}</span></div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-3">
-                {hotelOrderingOpen && <TravelServiceLink href={hotel.href} service="hotel" source="home" type="offer" className={offer}>Compare my hotels <span aria-hidden="true" className="ml-1.5">→</span></TravelServiceLink>}
-                <TravelServiceLink href={HOTEL_SAMPLE_PATH} service="hotel" source="home" type="sample" className={sample}>See a hotel comparison</TravelServiceLink>
-              </div>
-            </section>
-
-            {showItinerary && <section aria-labelledby="home-itinerary-title" className={card}>
-              <CardLabel kind="itinerary">Itinerary review</CardLabel>
-              <h2 id="home-itinerary-title" className={title}>Does my route make sense?</h2>
-              <p className="mt-1.5 flex-1 text-sm leading-relaxed text-[#334e46]">Get your route, transfers and booking order reviewed. A rough route is enough.</p>
-              <div className={price}><strong className="text-lg text-[#102d26]">US$19.90</strong><span>{itineraryOrderingOpen ? "per trip · submit for free first" : "Sample only in this preview"}</span></div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-3">
-                {itineraryOrderingOpen && <TravelServiceLink href={itinerary.href} service="itinerary" source="home" type="offer" className={offer}>Review my itinerary <span aria-hidden="true" className="ml-1.5">→</span></TravelServiceLink>}
-                <TravelServiceLink href={itinerary.sample} service="itinerary" source="home" type="sample" className={sample}>See an itinerary example</TravelServiceLink>
-              </div>
-            </section>}
+      <section aria-labelledby="arrival-home-title" className="border-b border-[#2d584f] bg-[#122f2b] bg-[radial-gradient(ellipse_at_top_right,#285849_0%,transparent_65%)] text-white">
+        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+          <p className="text-xs font-bold tracking-[.17em] text-[#a6dfcb] uppercase">GoEast · Practical China travel</p>
+          <h1 id="arrival-home-title" className="mt-3 max-w-3xl text-3xl leading-[1.1] font-bold tracking-tight text-balance sm:text-5xl">Get ready for your first China trip.</h1>
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#d8eae4] sm:text-base">Free, practical guides to booking trains, getting from the airport, paying with your phone and staying connected. Save what matters before you go.</p>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <Link href="#arrival-home-guides" className="inline-flex min-h-11 items-center rounded-lg bg-[#d5f7e9] px-4 py-2 text-sm font-bold text-[#12352e] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c9f5df]">Browse free guides <span aria-hidden="true" className="ml-2">↓</span></Link>
+            <Link href="#airport-arrival" className="inline-flex min-h-11 items-center rounded px-1 text-sm font-semibold text-[#d5f7e9] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c9f5df]">Optional personalized reports</Link>
           </div>
         </div>
       </section>
@@ -122,6 +77,60 @@ export default function ArrivalHomeHero({ fiveCity = false, orderingClosed = fal
           </section>
         </div>
       </section>
+
+      <div className="mx-auto max-w-6xl px-4 pt-5 sm:px-6">
+        <BackupKitFeature source="home" />
+      </div>
+
+      <section id="airport-arrival" aria-labelledby="home-optional-reports" className="mx-auto mt-7 max-w-6xl scroll-mt-20 px-4 sm:mt-9 sm:px-6">
+        <div className="rounded-2xl border border-[#2d584f] bg-[#122f2b] p-4 text-white sm:p-6">
+          <h2 id="home-optional-reports" className="font-serif text-2xl font-bold">Optional personalized trip reports</h2>
+          <p className="mb-4 mt-1 text-sm leading-relaxed text-[#d8eae4]">Need help with your own route or hotel choice? These are optional services; free guides and examples are always available.</p>
+          <nav aria-label="Jump to a trip service" className={`mb-3 grid gap-1.5 md:hidden ${showItinerary ? "grid-cols-3" : "grid-cols-2"}`}>
+            <Link href="#arrival-home-offer-title" className={jumpLink}>Airport transfer</Link>
+            <Link href="#hotel-home-offer-title" className={jumpLink}>Hotel choice</Link>
+            {showItinerary && <Link href="#home-itinerary-title" className={jumpLink}>Itinerary review</Link>}
+          </nav>
+
+          <div role="group" aria-label="Personalized trip planning" className={`grid gap-3 sm:gap-4 ${showItinerary ? "md:grid-cols-3" : "sm:grid-cols-2"}`}>
+            <section aria-labelledby="arrival-home-offer-title" className={card}>
+              <CardLabel kind="arrival">Arrival report</CardLabel>
+              <h3 id="arrival-home-offer-title" className={title}>How do I get to my hotel?</h3>
+              <p className="mt-1.5 flex-1 text-sm leading-relaxed text-[#334e46]">Get a route matched to your flight, an offline backup, and your hotel’s address in Chinese.</p>
+              <div className={price}>
+                {orderingClosed ? <span>Sample only for now</span> : <><strong className="text-lg text-[#102d26]">US$12.90</strong><span>{fiveCity ? "selected routes in five cities" : "Shanghai Pudong (PVG)"}</span></>}
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3">
+                {!orderingClosed && <ArrivalHomeOfferLink fiveCity={fiveCity} />}
+                <TravelServiceLink href={SHANGHAI_SAMPLE + "#examples"} source="home" service="arrival" type="sample" className={sample}>See an arrival sample</TravelServiceLink>
+              </div>
+            </section>
+
+            <section aria-labelledby="hotel-home-offer-title" className={card}>
+              <CardLabel kind="hotel">Hotel decision card</CardLabel>
+              <h3 id="hotel-home-offer-title" className={title}>Which hotel should I book?</h3>
+              <p className="mt-1.5 flex-1 text-sm leading-relaxed text-[#334e46]">Share two shortlisted hotels. Get a clear pick for your plans, plus what to check before booking.</p>
+              <div className={price}><strong className="text-lg text-[#102d26]">US$9.90</strong><span>{hotelOrderingOpen ? "per comparison" : "Sample only for now"}</span></div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3">
+                {hotelOrderingOpen && <TravelServiceLink href={hotel.href} service="hotel" source="home" type="offer" className={offer}>Compare my hotels <span aria-hidden="true" className="ml-1.5">→</span></TravelServiceLink>}
+                <TravelServiceLink href={HOTEL_SAMPLE_PATH} service="hotel" source="home" type="sample" className={sample}>See a hotel comparison</TravelServiceLink>
+              </div>
+            </section>
+
+            {showItinerary && <section aria-labelledby="home-itinerary-title" className={card}>
+              <CardLabel kind="itinerary">Itinerary review</CardLabel>
+              <h3 id="home-itinerary-title" className={title}>Does my route make sense?</h3>
+              <p className="mt-1.5 flex-1 text-sm leading-relaxed text-[#334e46]">Get your route, transfers and booking order reviewed. A rough route is enough.</p>
+              <div className={price}><strong className="text-lg text-[#102d26]">US$19.90</strong><span>{itineraryOrderingOpen ? "per trip · submit for free first" : "Sample only in this preview"}</span></div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3">
+                {itineraryOrderingOpen && <TravelServiceLink href={itinerary.href} service="itinerary" source="home" type="offer" className={offer}>Review my itinerary <span aria-hidden="true" className="ml-1.5">→</span></TravelServiceLink>}
+                <TravelServiceLink href={itinerary.sample} service="itinerary" source="home" type="sample" className={sample}>See an itinerary example</TravelServiceLink>
+              </div>
+            </section>}
+          </div>
+        </div>
+      </section>
+
     </>
   );
 }

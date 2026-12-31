@@ -58,7 +58,7 @@ export default function Header() {
         <div className="flex items-center gap-2 sm:gap-5 text-sm">
           {isTravel ? (
             <>
-              <Link href={isHome ? "#arrival-home-guides" : "/china-travel-guide"} className="hidden text-warm transition-colors hover:text-china-red sm:inline-flex">
+              <Link href={isHome ? "#arrival-home-guides" : "/china-travel-guide"} className="inline-flex min-h-11 shrink-0 items-center rounded-md bg-[#155548] px-2.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#103d34] sm:px-3 sm:text-sm">
                 Travel guides
               </Link>
               <Link href="/philosophers" className="hidden text-warm transition-colors hover:text-china-red md:inline-flex">
@@ -111,7 +111,7 @@ export default function Header() {
               </Link>
             </>
           )}
-          {(!isTravel || isHome) && (
+          {!isTravel && (
             <Link
               href="/pricing"
               className={`text-warm hover:text-china-red transition-colors ${isHome ? "hidden min-[400px]:inline-block" : ""}`}
@@ -171,7 +171,7 @@ export default function Header() {
           {isTravel && (
             <Link
               href={tripServicesHref}
-              className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-md bg-[#155548] px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#103d34] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#155548]"
+              className="hidden min-h-11 shrink-0 items-center whitespace-nowrap rounded-md px-1.5 py-2 text-xs font-semibold text-[#155548] underline underline-offset-4 transition-colors hover:text-[#103d34] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#155548] min-[400px]:inline-flex sm:px-3 sm:text-sm"
             >
               Trip services
             </Link>

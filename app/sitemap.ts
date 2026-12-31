@@ -12,6 +12,7 @@ import { getAllPatterns } from "@/lib/ziwei-patterns";
 import { ARRIVAL_HUB, ARRIVAL_REVIEWED, BEIJING_TRANSFER_REVIEWED, SHANGHAI_SAMPLE, arrivalCities, cityArrivalPath } from "@/lib/arrival-guides";
 import { ITINERARY_SERVICE_PATH } from "@/lib/itinerary-preview/discovery";
 import { HOTEL_SAMPLE_PATH } from "@/lib/travel-service-discovery";
+import { BACKUP_KIT_PATH, BACKUP_KIT_REVIEWED } from "@/lib/backup-kit";
 import { ATLAS_REVIEWED, CULTURE_ATLAS_PATH } from "@/lib/cultural-atlas";
 import fs from "fs";
 import path from "path";
@@ -33,7 +34,7 @@ function getContentDate(slug: string, dir: string, frontmatterDate?: string): Da
  *  the page's visible content actually changes — never `new Date()`, which
  *  would mark every build as a content update. */
 const CONTENT_DATES = {
-  home: new Date(ARRIVAL_REVIEWED),
+  home: new Date(BACKUP_KIT_REVIEWED),
   consultIching: new Date("2026-11-02"),
   exampleWritingHabit: new Date("2026-11-02"),
 };
@@ -126,6 +127,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   return [
     { url: baseUrl + ITINERARY_SERVICE_PATH, lastModified: new Date("2026-12-29") },
+    { url: baseUrl + BACKUP_KIT_PATH, lastModified: new Date(BACKUP_KIT_REVIEWED) },
     ...(process.env.VERCEL_ENV === "production" ? [{ url: baseUrl + HOTEL_SAMPLE_PATH, lastModified: new Date("2026-12-11") }, { url: baseUrl + CULTURE_ATLAS_PATH, lastModified: new Date(ATLAS_REVIEWED) }] : []),
     ...[ARRIVAL_HUB, SHANGHAI_SAMPLE, ...arrivalCities.map(city => cityArrivalPath(city.slug))].map(route => ({
       url: baseUrl + route,
@@ -228,7 +230,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${baseUrl}/china-travel-guide`,
-      lastModified: new Date("2026-12-11"),
+      lastModified: new Date(BACKUP_KIT_REVIEWED),
       changeFrequency: "weekly",
       priority: 0.8,
     },

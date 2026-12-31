@@ -11,9 +11,10 @@ import { hotelPublicEntryOpen } from "@/lib/hotel-checkout.mjs";
 import { itineraryLiveContext } from "@/lib/itinerary-preview/live-runtime";
 import { itineraryLiveOrigin } from "@/lib/itinerary-preview/live-settings.mjs";
 import { travelServices } from "@/lib/travel-service-discovery";
+import { BACKUP_KIT_PATH, BACKUP_KIT_TITLE } from "@/lib/backup-kit";
 
-const title = "China Travel Planning: Airports, Hotels & Itineraries | GoEast";
-const description = "Plan a China trip with free airport and rail guides, a culture map and report examples. Get personalized help with airport transfers, hotels or your itinerary.";
+const title = "China Travel Guide: Airports, Trains, Payment & Offline PDF | GoEast";
+const description = "Free practical China travel guides for foreigners: airport transfers, 12306 trains, Alipay, eSIM and offline travel tools. Download a free airport and rail backup PDF sample.";
 
 export const metadata: Metadata = {
   title,
@@ -67,6 +68,7 @@ export default async function HomePage() {
   const mainPages = [
     ["China travel guide", "/china-travel-guide"],
     ["Airport arrival guides", ARRIVAL_HUB],
+    [BACKUP_KIT_TITLE, BACKUP_KIT_PATH],
     ["China Culture Map", "/china-culture-map"],
     ...travelServices.filter(service => available[service.id]).map(service => [service.title, service.href]),
     ["Chinese philosophers", "/philosophers"],

@@ -81,3 +81,7 @@ Notes:
 - The Analytics `beforeSend` strips all query strings/hashes and drops private buyer page views/dynamic report URLs. Referrer-Policy is origin-only. Vercel's remaining anonymous default collection is governed by its own privacy configuration. QA marker and environment remain available to distinguish synthetic events.
 - Do not use server request counts as visits. Vercel Dashboard → project `go-east` → Analytics → Enable would restore the existing SDK; standard Pro analytics has no fixed add-on requirement but is metered ($0.03 per 1,000 collected events, subject to existing team monthly usage credit), not guaranteed free. No dashboard switch changed. Do not enable until the owner reviews the meter and approves it. Official: https://vercel.com/docs/analytics/quickstart and https://vercel.com/docs/analytics/limits-and-pricing.
 - Attribution acceptance uses local/Preview browser with a fictional tagged request and checks SDK payload via a stub or console, never live customer submission. Only count production (QA absent) when Analytics is enabled, and keep qualified request and verified Creem paid order distinct.
+
+## Offline backup kit sample (2026-12-31)
+
+`backup_kit_sample_clicked` records only a fixed source enum (`home`, `travel_guide`, `rail_guide`, `kit_page`) when the visitor clicks the free PDF download. It is not proof of a completed download or sale. No new analytics service or billing setting is enabled; existing Vercel Analytics may be disabled.

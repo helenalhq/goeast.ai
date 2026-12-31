@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 
-it("shows all three offers and three examples before the free planning block", async () => {
+it("keeps all three offers and examples after the free planning block", async () => {
   const { container } = render(await HomePage());
   const offers = within(screen.getByRole("group", { name: "Personalized trip planning" }));
   const orderLinks = ["Check my trip coverage", "Compare my hotels", "Review my itinerary"];
@@ -35,7 +35,7 @@ it("shows all three offers and three examples before the free planning block", a
     "/china-arrival-check#examples", "/china-travel-cards/hotel/sample", "/china-itinerary-review#example",
   ]);
   expect(offers.getByText(/a rough route is enough/i)).toBeTruthy();
-  expect(container.textContent?.indexOf("Review my itinerary")).toBeLessThan(container.textContent?.indexOf("Free travel guides") ?? 0);
+  expect(container.textContent?.indexOf("Review my itinerary")).toBeGreaterThan(container.textContent?.indexOf("Free travel guides") ?? 0);
 });
 
 it("merges duplicate links without hiding key trip resources or the cultural collection", async () => {

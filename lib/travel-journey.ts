@@ -15,6 +15,8 @@ export function travelSignInService(next: string) {
 
 const travelSections = [
   "/china-travel-guide",
+  "/china-airport-rail-backup-kit",
+  "/china-itinerary-review",
   "/china-arrival-guide",
   "/china-arrival-check",
   "/shanghai-arrival-check",
