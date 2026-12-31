@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { getKitConfig } from "@/lib/backup-kit-access";
 import BackupKitDownload from "./BackupKitDownload";
-import { BACKUP_KIT_PATH, BACKUP_KIT_PRICE, BACKUP_KIT_TITLE } from "@/lib/backup-kit";
+import { BACKUP_KIT_PATH, BACKUP_KIT_PRICE, BACKUP_KIT_TITLE, type BackupKitSampleSource } from "@/lib/backup-kit";
 
-export default function BackupKitFeature({ source }: { source: "home" | "travel_guide" | "rail_guide" }) {
+export default function BackupKitFeature({ source }: { source: Exclude<BackupKitSampleSource, "kit_page"> }) {
   const live=getKitConfig()?.mode==="prod";
   const id = "airport-rail-backup-kit-" + source;
   return <section aria-labelledby={id} className="overflow-hidden rounded-2xl border border-[#bfd3c7] bg-[#edf5ef] p-5 sm:p-6">

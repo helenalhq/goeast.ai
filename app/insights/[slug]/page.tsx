@@ -207,6 +207,8 @@ export default async function InsightDetailPage({
           </section>
         )}
 
+        {isRailGuide && <div className="mb-10"><BackupKitFeature source="rail_guide" /></div>}
+
         {!isRailGuide && !isEsimGuide && !isTranslationGuide && !isDidiGuide && <TravelArticleEntry slug={slug} />}
 
         {/* Content */}
@@ -214,7 +216,6 @@ export default async function InsightDetailPage({
 
         {isRailGuide && <TravelArticleEntry slug={slug} itineraryOpen={itineraryDiscoveryOpen()} itineraryPreview={railItineraryPreview || geoPreview} />}
 
-        {isRailGuide && <div className="mb-10"><BackupKitFeature source="rail_guide" /></div>}
 
         {isEsimGuide && <TravelArticleEntry slug={slug} />}
         {isTranslationGuide && <TravelArticleEntry slug={slug} itineraryOpen={itineraryDiscoveryOpen()} itineraryPreview={translationItineraryPreview || geoPreview} />}
