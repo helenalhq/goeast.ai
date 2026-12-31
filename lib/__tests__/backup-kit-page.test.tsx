@@ -41,11 +41,16 @@ it("starts a server checkout only in the intended configured Preview branch, nev
   vi.stubEnv("VERCEL_GIT_COMMIT_REF", "feat/goeast-guide-first-pdf-kit-20261231");
   vi.stubEnv("VERCEL_URL", "test.vercel.app");
   vi.stubEnv("GOEAST_KIT_CREEM_TEST_KEY", "creem_test_fixture");
+  vi.stubEnv("GOEAST_KIT_CREEM_TEST_PRODUCT", "prod_GoEastFixture");
   vi.stubEnv("GOEAST_KIT_COOKIE_SECRET", "f".repeat(64));
   vi.stubEnv("GOEAST_KIT_PRIVATE_PDF_URL", "https://vdmpcrgpvjeuozbalbpt.supabase.co/storage/v1/object/sign/goeast-kit-preview-20261231/GoEast_China_Airport_Rail_Backup_Kit_v1.pdf?token=test-fixture");
   const ui = render(<BackupKitPage/>);
   expect(screen.getByRole("button", { name: "Test checkout · US$5.99" }).closest("form")?.getAttribute("action")).toBe("/china-airport-rail-backup-kit/start");
   expect(screen.getByText(/No real payment/)).toBeTruthy();
+  vi.stubEnv("GOEAST_KIT_CREEM_TEST_PRODUCT", "");
+  ui.rerender(<BackupKitPage/>);
+  expect(screen.queryByRole("button", { name: /Test checkout/ })).toBeNull();
+  vi.stubEnv("GOEAST_KIT_CREEM_TEST_PRODUCT", "prod_GoEastFixture");
   vi.stubEnv("VERCEL_GIT_COMMIT_REF", "other-preview");
   ui.rerender(<BackupKitPage/>);
   expect(screen.queryByRole("button", { name: /Test checkout/ })).toBeNull();

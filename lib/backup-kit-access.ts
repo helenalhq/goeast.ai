@@ -1,6 +1,5 @@
 import {createHmac,randomBytes,timingSafeEqual,createHash} from "node:crypto";
 export const PATH="/china-airport-rail-backup-kit";
-export const PRODUCT="prod_5wpoOlJqBN2CdjGaX8Dif1";
 export const PRICE=599;
 export const SESSION_SECONDS=24*60*60;
 export const PDF_SHA="9d3f017c1aa62a612b22144ca3f381362185293258db1219f747cc9fdc9502ec";
@@ -22,12 +21,12 @@ export function readSession(token:string|undefined,key:Buffer,id:string,now=Date
  return {checkoutId:id,requestId:s.requestId,expires:s.expires};}catch{return null;}
 }
 const cents=(v:unknown):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0;
-export function verifyPaid(checkout:unknown,transaction:unknown,s:Session):boolean{
+export function verifyPaid(checkout:unknown,transaction:unknown,s:Session,productId:string):boolean{
  const c=rec(checkout),o=rec(c.order),p=rec(c.product),t=rec(transaction),customer=idOf(c.customer);
  return c.id===s.checkoutId&&c.request_id===s.requestId&&c.mode==="test"&&c.status==="completed"&&c.units===1
- &&p.id===PRODUCT&&p.mode==="test"&&p.price===PRICE&&p.currency==="USD"&&p.billing_type==="onetime"
+ &&p.id===productId&&p.mode==="test"&&p.price===PRICE&&p.currency==="USD"&&p.billing_type==="onetime"
  &&typeof customer==="string"&&/^cust_[A-Za-z0-9]+$/.test(customer)&&o.customer===customer
- &&typeof o.id==="string"&&/^ord_[A-Za-z0-9]+$/.test(o.id)&&o.mode==="test"&&o.product===PRODUCT&&o.status==="paid"&&o.type==="onetime"&&o.currency==="USD"&&o.sub_total===PRICE
+ &&typeof o.id==="string"&&/^ord_[A-Za-z0-9]+$/.test(o.id)&&o.mode==="test"&&o.product===productId&&o.status==="paid"&&o.type==="onetime"&&o.currency==="USD"&&o.sub_total===PRICE
  &&cents(o.amount_due)&&o.amount_due>=PRICE&&cents(o.amount_paid)&&o.amount_paid===o.amount_due
  &&typeof o.transaction==="string"&&/^tran_[A-Za-z0-9]+$/.test(o.transaction)&&t.id===o.transaction&&t.order===o.id&&t.customer===customer&&t.mode==="test"&&t.status==="paid"&&t.currency==="USD"
  &&t.type==="payment"&&t.amount_paid===o.amount_paid&&(t.refunded_amount===0||t.refunded_amount===null)&&(!t.refund_status||t.refund_status==="none");
@@ -36,19 +35,19 @@ export function validOrigin(origin:string|null,fetchSite:string|null,dest:string
  if(!allowed.includes(dest)||!dest.startsWith("https://"))return false;
  return origin===dest?(fetchSite===null||fetchSite==="same-origin"):(origin===null||origin==="null")&&fetchSite==="same-origin";
 }
-export function checkoutUrl(raw:unknown):string|null{
- if(typeof raw!=="string")return null;try{const u=new URL(raw);
- if(u.protocol!=="https:"||u.username||u.password||u.port||!["creem.io","www.creem.io","checkout.creem.io"].includes(u.hostname)||!/^[/]test[/]checkout[/][A-Za-z0-9_-]+(?:[/][A-Za-z0-9_-]+)?[/]?$/.test(u.pathname))return null;
+export function checkoutUrl(raw:unknown,productId:string,checkoutId:string):string|null{
+ if(typeof raw!=="string"||!/^prod_[A-Za-z0-9]{1,100}$/.test(productId)||!checkoutIdValid(checkoutId))return null;try{const u=new URL(raw);
+ if(u.protocol!=="https:"||u.username||u.password||u.port||!["creem.io","www.creem.io","checkout.creem.io"].includes(u.hostname)||u.pathname!=="/test/checkout/"+productId+"/"+checkoutId||u.search||u.hash)return null;
  return u.toString();}catch{return null;}
 }
 export function getKitConfig(env:NodeJS.ProcessEnv=process.env){
  if(env.VERCEL_ENV!=="preview"||env.VERCEL_GIT_COMMIT_REF!=="feat/goeast-guide-first-pdf-kit-20261231")return null;
- const apiKey=env.GOEAST_KIT_CREEM_TEST_KEY,rawKey=env.GOEAST_KIT_COOKIE_SECRET,privateUrl=env.GOEAST_KIT_PRIVATE_PDF_URL;
- if(!apiKey?.startsWith("creem_test_")||!rawKey||!/^([a-f0-9]{64})$/.test(rawKey)||!privateUrl)return null;
+ const apiKey=env.GOEAST_KIT_CREEM_TEST_KEY,productId=env.GOEAST_KIT_CREEM_TEST_PRODUCT,rawKey=env.GOEAST_KIT_COOKIE_SECRET,privateUrl=env.GOEAST_KIT_PRIVATE_PDF_URL;
+ if(!apiKey?.startsWith("creem_test_")||!productId||!/^prod_[A-Za-z0-9]{1,100}$/.test(productId)||!rawKey||!/^([a-f0-9]{64})$/.test(rawKey)||!privateUrl)return null;
  try{const url=new URL(privateUrl);if(url.protocol!=="https:"||url.username||url.password||url.port||url.hostname!=="vdmpcrgpvjeuozbalbpt.supabase.co"||url.pathname!=="/storage/v1/object/sign/goeast-kit-preview-20261231/GoEast_China_Airport_Rail_Backup_Kit_v1.pdf"||url.searchParams.getAll("token").length!==1||!url.searchParams.get("token"))return null;}catch{return null;}
  const origins=[env.VERCEL_URL,env.VERCEL_BRANCH_URL].filter((x):x is string=>!!x&&/^[a-z0-9.-]+[.]vercel[.]app$/.test(x)).map(x=>"https://"+x);
  if(!origins.length)return null;
- return {apiKey,key:Buffer.from(rawKey,"hex"),privateUrl,origins};
+ return {apiKey,productId,key:Buffer.from(rawKey,"hex"),privateUrl,origins};
 }
 type Config=NonNullable<ReturnType<typeof getKitConfig>>;
 export async function creemRequest(config:Config,path:string,body?:Record<string,unknown>){
@@ -56,9 +55,9 @@ export async function creemRequest(config:Config,path:string,body?:Record<string
 }
 export async function verifyPayment(config:Config,s:Session){
  const c=await creemRequest(config,"/v1/checkouts?checkout_id="+encodeURIComponent(s.checkoutId)),t=rec(c?.order).transaction;
- if(!c||c.id!==s.checkoutId||c.request_id!==s.requestId||c.status!=="completed"||idOf(c.product)!==PRODUCT||typeof t!=="string"||!/^tran_[A-Za-z0-9]+$/.test(t))return false;
+ if(!c||c.id!==s.checkoutId||c.request_id!==s.requestId||c.status!=="completed"||idOf(c.product)!==config.productId||typeof t!=="string"||!/^tran_[A-Za-z0-9]+$/.test(t))return false;
  const transaction=await creemRequest(config,"/v1/transactions?transaction_id="+encodeURIComponent(t));
- return !!transaction&&verifyPaid(c,transaction,s);
+ return !!transaction&&verifyPaid(c,transaction,s,config.productId);
 }
 export async function privatePdf(config:Config):Promise<Buffer|null>{
  try{const r=await fetch(config.privateUrl,{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000)});
