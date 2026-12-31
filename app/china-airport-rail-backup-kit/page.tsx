@@ -17,8 +17,8 @@ export const metadata: Metadata = {
 };
 const faqs = [
   { question: "What is the China Airport & Rail Backup Kit?",
-    answer: "An offline, printable travel preparation tool for checking airport and railway stations, preparing alternatives when a connection fails, and showing bilingual phrases. The free three-page sample is available now; the full kit is planned but not for sale yet.",
-    questionZh: "这份机场与铁路换乘备选工具包是什么？", answerZh: "它是可离线保存和打印的旅行准备工具，包含机场车站识别、换乘备选决策及双语沟通短语。目前可免费下载三页样例，完整版尚未开放购买。" },
+    answer: "An offline, printable travel preparation tool for checking airport and railway stations, preparing alternatives when a connection fails, and showing bilingual phrases. The free three-page sample is available now. The 17-page full edition is not for sale yet.",
+    questionZh: "这份机场与铁路换乘备选工具包是什么？", answerZh: "它是可离线保存和打印的旅行准备工具，包含机场车站识别、换乘备选决策及双语沟通短语。目前可免费下载三页样例，17 页完整版尚未开放购买。" },
   { question: "Can I download the sample without signing in?",
     answer: "Yes. The three-page PDF sample is free, requires no account or payment, and can be saved to your phone or printed before your trip.",
     questionZh: "可以不登录直接下载吗？", answerZh: "可以。三页 PDF 样例免费，无需账户或付款，可提前保存到手机或打印。" },
@@ -52,6 +52,17 @@ export default function BackupKitPage() {
           </ul>
           <p className="mt-4 rounded-lg bg-[#edf5ef] p-3 text-sm leading-relaxed text-[#23493d]">The sample is a planning and communication reference. It does not check live seats, promise a transfer time or provide emergency assistance.</p>
         </section>
+        <section className="rounded-2xl border border-[#bfd3c7] bg-[#edf5ef] p-5 sm:p-7">
+          <p className="text-xs font-bold uppercase tracking-widest text-[#2c5950]">Full edition preview · checkout not open</p>
+          <h2 className="mt-2 font-serif text-2xl font-bold text-[#12352e]">What the 17-page full kit includes</h2>
+          <ul className="mt-4 space-y-3 text-sm leading-relaxed text-[#334e46]">
+            <li><strong>5 cities, 8 airports:</strong> airport and station identification checks for Shanghai, Beijing, Guangzhou, Chongqing and Chengdu.</li>
+            <li><strong>3 worked examples:</strong> practical airport and railway connection decisions, with alternatives to verify when plans change.</li>
+            <li><strong>8 show-screen cards:</strong> useful English–Chinese messages to show staff, including station and booking checks.</li>
+            <li><strong>2 worksheets:</strong> a destination card and a time budget table to fill in before travelling.</li>
+          </ul>
+          <p className="mt-4 text-sm text-[#334e46]"><strong>Proposed price: {BACKUP_KIT_PRICE} one-time.</strong> Checkout is not enabled; the three-page sample is free to save now.</p>
+        </section>
         <section className="rounded-2xl border border-sand bg-white p-5 sm:p-7">
           <h2 className="font-serif text-2xl font-bold text-ink">Airport-to-rail checklist for China</h2>
           <ol className="mt-4 list-decimal space-y-3 pl-5 text-sm leading-relaxed text-[#334e46]">
@@ -78,7 +89,7 @@ export default function BackupKitPage() {
         <div className="mt-4"><BackupKitDownload source="kit_page"/></div>
         <div className="mt-5 border-t border-[#bfd3c7] pt-4 text-sm leading-relaxed text-[#334e46]">
           <p className="font-bold text-[#12352e]">Planned full kit · {BACKUP_KIT_PRICE} one-time</p>
-          <p className="mt-1">Full edition in preparation. Payment is not enabled.</p>
+          <p className="mt-1">Purchase is not yet available. Payment is not enabled.</p>
         </div>
       </aside>
     </div>

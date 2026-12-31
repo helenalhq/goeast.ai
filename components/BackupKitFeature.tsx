@@ -10,7 +10,7 @@ export default function BackupKitFeature({ source }: { source: "home" | "travel_
         <p className="text-xs font-bold uppercase tracking-[.13em] text-[#2c5950]">Featured offline travel tool · 3-page free sample</p>
         <h2 id={id} className="mt-2 font-serif text-2xl font-bold leading-tight text-[#12352e]">{BACKUP_KIT_TITLE}</h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#334e46]">A train is delayed, your airport transfer changes, or your phone is offline. Keep the key station checks, backup decisions and Chinese phrases in one printable PDF.</p>
-        <p className="mt-2 text-sm text-[#405b4b]"><strong>Free sample now.</strong> Planned full kit: {BACKUP_KIT_PRICE} one-time; checkout not yet open.</p>
+        <p className="mt-2 text-sm text-[#405b4b]"><strong>Free sample now.</strong> 17-page full kit planned at {BACKUP_KIT_PRICE} one-time; checkout not yet open.</p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <BackupKitDownload source={source}/>
           <Link href={BACKUP_KIT_PATH} className="inline-flex min-h-11 items-center rounded px-1 text-sm font-semibold text-[#155548] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#155548]">Explore the backup kit</Link>
