@@ -17,7 +17,7 @@ it("puts practical free guides and the featured PDF kit before optional reports,
   expect(headings.indexOf("Optional personalized trip reports")).toBeGreaterThan(headings.indexOf("China Airport & Rail Backup Kit"));
   expect(screen.getByRole("link", { name: "Explore the backup kit" }).getAttribute("href")).toBe("/china-airport-rail-backup-kit");
   expect(screen.getByRole("link", { name: "Offline PDF kit · Free sample" }).getAttribute("href")).toBe("/china-airport-rail-backup-kit");
-  expect(screen.getByRole("link", { name: /download free sample/i }).getAttribute("href")).toBe("/downloads/china-airport-rail-backup-kit-sample.pdf");
+  expect(screen.getByRole("link", { name: /download free sample/i }).getAttribute("href")).toBe("/china-airport-rail-backup-kit/sample/home");
   for (const id of ["arrival-home-guides", "airport-arrival", "arrival-home-offer-title", "hotel-home-offer-title", "home-itinerary-title"]) {
     expect(container.querySelector("#" + id), id).toBeTruthy();
   }
